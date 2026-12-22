@@ -6,6 +6,7 @@ import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/onboarding/application/onboarding_preferences.dart';
 import 'package:lifehub/features/onboarding/presentation/onboarding_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 import 'package:lifehub/shared/ui/lifehub_theme.dart';
 
 class LifeHubApp extends ConsumerWidget {
@@ -20,9 +21,10 @@ class LifeHubApp extends ConsumerWidget {
       theme: LifeHubTheme.light(),
       darkTheme: LifeHubTheme.dark(),
       themeMode: settings.themeMode,
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: const [Locale('zh', 'CN')],
+      locale: settings.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
