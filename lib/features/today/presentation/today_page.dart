@@ -718,7 +718,8 @@ class _Message extends StatelessWidget {
       {required this.icon,
       required this.text,
       required this.action,
-      this.actionText = tr('重试')});
+      String? actionText})
+      : actionText = actionText ?? tr('重试');
   final IconData icon;
   final String text;
   final VoidCallback action;
