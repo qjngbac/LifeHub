@@ -34,6 +34,7 @@ import 'package:lifehub/features/task/presentation/tasks_page.dart';
 import 'package:lifehub/features/trip/presentation/trips_page.dart';
 import 'package:lifehub/features/weather/presentation/weather_locations_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class DataHubPage extends StatefulWidget {
   const DataHubPage({super.key});
@@ -79,14 +80,14 @@ class _DataHubPageState extends State<DataHubPage> {
     final modules = [for (final id in layout.visibleOrder) _byId(id)];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('数据'),
+        title: Text(tr('数据')),
         actions: [
           IconButton(
-              tooltip: '管理模块',
+              tooltip: tr('管理模块'),
               icon: const Icon(Icons.tune),
               onPressed: _manage),
           IconButton(
-              tooltip: '全局搜索',
+              tooltip: tr('全局搜索'),
               icon: const Icon(Icons.search),
               onPressed: () => _open(context, const SearchPage())),
         ],
@@ -102,7 +103,7 @@ class _DataHubPageState extends State<DataHubPage> {
                 child: FilledButton.icon(
                     onPressed: _manage,
                     icon: const Icon(Icons.tune),
-                    label: const Text('恢复或显示模块')))
+                    label: Text(tr('恢复或显示模块'))))
             : LayoutBuilder(builder: (context, constraints) {
                 final textScale =
                     MediaQuery.textScalerOf(context).scale(1).clamp(1, 2);
