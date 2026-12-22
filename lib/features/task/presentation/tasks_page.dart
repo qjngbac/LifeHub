@@ -9,6 +9,7 @@ import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/relation_center_page.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Widget _taskChoiceGroup(BuildContext context, List<Widget> choices) {
   final minimumWidth = 24 + MediaQuery.textScalerOf(context).scale(13) * 3.2;
@@ -69,18 +70,18 @@ class _TasksPageState extends ConsumerState<TasksPage> {
           appBar: AppBar(
             leading: selecting
                 ? IconButton(
-                    tooltip: '退出多选',
+                    tooltip: tr('退出多选'),
                     icon: const Icon(Icons.close),
                     onPressed: () => setState(selectedIds.clear),
                   )
                 : null,
             title: Text(
-              selecting ? '已选择 ${selectedIds.length} 项' : widget.title,
+              selecting ? tr('已选择 {0} 项', [selectedIds.length]) : tr(widget.title),
             ),
             actions: selecting
                 ? [
                     IconButton(
-                      tooltip: isAllSelected ? '取消全选' : '全选',
+                      tooltip: isAllSelected ? tr('取消全选') : tr('全选'),
                       icon: Icon(
                         isAllSelected ? Icons.deselect : Icons.select_all,
                       ),
@@ -95,14 +96,14 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                       },
                     ),
                     IconButton(
-                      tooltip: '删除所选任务',
+                      tooltip: tr('删除所选任务'),
                       color: Theme.of(context).colorScheme.error,
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () =>
                           _deleteSelected(context, ref, repository),
                     ),
                     IconButton(
-                      tooltip: '归档所选任务',
+                      tooltip: tr('归档所选任务'),
                       icon: const Icon(Icons.archive_outlined),
                       onPressed: () =>
                           _archiveSelected(context, ref, repository),
@@ -110,7 +111,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                   ]
                 : [
                     IconButton(
-                      tooltip: '筛选任务',
+                      tooltip: tr('筛选任务'),
                       icon: Badge(
                         isLabelVisible:
                             categoryFilter != null ||
@@ -129,16 +130,16 @@ class _TasksPageState extends ConsumerState<TasksPage> {
           ),
           body: Builder(
             builder: (context) {
-              if (snapshot.hasError) return const Center(child: Text('任务加载失败'));
+              if (snapshot.hasError) return Center(child: Text(tr('任务加载失败')));
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.data!.isEmpty) {
                 return ActionableEmptyState(
                   icon: Icons.task_alt,
-                  title: '还没有任务',
-                  message: '任务适合需要主动完成的事情；设置日期和时间段后，会在首页按时间展示。',
-                  actionLabel: '创建第一个任务',
+                  title: tr('还没有任务'),
+                  message: tr('任务适合需要主动完成的事情；设置日期和时间段后，会在首页按时间展示。'),
+                  actionLabel: tr('创建第一个任务'),
                   onAction: () => _editTask(context, ref, repository),
                 );
               }
@@ -185,7 +186,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '$overdueCount 项任务已逾期',
+                              tr('{0} 项任务已逾期', [overdueCount]),
                               style: TextStyle(
                                 color: Theme.of(
                                   context,
@@ -212,12 +213,12 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('已将 $count 项逾期任务顺延到今天'),
+                                    content: Text(tr('已将 {0} 项逾期任务顺延到今天', [count])),
                                   ),
                                 );
                               }
                             },
-                            child: const Text('一键顺延到今天'),
+                            child: Text(tr('一键顺延到今天')),
                           ),
                         ],
                       ),
@@ -284,7 +285,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                             ref.read(refreshProvider.notifier).state++;
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('已顺延到明天')),
+                                SnackBar(content: Text(tr('已顺延到明天'))),
                               );
                             }
                           },
@@ -385,7 +386,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('修改任务'),
+              title: Text(tr('修改任务')),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _editTask(context, ref, repository, current: task);
@@ -394,7 +395,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
             if (depth < 4)
               ListTile(
                 leading: const Icon(Icons.add_task_outlined),
-                title: const Text('添加子任务'),
+                title: Text(tr('添加子任务')),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _editTask(context, ref, repository, parentTaskId: task.id);
@@ -402,7 +403,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
               ),
             ListTile(
               leading: const Icon(Icons.schedule_send_outlined),
-              title: const Text('顺延到明天'),
+              title: Text(tr('顺延到明天')),
               onTap: () async {
                 Navigator.pop(sheetContext);
                 final now = DateTime.now();
@@ -421,14 +422,14 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                 ref.read(refreshProvider.notifier).state++;
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('已顺延到明天')),
+                    SnackBar(content: Text(tr('已顺延到明天'))),
                   );
                 }
               },
             ),
             ListTile(
               leading: const Icon(Icons.hub_outlined),
-              title: const Text('关联关系'),
+              title: Text(tr('关联关系')),
               onTap: () {
                 Navigator.pop(sheetContext);
                 Navigator.push(
@@ -444,7 +445,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
             ),
             ListTile(
               leading: const Icon(Icons.archive_outlined),
-              title: const Text('归档任务'),
+              title: Text(tr('归档任务')),
               onTap: () async {
                 Navigator.pop(sheetContext);
                 await repository.archive(task.id);
@@ -453,7 +454,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: const Text('删除任务', style: TextStyle(color: Colors.red)),
+              title: Text(tr('删除任务'), style: TextStyle(color: Colors.red)),
               onTap: () async {
                 Navigator.pop(sheetContext);
                 if (await _confirmDelete(context, task.title)) {
@@ -484,16 +485,16 @@ class _TasksPageState extends ConsumerState<TasksPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: Text('归档 $count 个任务？'),
-            content: const Text('子任务会按原有规则提升层级，归档内容可在归档中恢复。'),
+            title: Text(tr('归档 {0} 个任务？', [count])),
+            content: Text(tr('子任务会按原有规则提升层级，归档内容可在归档中恢复。')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('归档'),
+                child: Text(tr('归档')),
               ),
             ],
           ),
@@ -517,19 +518,19 @@ class _TasksPageState extends ConsumerState<TasksPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: Text('删除 $count 个任务？'),
-            content: const Text('删除后不会出现在任务、搜索或归档中；未选择的子任务会自动提升层级。'),
+            title: Text(tr('删除 {0} 个任务？', [count])),
+            content: Text(tr('删除后不会出现在任务、搜索或归档中；未选择的子任务会自动提升层级。')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.error,
                 ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -576,21 +577,21 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     );
     var repeating = current?.repeatRule != null;
 
-    const categoryChips = [
-      (TaskCategory.life, '生活', Icons.eco_outlined),
-      (TaskCategory.study, '学习', Icons.school_outlined),
-      (TaskCategory.work, '工作', Icons.work_outline),
-      (TaskCategory.outdoor, '户外', Icons.landscape_outlined),
+    final categoryChips = [
+      (TaskCategory.life, tr('生活'), Icons.eco_outlined),
+      (TaskCategory.study, tr('学习'), Icons.school_outlined),
+      (TaskCategory.work, tr('工作'), Icons.work_outline),
+      (TaskCategory.outdoor, tr('户外'), Icons.landscape_outlined),
     ];
 
-    const priorityChips = [
-      (1, 'P1 紧急', Color(0xFFDC2626)),
-      (2, 'P2 重要', Color(0xFFEA580C)),
-      (3, 'P3 普通', Color(0xFF2563EB)),
-      (0, 'P4 低优', Color(0xFF64748B)),
+    final priorityChips = [
+      (1, tr('P1 紧急'), Color(0xFFDC2626)),
+      (2, tr('P2 重要'), Color(0xFFEA580C)),
+      (3, tr('P3 普通'), Color(0xFF2563EB)),
+      (0, tr('P4 低优'), Color(0xFF64748B)),
     ];
 
-    const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+    final weekdays = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
 
     final route = DialogRoute<TaskDraft>(
       context: context,
@@ -599,7 +600,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
         builder: (context, setState) {
           final weekday = weekdays[date.weekday - 1];
           return KeyboardSafeFormDialog(
-            title: Text(current == null ? '新建任务' : '编辑任务'),
+            title: Text(current == null ? tr('新建任务') : tr('编辑任务')),
             body: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,8 +612,8 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                     if (titleError != null) setState(() => titleError = null);
                   },
                   decoration: InputDecoration(
-                    labelText: '任务标题',
-                    hintText: '写点要做的事情...',
+                    labelText: tr('任务标题'),
+                    hintText: tr('写点要做的事情...'),
                     errorText: titleError,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -634,7 +635,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  '分类',
+                  tr('分类'),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.bold,
@@ -665,7 +666,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  '优先级',
+                  tr('优先级'),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.bold,
@@ -751,12 +752,12 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '日期',
+                                tr('日期'),
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} 周$weekday',
+                                tr('{0}-{1}-{2} 周{3}', [date.year, date.month.toString().padLeft(2, '0'), date.day.toString().padLeft(2, '0'), weekday]),
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -781,11 +782,11 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(
-                            '设置时间段',
+                            tr('设置时间段'),
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           subtitle: Text(
-                            '默认当天 23:59 截止',
+                            tr('默认当天 23:59 截止'),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           value: timed,
@@ -817,8 +818,8 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                                         Icons.schedule_outlined,
                                         size: 20,
                                       ),
-                                      title: const Text(
-                                        '开始时间',
+                                      title: Text(
+                                        tr('开始时间'),
                                         style: TextStyle(fontSize: 13),
                                       ),
                                       subtitle: Text(
@@ -847,8 +848,8 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                                         Icons.alarm_on_outlined,
                                         size: 20,
                                       ),
-                                      title: const Text(
-                                        '结束时间',
+                                      title: Text(
+                                        tr('结束时间'),
                                         style: TextStyle(fontSize: 13),
                                       ),
                                       subtitle: Text(
@@ -877,11 +878,11 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(
-                            '每天重复',
+                            tr('每天重复'),
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           subtitle: Text(
-                            '完成后生成下一次任务',
+                            tr('完成后生成下一次任务'),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           value: repeating,
@@ -897,13 +898,13 @@ class _TasksPageState extends ConsumerState<TasksPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () {
                   final title = titleController.text.trim();
                   if (title.isEmpty) {
-                    setState(() => titleError = '请输入任务标题');
+                    setState(() => titleError = tr('请输入任务标题'));
                     return;
                   }
                   final start = timed
@@ -938,7 +939,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                     ),
                   );
                 },
-                child: const Text('保存'),
+                child: Text(tr('保存')),
               ),
             ],
           );
@@ -964,20 +965,20 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     var priority = priorityFilter;
     var dueRange = dueRangeFilter;
 
-    const catOptions = [
-      (null, '全部分类'),
-      (TaskCategory.study, '学习 📚'),
-      (TaskCategory.work, '工作 💼'),
-      (TaskCategory.life, '生活 🌿'),
-      (TaskCategory.outdoor, '户外 🏕️'),
+    final catOptions = [
+      (null, tr('全部分类')),
+      (TaskCategory.study, tr('学习 📚')),
+      (TaskCategory.work, tr('工作 💼')),
+      (TaskCategory.life, tr('生活 🌿')),
+      (TaskCategory.outdoor, tr('户外 🏕️')),
     ];
 
-    const priorityOptions = [
-      (null, '全部'),
-      (1, 'P1 紧急'),
-      (2, 'P2 重要'),
-      (3, 'P3 普通'),
-      (0, 'P4 低优'),
+    final priorityOptions = [
+      (null, tr('全部')),
+      (1, tr('P1 紧急')),
+      (2, tr('P2 重要')),
+      (3, tr('P3 普通')),
+      (0, tr('P4 低优')),
     ];
 
     final applied = await showModalBottomSheet<bool>(
@@ -996,7 +997,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
               children: [
                 Center(
                   child: Text(
-                    '筛选任务',
+                    tr('筛选任务'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -1004,7 +1005,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '分类',
+                  tr('分类'),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1027,7 +1028,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  '优先级',
+                  tr('优先级'),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1050,7 +1051,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  '截止日期范围',
+                  tr('截止日期范围'),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1093,8 +1094,8 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                         Expanded(
                           child: Text(
                             dueRange == null
-                                ? '全部日期范围'
-                                : '${dueRange!.start.year}-${dueRange!.start.month}-${dueRange!.start.day} 至 ${dueRange!.end.year}-${dueRange!.end.month}-${dueRange!.end.day}',
+                                ? tr('全部日期范围')
+                                : tr('{0}-{1}-{2} 至 {3}-{4}-{5}', [dueRange!.start.year, dueRange!.start.month, dueRange!.start.day, dueRange!.end.year, dueRange!.end.month, dueRange!.end.day]),
                             style: TextStyle(
                               fontSize: 13,
                               color: dueRange == null
@@ -1126,7 +1127,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                         dueRange = null;
                         Navigator.pop(context, true);
                       },
-                      child: const Text('重置条件'),
+                      child: Text(tr('重置条件')),
                     ),
                     const Spacer(),
                     FilledButton(
@@ -1135,7 +1136,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
                             horizontal: 24, vertical: 10),
                       ),
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('应用筛选'),
+                      child: Text(tr('应用筛选')),
                     ),
                   ],
                 ),
@@ -1290,7 +1291,7 @@ class _TaskListItemState extends State<_TaskListItem> {
                                 width: 28,
                                 height: 40,
                                 child: IconButton(
-                                  tooltip: titleExpanded ? '收起任务标题' : '展开任务标题',
+                                  tooltip: titleExpanded ? tr('收起任务标题') : tr('展开任务标题'),
                                   padding: EdgeInsets.zero,
                                   iconSize: 18,
                                   color: colors.outline,
@@ -1314,7 +1315,7 @@ class _TaskListItemState extends State<_TaskListItem> {
                       width: 32,
                       height: 40,
                       child: IconButton(
-                        tooltip: '任务操作',
+                        tooltip: tr('任务操作'),
                         padding: EdgeInsets.zero,
                         icon: const Icon(Icons.more_horiz_rounded, size: 20),
                         color: colors.outline,
@@ -1361,19 +1362,19 @@ Future<bool> _confirmDelete(BuildContext context, String title) async {
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
-          title: const Text('删除任务？'),
-          content: Text('“$title”删除后不会出现在搜索或归档中。'),
+          title: Text(tr('删除任务？')),
+          content: Text(tr('“{0}”删除后不会出现在搜索或归档中。', [title])),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.error,
               ),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('删除'),
+              child: Text(tr('删除')),
             ),
           ],
         ),
@@ -1408,18 +1409,18 @@ List<_TaskRow> _hierarchy(List<TaskEntry> tasks) {
 }
 
 String _statusLabel(String status) => switch (status) {
-      TaskStatus.todo => '待办',
-      TaskStatus.inProgress => '进行中',
-      TaskStatus.done => '已完成',
-      TaskStatus.canceled => '已取消',
+      TaskStatus.todo => tr('待办'),
+      TaskStatus.inProgress => tr('进行中'),
+      TaskStatus.done => tr('已完成'),
+      TaskStatus.canceled => tr('已取消'),
       _ => status,
     };
 
 String _taskCategoryLabel(String category) => switch (category) {
-  TaskCategory.study => '学习',
-  TaskCategory.work => '工作',
-  TaskCategory.outdoor => '户外',
-  _ => '生活',
+  TaskCategory.study => tr('学习'),
+  TaskCategory.work => tr('工作'),
+  TaskCategory.outdoor => tr('户外'),
+  _ => tr('生活'),
 };
 
 String _taskDueLabel(TaskEntry task) {
@@ -1451,7 +1452,7 @@ String _taskDueLabel(TaskEntry task) {
 }
 
 String _taskDateLabel(DateTime date) => date.year == DateTime.now().year
-    ? '${date.month}月${date.day}日'
+    ? tr('{0}月{1}日', [date.month, date.day])
     : '${date.year}/${date.month}/${date.day}';
 
 String _taskFullDueLabel(TaskEntry task) {
@@ -1465,7 +1466,7 @@ String _taskFullDueLabel(TaskEntry task) {
   }
 
   return task.startAt == null
-      ? '截止 ${fullDate(task.dueAt!)}'
+      ? tr('截止 {0}', [fullDate(task.dueAt!)])
       : '${fullDate(task.startAt!)}–${fullDate(task.dueAt!)}';
 }
 
@@ -1680,7 +1681,7 @@ class _SwipeableTaskCardState extends State<_SwipeableTaskCard>
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                widget.isDone ? '重置' : '完成',
+                                widget.isDone ? tr('重置') : tr('完成'),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -1689,11 +1690,11 @@ class _SwipeableTaskCardState extends State<_SwipeableTaskCard>
                               ),
                             ],
                           )
-                        : const Row(
+                        : Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                '顺延到明天',
+                                tr('顺延到明天'),
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,

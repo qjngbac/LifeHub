@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/providers.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum LifeMode { student, work, daily, outdoor }
 
 extension LifeModeLabel on LifeMode {
   String get label => switch (this) {
-        LifeMode.student => '学生',
-        LifeMode.work => '工作',
-        LifeMode.daily => '日常',
-        LifeMode.outdoor => '户外',
+        LifeMode.student => tr('学生'),
+        LifeMode.work => tr('工作'),
+        LifeMode.daily => tr('日常'),
+        LifeMode.outdoor => tr('户外'),
       };
 }
 

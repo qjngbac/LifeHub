@@ -5,6 +5,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/data/finance_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ReimbursementListPage extends ConsumerStatefulWidget {
   const ReimbursementListPage({super.key});
@@ -30,7 +31,7 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('待报销与垫付清单'),
+        title: Text(tr('待报销与垫付清单')),
       ),
       body: FutureBuilder<List<Object>>(
         key: ValueKey('reimburse_$_revision'),
@@ -84,7 +85,7 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '待收回垫付 / 报销总额',
+                              tr('待收回垫付 / 报销总额'),
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: colorScheme.outline,
                               ),
@@ -99,7 +100,7 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '垫付款项已从生活消费中自动剔除，不虚增净支出',
+                              tr('垫付款项已从生活消费中自动剔除，不虚增净支出'),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: colorScheme.outline,
@@ -115,10 +116,10 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
 
               const SizedBox(height: 12),
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'UNPAID', label: Text('未报销/未收')),
-                  ButtonSegment(value: 'ALL', label: Text('全部垫付')),
-                  ButtonSegment(value: 'REIMBURSED', label: Text('已收回')),
+                segments: [
+                  ButtonSegment(value: 'UNPAID', label: Text(tr('未报销/未收'))),
+                  ButtonSegment(value: 'ALL', label: Text(tr('全部垫付'))),
+                  ButtonSegment(value: 'REIMBURSED', label: Text(tr('已收回'))),
                 ],
                 selected: {_filter},
                 onSelectionChanged: (val) =>
@@ -135,7 +136,7 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
                         Icon(Icons.check_circle_outline,
                             size: 48, color: colorScheme.outline),
                         const SizedBox(height: 12),
-                        Text('暂无符合条件的垫付/报销条目',
+                        Text(tr('暂无符合条件的垫付/报销条目'),
                             style: TextStyle(color: colorScheme.outline)),
                       ],
                     ),
@@ -146,8 +147,8 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
                   _ReimbursementCard(
                     entry: item,
                     accountName: item.accountId != null
-                        ? accountMap[item.accountId]?.name ?? '未知账户'
-                        : '默认账户',
+                        ? accountMap[item.accountId]?.name ?? tr('未知账户')
+                        : tr('默认账户'),
                     onResolve: () => _resolveReimbursement(
                         financeRepo, accounts, item),
                   ),
@@ -166,21 +167,21 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('平账：确认收到报销款？'),
+          title: Text(tr('平账：确认收到报销款？')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('条目：${item.note?.isNotEmpty == true ? item.note! : item.category}'),
-              Text('金额：¥${(item.amountMinor / 100).toStringAsFixed(2)}',
+              Text(tr('条目：{0}', [item.note?.isNotEmpty == true ? item.note! : item.category])),
+              Text(tr('金额：¥{0}', [(item.amountMinor / 100).toStringAsFixed(2)]),
                   style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
               const SizedBox(height: 14),
-              const Text('这笔钱报销回款到了哪个账户？', style: TextStyle(fontSize: 13)),
+              Text(tr('这笔钱报销回款到了哪个账户？'), style: TextStyle(fontSize: 13)),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 initialValue: targetAccId,
-                decoration: const InputDecoration(
-                  labelText: '回款入账账户',
+                decoration: InputDecoration(
+                  labelText: tr('回款入账账户'),
                   border: OutlineInputBorder(),
                 ),
                 items: accounts
@@ -196,11 +197,11 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('确认平账入账'),
+              child: Text(tr('确认平账入账')),
             ),
           ],
         ),
@@ -230,7 +231,7 @@ class _ReimbursementCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isUnpaid = entry.reimburseStatus == 'UNPAID';
-    final dateStr = DateFormat('yyyy年M月d日')
+    final dateStr = DateFormat(tr('yyyy年M月d日'))
         .format(DateTime.fromMillisecondsSinceEpoch(entry.occurredAt));
 
     return Card(
@@ -274,7 +275,7 @@ class _ReimbursementCard extends StatelessWidget {
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: colorScheme.outline)),
                 const SizedBox(width: 8),
-                Text('垫付账户: $accountName',
+                Text(tr('垫付账户: {0}', [accountName]),
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: colorScheme.outline)),
                 if (entry.subCategory?.isNotEmpty == true) ...[
@@ -306,7 +307,7 @@ class _ReimbursementCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    isUnpaid ? '待报销收回' : '已核销入账',
+                    isUnpaid ? tr('待报销收回') : tr('已核销入账'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -318,7 +319,7 @@ class _ReimbursementCard extends StatelessWidget {
                   FilledButton.tonalIcon(
                     style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
                     icon: const Icon(Icons.check, size: 16),
-                    label: const Text('收到回款平账'),
+                    label: Text(tr('收到回款平账')),
                     onPressed: onResolve,
                   ),
               ],

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 abstract final class TripExpenseCategory {
   static const transport = 'TRANSPORT';
@@ -115,7 +116,7 @@ class TripExpenseRepository {
     for (final expense in await list(tripId)) {
       final payer = expense.payer?.trim().isNotEmpty == true
           ? expense.payer!.trim()
-          : '未填写';
+          : tr('未填写');
       final byPayer = result.putIfAbsent(expense.currency, () => {});
       byPayer.update(
         payer,

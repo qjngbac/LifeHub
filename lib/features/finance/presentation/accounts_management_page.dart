@@ -5,6 +5,7 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AccountsManagementPage extends ConsumerStatefulWidget {
   const AccountsManagementPage({super.key});
@@ -28,10 +29,10 @@ class _AccountsManagementPageState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('资金账户与资产管理'),
+        title: Text(tr('资金账户与资产管理')),
         actions: [
           IconButton(
-            tooltip: '新增账户',
+            tooltip: tr('新增账户'),
             icon: const Icon(Icons.add),
             onPressed: () => _openAccountDialog(accountRepo),
           ),
@@ -71,7 +72,7 @@ class _AccountsManagementPageState
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '总净资产估算',
+                            tr('总净资产估算'),
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: colorScheme.outline,
                             ),
@@ -84,7 +85,7 @@ class _AccountsManagementPageState
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              '${summary.accounts.length} 个账户',
+                              tr('{0} 个账户', [summary.accounts.length]),
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.primary,
@@ -113,7 +114,7 @@ class _AccountsManagementPageState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '流动资产 (储蓄/零钱)',
+                                  tr('流动资产 (储蓄/零钱)'),
                                   style: theme.textTheme.labelSmall
                                       ?.copyWith(color: colorScheme.outline),
                                 ),
@@ -134,7 +135,7 @@ class _AccountsManagementPageState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '总负债 (信用卡/花呗)',
+                                  tr('总负债 (信用卡/花呗)'),
                                   style: theme.textTheme.labelSmall
                                       ?.copyWith(color: colorScheme.outline),
                                 ),
@@ -162,13 +163,13 @@ class _AccountsManagementPageState
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '各渠道账户列表',
+                    tr('各渠道账户列表'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   Text(
-                    '点击卡片可校准余额或编辑',
+                    tr('点击卡片可校准余额或编辑'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colorScheme.outline,
                     ),
@@ -187,19 +188,19 @@ class _AccountsManagementPageState
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: Text('删除账户「${acc.name}」？'),
-                        content: const Text(
-                            '删除账户不会删除历史流水，但后续记账将无法再选该账户。确认删除？'),
+                        title: Text(tr('删除账户「{0}」？', [acc.name])),
+                        content: Text(
+                            tr('删除账户不会删除历史流水，但后续记账将无法再选该账户。确认删除？')),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('取消'),
+                            child: Text(tr('取消')),
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.error),
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('删除'),
+                            child: Text(tr('删除')),
                           ),
                         ],
                       ),
@@ -225,13 +226,13 @@ class _AccountsManagementPageState
     final updated = await showDialog<bool>(
       context: context,
       builder: (ctx) => KeyboardSafeFormDialog(
-        title: Text('校准「${account.name}」余额'),
+        title: Text(tr('校准「{0}」余额', [account.name])),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '如查看到实际微信/支付宝/银行卡结余有偏差，可在此直接输入最新真实余额完成对账对齐：',
+            Text(
+              tr('如查看到实际微信/支付宝/银行卡结余有偏差，可在此直接输入最新真实余额完成对账对齐：'),
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
             const SizedBox(height: 14),
@@ -240,8 +241,8 @@ class _AccountsManagementPageState
               autofocus: true,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true, signed: true),
-              decoration: const InputDecoration(
-                labelText: '最新实际余额（元） *',
+              decoration: InputDecoration(
+                labelText: tr('最新实际余额（元） *'),
                 prefixText: '¥ ',
                 border: OutlineInputBorder(),
               ),
@@ -251,7 +252,7 @@ class _AccountsManagementPageState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () async {
@@ -259,7 +260,7 @@ class _AccountsManagementPageState
               final val = double.tryParse(text);
               if (val == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('请输入有效金额')),
+                  SnackBar(content: Text(tr('请输入有效金额'))),
                 );
                 return;
               }
@@ -267,7 +268,7 @@ class _AccountsManagementPageState
               await repo.adjustBalance(account.id, newMinor - account.balanceMinor);
               if (ctx.mounted) Navigator.pop(ctx, true);
             },
-            child: const Text('完成校准'),
+            child: Text(tr('完成校准')),
           ),
         ],
       ),
@@ -307,21 +308,21 @@ class _AccountsManagementPageState
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => KeyboardSafeFormDialog(
-          title: Text(existing == null ? '新增资金账户' : '编辑账户'),
+          title: Text(existing == null ? tr('新增资金账户') : tr('编辑账户')),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameCtrl,
                 autofocus: existing == null,
-                decoration: const InputDecoration(
-                  labelText: '账户名称 (如招商储蓄卡、快手收益钱包) *',
+                decoration: InputDecoration(
+                  labelText: tr('账户名称 (如招商储蓄卡、快手收益钱包) *'),
                 ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 initialValue: accountType,
-                decoration: const InputDecoration(labelText: '账户性质'),
+                decoration: InputDecoration(labelText: tr('账户性质')),
                 items: [
                   FinanceAccountType.wallet,
                   FinanceAccountType.debit,
@@ -346,8 +347,8 @@ class _AccountsManagementPageState
                 controller: balanceCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
                     decimal: true, signed: true),
-                decoration: const InputDecoration(
-                  labelText: '初始余额（元） *',
+                decoration: InputDecoration(
+                  labelText: tr('初始余额（元） *'),
                   prefixText: '¥ ',
                 ),
               ),
@@ -356,8 +357,8 @@ class _AccountsManagementPageState
                 controller: cardLastCtrl,
                 keyboardType: TextInputType.number,
                 maxLength: 4,
-                decoration: const InputDecoration(
-                  labelText: '卡号末四位 (选填)',
+                decoration: InputDecoration(
+                  labelText: tr('卡号末四位 (选填)'),
                   counterText: '',
                 ),
               ),
@@ -365,7 +366,7 @@ class _AccountsManagementPageState
               // Color selection row
               Row(
                 children: [
-                  const Text('标识色彩: ', style: TextStyle(fontSize: 13)),
+                  Text(tr('标识色彩: '), style: TextStyle(fontSize: 13)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: SizedBox(
@@ -398,7 +399,7 @@ class _AccountsManagementPageState
               ),
               const SizedBox(height: 8),
               SwitchListTile(
-                title: const Text('计入个人净资产统计'),
+                title: Text(tr('计入个人净资产统计')),
                 contentPadding: EdgeInsets.zero,
                 value: includeInNetWorth,
                 onChanged: (val) =>
@@ -406,21 +407,21 @@ class _AccountsManagementPageState
               ),
               TextField(
                 controller: notesCtrl,
-                decoration: const InputDecoration(labelText: '备注 (选填)'),
+                decoration: InputDecoration(labelText: tr('备注 (选填)')),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () async {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('请输入账户名称')),
+                    SnackBar(content: Text(tr('请输入账户名称'))),
                   );
                   return;
                 }
@@ -446,7 +447,7 @@ class _AccountsManagementPageState
                 }
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -542,7 +543,7 @@ class _AccountCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  account.includeInNetWorth ? '计入净资产' : '不计入净资产',
+                  account.includeInNetWorth ? tr('计入净资产') : tr('不计入净资产'),
                   style: TextStyle(
                     fontSize: 10,
                     color: colorScheme.outline,
@@ -559,33 +560,33 @@ class _AccountCard extends StatelessWidget {
                 if (val == 'delete') onDelete();
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'adjust',
                   child: Row(
                     children: [
                       Icon(Icons.tune_outlined, size: 18),
                       SizedBox(width: 8),
-                      Text('校准余额 / 对账'),
+                      Text(tr('校准余额 / 对账')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'edit',
                   child: Row(
                     children: [
                       Icon(Icons.edit_outlined, size: 18),
                       SizedBox(width: 8),
-                      Text('编辑账户'),
+                      Text(tr('编辑账户')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
                       Icon(Icons.delete_outline, size: 18, color: Colors.red),
                       SizedBox(width: 8),
-                      Text('删除账户', style: TextStyle(color: Colors.red)),
+                      Text(tr('删除账户'), style: TextStyle(color: Colors.red)),
                     ],
                   ),
                 ),

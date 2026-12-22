@@ -8,6 +8,7 @@ import 'package:lifehub/features/trip/data/trip_repository.dart';
 import 'package:lifehub/features/trip/presentation/trip_expense_page.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class TripDetailPage extends ConsumerWidget {
   const TripDetailPage({required this.tripId, super.key});
@@ -25,23 +26,23 @@ class TripDetailPage extends ConsumerWidget {
             (snapshot.connectionState == ConnectionState.done &&
                 (value == null || value.trip.deletedAt != null))) {
           return Scaffold(
-            appBar: AppBar(title: const Text('旅行详情')),
+            appBar: AppBar(title: Text(tr('旅行详情'))),
             body: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(snapshot.hasError
-                    ? '加载失败，记录可能不存在或已删除'
-                    : '记录不存在或已删除'),
+                    ? tr('加载失败，记录可能不存在或已删除')
+                    : tr('记录不存在或已删除')),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => ref.read(refreshProvider.notifier).state++,
-                  icon: const Icon(Icons.refresh), label: const Text('重试'),
+                  icon: const Icon(Icons.refresh), label: Text(tr('重试')),
                 ),
               ]),
             ),
           );
         }
         return Scaffold(
-          appBar: AppBar(title: Text(value?.project.name ?? '旅行详情')),
+          appBar: AppBar(title: Text(value?.project.name ?? tr('旅行详情'))),
           body: value == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(
@@ -105,8 +106,8 @@ class TripDetailPage extends ConsumerWidget {
                             ]),
                             const SizedBox(height: 10),
                             Text(
-                              '全景聚合 · ${value.tasks.length} 个任务 · '
-                              '${value.events.length + value.lifeEvents.length} 个日程 · ${value.lists.length} 个清单 · ${value.locations.length} 处地点',
+                              tr('全景聚合 · {0} 个任务 · ', [value.tasks.length]) +
+                              tr('{0} 个日程 · {1} 个清单 · {2} 处地点', [value.events.length + value.lifeEvents.length, value.lists.length, value.locations.length]),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Theme.of(context)
@@ -123,11 +124,11 @@ class TripDetailPage extends ConsumerWidget {
                         color: Theme.of(context).colorScheme.tertiaryContainer,
                         child: ListTile(
                           leading: const Icon(Icons.rate_review_outlined),
-                          title: const Text('旅后复盘'),
+                          title: Text(tr('旅后复盘')),
                           subtitle: Text(
                               value.trip.notes?.trim().isNotEmpty == true
                                   ? value.trip.notes!
-                                  : '记下此行的收获、遗憾和下次建议'),
+                                  : tr('记下此行的收获、遗憾和下次建议')),
                           trailing: const Icon(Icons.edit_outlined),
                           onTap: () => _review(
                             context,
@@ -138,7 +139,7 @@ class TripDetailPage extends ConsumerWidget {
                         ),
                       ),
                     _Section(
-                      title: '行前任务',
+                      title: tr('行前任务'),
                       icon: Icons.check_circle_outline,
                       onAdd: () => _chooseLink(
                         context,
@@ -147,7 +148,7 @@ class TripDetailPage extends ConsumerWidget {
                         'TASK',
                       ),
                       children: value.tasks.isEmpty
-                          ? const [Text('可在任务模块中选择该旅行项目')]
+                          ? [Text(tr('可在任务模块中选择该旅行项目'))]
                           : value.tasks
                               .map((task) => ListTile(
                                     contentPadding: EdgeInsets.zero,
@@ -159,7 +160,7 @@ class TripDetailPage extends ConsumerWidget {
                               .toList(),
                     ),
                     _Section(
-                      title: '按日期的行程',
+                      title: tr('按日期的行程'),
                       icon: Icons.event_note_outlined,
                       onAdd: () => _chooseLink(
                         context,
@@ -170,7 +171,7 @@ class TripDetailPage extends ConsumerWidget {
                       children: _datedItems(value),
                     ),
                     _Section(
-                      title: '地点',
+                      title: tr('地点'),
                       icon: Icons.place_outlined,
                       onAdd: () => _chooseLink(
                         context,
@@ -179,7 +180,7 @@ class TripDetailPage extends ConsumerWidget {
                         'LOCATION',
                       ),
                       children: value.locations.isEmpty
-                          ? const [Text('可从地点库关联景点、餐厅和交通点')]
+                          ? [Text(tr('可从地点库关联景点、餐厅和交通点'))]
                           : value.locations
                               .map((place) => ListTile(
                                     contentPadding: EdgeInsets.zero,
@@ -191,9 +192,9 @@ class TripDetailPage extends ConsumerWidget {
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.payments_outlined),
-                        title: const Text('旅行账单'),
+                        title: Text(tr('旅行账单')),
                         subtitle: Text(
-                          '${value.expenses.length} 笔花费，不自动换算币种',
+                          tr('{0} 笔花费，不自动换算币种', [value.expenses.length]),
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.push(
@@ -230,12 +231,12 @@ class TripDetailPage extends ConsumerWidget {
             DateKeys.fromLocalDateKey(event.localDate),
             event.title,
             event.timeMinutes == null
-                ? '全天'
+                ? tr('全天')
                 : '${(event.timeMinutes! ~/ 60).toString().padLeft(2, '0')}:'
                     '${(event.timeMinutes! % 60).toString().padLeft(2, '0')}',
           )),
     ]..sort((left, right) => left.$1.compareTo(right.$1));
-    if (rows.isEmpty) return const [Text('还没有关联的行程')];
+    if (rows.isEmpty) return [Text(tr('还没有关联的行程'))];
     DateTime? lastDay;
     final widgets = <Widget>[];
     for (final row in rows) {
@@ -244,7 +245,7 @@ class TripDetailPage extends ConsumerWidget {
         widgets.add(Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            DateFormat('M月d日 EEEE', 'zh_CN').format(day),
+            DateFormat(tr('M月d日 EEEE'), 'zh_CN').format(day),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ));
@@ -275,9 +276,9 @@ class TripDetailPage extends ConsumerWidget {
       builder: (context) => SafeArea(
         child: candidates.isEmpty
             ? ListTile(
-                title: const Text('没有可关联的内容'),
+                title: Text(tr('没有可关联的内容')),
                 subtitle:
-                    Text(type == 'LOCATION' ? '请先在地点模块添加地点' : '只显示旅行日期范围内的内容'),
+                    Text(type == 'LOCATION' ? tr('请先在地点模块添加地点') : tr('只显示旅行日期范围内的内容')),
                 trailing: IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
@@ -287,7 +288,7 @@ class TripDetailPage extends ConsumerWidget {
                 shrinkWrap: true,
                 children: [
                   ListTile(
-                    title: const Text('选择要关联的内容'),
+                    title: Text(tr('选择要关联的内容')),
                     trailing: IconButton(
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
@@ -321,23 +322,23 @@ class TripDetailPage extends ConsumerWidget {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('旅后复盘'),
+        title: Text(tr('旅后复盘')),
         content: TextField(
           controller: controller,
           minLines: 5,
           maxLines: 9,
-          decoration: const InputDecoration(
-            hintText: '最喜欢什么？有什么遗憾？下次会怎样安排？',
+          decoration: InputDecoration(
+            hintText: tr('最喜欢什么？有什么遗憾？下次会怎样安排？'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -401,7 +402,7 @@ class _Section extends StatelessWidget {
                 const Spacer(),
                 if (onAdd != null)
                   IconButton(
-                    tooltip: '关联已有内容',
+                    tooltip: tr('关联已有内容'),
                     onPressed: onAdd,
                     icon: const Icon(Icons.add_link),
                   ),
@@ -415,10 +416,10 @@ class _Section extends StatelessWidget {
 }
 
 String _status(String value) => switch (value) {
-      'COMPLETED' => '已完成',
-      'ARCHIVED' => '已归档',
-      _ => '计划中',
+      'COMPLETED' => tr('已完成'),
+      'ARCHIVED' => tr('已归档'),
+      _ => tr('计划中'),
     };
 
 String _date(int key) =>
-    DateFormat('yyyy年M月d日').format(DateKeys.fromLocalDateKey(key));
+    DateFormat(tr('yyyy年M月d日')).format(DateKeys.fromLocalDateKey(key));

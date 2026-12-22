@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 快递模块共用的表单视觉规范。
 ///
@@ -193,7 +194,7 @@ class ParcelDeadlineField extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     value == null
-                        ? '未设置'
+                        ? tr('未设置')
                         : DateFormat('yyyy-MM-dd HH:mm').format(value!),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: value == null ? scheme.outline : null,
@@ -213,7 +214,7 @@ class ParcelDeadlineField extends StatelessWidget {
               )
             else
               IconButton(
-                tooltip: '清除',
+                tooltip: tr('清除'),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: () => onChanged(null),
@@ -241,15 +242,15 @@ class ParcelDeadlineField extends StatelessWidget {
   final remaining = end.difference(now).inMinutes;
   if (remaining <= 0) {
     final hours = (-remaining) ~/ 60;
-    final text = hours >= 1 ? '已超时 $hours 小时' : '已超时不到 1 小时';
+    final text = hours >= 1 ? tr('已超时 {0} 小时', [hours]) : tr('已超时不到 1 小时');
     return (text: text, tone: 2);
   }
   if (remaining <= 24 * 60) {
     final hours = remaining ~/ 60;
-    if (hours >= 1) return (text: '剩 $hours 小时取件', tone: 1);
+    if (hours >= 1) return (text: tr('剩 {0} 小时取件', [hours]), tone: 1);
     final minutes = remaining < 1 ? 1 : remaining;
-    return (text: '剩 $minutes 分钟取件', tone: 1);
+    return (text: tr('剩 {0} 分钟取件', [minutes]), tone: 1);
   }
   final days = remaining ~/ (24 * 60);
-  return (text: '$days 天后到期', tone: 0);
+  return (text: tr('{0} 天后到期', [days]), tone: 0);
 }

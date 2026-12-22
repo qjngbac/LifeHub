@@ -7,6 +7,7 @@ import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/medication/data/medication_repository.dart';
 import 'package:lifehub/features/medication/presentation/medication_form_style.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class EmergencyCardPage extends ConsumerStatefulWidget {
   const EmergencyCardPage({super.key});
@@ -21,18 +22,18 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
   Widget build(BuildContext context) {
     final repository = MedicationRepository(ref.read(databaseProvider));
     return Scaffold(
-      appBar: AppBar(title: const Text('本地急救卡')),
+      appBar: AppBar(title: Text(tr('本地急救卡'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(repository),
         icon: const Icon(Icons.edit_outlined),
-        label: const Text('编辑'),
+        label: Text(tr('编辑')),
       ),
       body: FutureBuilder<EmergencyCardEntry?>(
         key: ValueKey(revision),
         future: repository.emergencyCard(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('急救卡加载失败，请稍后重试'));
+            return Center(child: Text(tr('急救卡加载失败，请稍后重试')));
           }
           if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -77,33 +78,33 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
       if (_clean(value.allergies) != null)
         _InfoRow(
           icon: Icons.warning_amber_rounded,
-          label: '过敏信息',
+          label: tr('过敏信息'),
           value: value.allergies!.trim(),
           emphasize: true,
         ),
       if (_clean(value.conditions) != null)
         _InfoRow(
           icon: Icons.monitor_heart_outlined,
-          label: '既往情况',
+          label: tr('既往情况'),
           value: value.conditions!.trim(),
         ),
       if (_clean(value.medications) != null)
         _InfoRow(
           icon: Icons.medication_outlined,
-          label: '正在使用',
+          label: tr('正在使用'),
           value: value.medications!.trim(),
         ),
     ];
 
     final missing = <String>[
-      if (name == null) '姓名',
-      if (value.birthDate == null) '出生年月',
-      if (blood == null) '血型',
-      if (_clean(value.allergies) == null) '过敏信息',
-      if (_clean(value.conditions) == null) '既往情况',
-      if (_clean(value.medications) == null) '正在使用药物',
-      if (_clean(value.emergencyContacts) == null) '紧急联系人',
-      if (_clean(value.notes) == null) '备注',
+      if (name == null) tr('姓名'),
+      if (value.birthDate == null) tr('出生年月'),
+      if (blood == null) tr('血型'),
+      if (_clean(value.allergies) == null) tr('过敏信息'),
+      if (_clean(value.conditions) == null) tr('既往情况'),
+      if (_clean(value.medications) == null) tr('正在使用药物'),
+      if (_clean(value.emergencyContacts) == null) tr('紧急联系人'),
+      if (_clean(value.notes) == null) tr('备注'),
     ];
 
     return [
@@ -132,7 +133,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      name ?? '未填写姓名',
+                      name ?? tr('未填写姓名'),
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -167,7 +168,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                blood ?? '未填血型',
+                                blood ?? tr('未填血型'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -200,32 +201,32 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
       // ② 健康信息
       const SizedBox(height: 4),
       _SectionCard(
-        title: '健康信息',
+        title: tr('健康信息'),
         icon: Icons.health_and_safety_outlined,
         child: health.isEmpty
-            ? const _SectionEmpty(text: '还没有填写过敏、既往情况或正在使用的药物')
+            ? _SectionEmpty(text: tr('还没有填写过敏、既往情况或正在使用的药物'))
             : Column(children: health),
       ),
 
       // ③ 紧急联系人（身份与电话分开显示，电话可一键复制）
       _SectionCard(
-        title: '紧急联系人',
+        title: tr('紧急联系人'),
         icon: Icons.call_outlined,
         child: contact.name.isEmpty && contact.phone.isEmpty
-            ? const _SectionEmpty(text: '建议填写至少一位联系人及其电话')
+            ? _SectionEmpty(text: tr('建议填写至少一位联系人及其电话'))
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (contact.name.isNotEmpty)
                     _InfoRow(
                       icon: Icons.person_outline,
-                      label: '身份',
+                      label: tr('身份'),
                       value: contact.name,
                     ),
                   if (contact.phone.isNotEmpty)
                     _InfoRow(
                       icon: Icons.phone_outlined,
-                      label: '电话',
+                      label: tr('电话'),
                       value: contact.phone,
                     ),
                   if (contact.phone.isNotEmpty) ...[
@@ -234,11 +235,11 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: contact.phone));
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('电话已复制')),
+                          SnackBar(content: Text(tr('电话已复制'))),
                         );
                       },
                       icon: const Icon(Icons.copy_outlined, size: 18),
-                      label: const Text('复制电话'),
+                      label: Text(tr('复制电话')),
                     ),
                   ],
                 ],
@@ -248,7 +249,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
       // ④ 备注
       if (_clean(value.notes) != null)
         _SectionCard(
-          title: '备注',
+          title: tr('备注'),
           icon: Icons.sticky_note_2_outlined,
           child: SelectableText(
             value.notes!.trim(),
@@ -261,7 +262,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
         Padding(
           padding: const EdgeInsets.only(top: 14, left: 4, right: 4),
           child: Text(
-            '未填写：${missing.join('、')}',
+            tr('未填写：{0}', [missing.join('、')]),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.outline,
               height: 1.5,
@@ -296,22 +297,22 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => KeyboardSafeFormDialog(
-          title: const Text('编辑急救卡'),
+          title: Text(tr('编辑急救卡')),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '所有字段都可选，只保存在本机，用于紧急情况下让别人快速了解你。',
+                tr('所有字段都可选，只保存在本机，用于紧急情况下让别人快速了解你。'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.outline,
                       height: 1.5,
                     ),
               ),
-              const MedicationSectionLabel('基本信息'),
+              MedicationSectionLabel(tr('基本信息')),
               TextField(
                 controller: name,
-                decoration: medicationFieldDecoration(context, label: '姓名'),
+                decoration: medicationFieldDecoration(context, label: tr('姓名')),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -319,14 +320,14 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                 readOnly: true,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '出生年月',
-                  hint: '未填写',
+                  label: tr('出生年月'),
+                  hint: tr('未填写'),
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (birthDate != null)
                         IconButton(
-                          tooltip: '清除',
+                          tooltip: tr('清除'),
                           onPressed: () => setDialogState(() {
                             birthDate = null;
                             birthDateController.clear();
@@ -334,7 +335,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                           icon: const Icon(Icons.clear),
                         ),
                       IconButton(
-                        tooltip: '选择日期',
+                        tooltip: tr('选择日期'),
                         icon: const Icon(Icons.calendar_month_outlined),
                         onPressed: () async {
                           final picked = await showDatePicker(
@@ -362,8 +363,8 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                 controller: blood,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '血型',
-                  hint: '例如 O 型 / AB 型',
+                  label: tr('血型'),
+                  hint: tr('例如 O 型 / AB 型'),
                 ),
               ),
               // 血型快捷选择：急救场合没人愿意在手机上打字
@@ -373,12 +374,12 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final option in const [
-                      'A 型',
-                      'B 型',
-                      'O 型',
-                      'AB 型',
-                      'Rh 阴性',
+                    for (final option in [
+                      tr('A 型'),
+                      tr('B 型'),
+                      tr('O 型'),
+                      tr('AB 型'),
+                      tr('Rh 阴性'),
                     ])
                       ActionChip(
                         label: Text(option),
@@ -388,7 +389,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                   ],
                 ),
               ),
-              const MedicationSectionLabel('健康信息'),
+              MedicationSectionLabel(tr('健康信息')),
               // 这些字段默认只占一行，内容多了（换行/长文本）会自动长高
               TextField(
                 controller: allergies,
@@ -396,8 +397,8 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                 maxLines: null,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '过敏信息',
-                  hint: '药物、食物、接触性过敏',
+                  label: tr('过敏信息'),
+                  hint: tr('药物、食物、接触性过敏'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -407,8 +408,8 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                 maxLines: null,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '既往情况',
-                  hint: '慢性病、手术史等',
+                  label: tr('既往情况'),
+                  hint: tr('慢性病、手术史等'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -418,16 +419,16 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                 maxLines: null,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '正在使用的药物（用户自填）',
+                  label: tr('正在使用的药物（用户自填）'),
                 ),
               ),
-              const MedicationSectionLabel('紧急联系人'),
+              MedicationSectionLabel(tr('紧急联系人')),
               TextField(
                 controller: contactName,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '身份（姓名）',
-                  hint: '例如 母亲 / 王医生',
+                  label: tr('身份（姓名）'),
+                  hint: tr('例如 母亲 / 王医生'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -436,19 +437,19 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                 keyboardType: TextInputType.phone,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '电话',
-                  hint: '选填',
+                  label: tr('电话'),
+                  hint: tr('选填'),
                 ),
               ),
-              const MedicationSectionLabel('备注'),
+              MedicationSectionLabel(tr('备注')),
               TextField(
                 controller: notes,
                 minLines: 1,
                 maxLines: null,
                 decoration: medicationFieldDecoration(
                   context,
-                  label: '备注',
-                  hint: '医院、主治医生、保险等',
+                  label: tr('备注'),
+                  hint: tr('医院、主治医生、保险等'),
                 ),
               ),
             ],
@@ -456,11 +457,11 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -485,7 +486,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
       if (!mounted) return;
       setState(() => revision++);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('急救卡已保存')),
+        SnackBar(content: Text(tr('急救卡已保存'))),
       );
     }
     for (final controller in [
@@ -635,8 +636,8 @@ class _EmergencyNotice extends StatefulWidget {
 }
 
 class _EmergencyNoticeState extends State<_EmergencyNotice> {
-  static const _text =
-      '仅用于保存你自己提供的紧急信息，不提供诊断、剂量或治疗建议。紧急情况请联系当地急救服务。';
+  static final _text =
+      tr('仅用于保存你自己提供的紧急信息，不提供诊断、剂量或治疗建议。紧急情况请联系当地急救服务。');
 
   bool _expanded = false;
 
@@ -701,10 +702,10 @@ class _EmptyCard extends StatelessWidget {
               color: theme.colorScheme.outlineVariant,
             ),
             const SizedBox(height: 14),
-            Text('还没有急救卡', style: theme.textTheme.titleMedium),
+            Text(tr('还没有急救卡'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              '填好血型、过敏与紧急联系人，\n紧急时别人可以一眼看到关键信息。',
+              tr('填好血型、过敏与紧急联系人，\n紧急时别人可以一眼看到关键信息。'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
@@ -715,7 +716,7 @@ class _EmptyCard extends StatelessWidget {
             FilledButton.tonalIcon(
               onPressed: onPressed,
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('填写急救卡'),
+              label: Text(tr('填写急救卡')),
             ),
           ],
         ),

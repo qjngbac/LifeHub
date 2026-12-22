@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:lifehub/features/lifecycle_guide/domain/lifecycle_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SafetyChecklistExportSheet extends StatefulWidget {
   const SafetyChecklistExportSheet({
@@ -26,22 +27,22 @@ class _SafetyChecklistExportSheetState
 
   String _buildWeChatText() {
     final s = widget.stage;
-    final nameStr = widget.memberName != null ? '（专属成员：${widget.memberName}）' : '';
+    final nameStr = widget.memberName != null ? tr('（专属成员：{0}）', [widget.memberName]) : '';
     final buffer = StringBuffer();
 
-    buffer.writeln('🛡️【全生命周期选品避坑清单 · ${s.codeLabel}】$nameStr');
-    buffer.writeln('阶段：${s.rawTitle}');
+    buffer.writeln(tr('🛡️【全生命周期选品避坑清单 · {0}】{1}', [s.codeLabel, nameStr]));
+    buffer.writeln(tr('阶段：{0}', [s.rawTitle]));
     buffer.writeln('----------------------------------------');
 
     if (s.redlines.isNotEmpty) {
-      buffer.writeln('\n🚨【核心安全红线 · 务必严守】');
+      buffer.writeln(tr('\n🚨【核心安全红线 · 务必严守】'));
       for (var i = 0; i < s.redlines.length; i++) {
         buffer.writeln('${i + 1}. ${s.redlines[i]}');
       }
     }
 
     if (s.subsections.isNotEmpty) {
-      buffer.writeln('\n📋【选品重点与采购避坑】');
+      buffer.writeln(tr('\n📋【选品重点与采购避坑】'));
       for (final sub in s.subsections.take(4)) {
         buffer.writeln('\n▶ ${sub.title}');
         for (final b in sub.bullets.take(3)) {
@@ -51,8 +52,8 @@ class _SafetyChecklistExportSheetState
     }
 
     buffer.writeln('\n----------------------------------------');
-    buffer.writeln('💡 提示：本清单基于国家安全强制标准与权威指南整理。采购时请仔细核对执行标准与材质标签。');
-    buffer.writeln('—— 由 LifeHub 个人生活管理系统生成');
+    buffer.writeln(tr('💡 提示：本清单基于国家安全强制标准与权威指南整理。采购时请仔细核对执行标准与材质标签。'));
+    buffer.writeln(tr('—— 由 LifeHub 个人生活管理系统生成'));
 
     return buffer.toString();
   }
@@ -61,8 +62,8 @@ class _SafetyChecklistExportSheetState
     final text = _buildWeChatText();
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('已复制微信清单至剪贴板，可直接粘贴发给家人！'),
+      SnackBar(
+        content: Text(tr('已复制微信清单至剪贴板，可直接粘贴发给家人！')),
         duration: Duration(seconds: 2),
       ),
     );
@@ -84,18 +85,18 @@ class _SafetyChecklistExportSheetState
         context: context,
         builder: (ctx) {
           return AlertDialog(
-            title: const Text('选品清单长图预览'),
+            title: Text(tr('选品清单长图预览')),
             content: SingleChildScrollView(
               child: Image.memory(bytes),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('关闭'),
+                child: Text(tr('关闭')),
               ),
               FilledButton.icon(
                 icon: const Icon(Icons.copy, size: 16),
-                label: const Text('复制文本'),
+                label: Text(tr('复制文本')),
                 onPressed: () {
                   _copyToClipboard(context);
                   Navigator.pop(ctx);
@@ -135,7 +136,7 @@ class _SafetyChecklistExportSheetState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '选品避坑安全清单导出',
+                    tr('选品避坑安全清单导出'),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -148,7 +149,7 @@ class _SafetyChecklistExportSheetState
               ],
             ),
             Text(
-              '支持一键生成微信结构化消息或长图，方便采购时发给家庭成员',
+              tr('支持一键生成微信结构化消息或长图，方便采购时发给家庭成员'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.outline,
               ),
@@ -161,7 +162,7 @@ class _SafetyChecklistExportSheetState
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.copy_rounded, size: 18),
-                    label: const Text('复制微信文本'),
+                    label: Text(tr('复制微信文本')),
                     onPressed: () => _copyToClipboard(context),
                   ),
                 ),
@@ -174,7 +175,7 @@ class _SafetyChecklistExportSheetState
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.image_outlined, size: 18),
-                    label: const Text('生成长图卡片'),
+                    label: Text(tr('生成长图卡片')),
                     onPressed: _isExporting ? null : () => _previewCardImage(context),
                   ),
                 ),
@@ -216,7 +217,7 @@ class _SafetyChecklistExportSheetState
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            'LifeHub 选品指南',
+                            tr('LifeHub 选品指南'),
                             style: TextStyle(
                               color: colorScheme.onPrimary,
                               fontSize: 11,
@@ -227,7 +228,7 @@ class _SafetyChecklistExportSheetState
                         const Spacer(),
                         if (widget.memberName != null)
                           Text(
-                            '专属成员：${widget.memberName}',
+                            tr('专属成员：{0}', [widget.memberName]),
                             style: TextStyle(
                               color: colorScheme.primary,
                               fontSize: 12,
@@ -245,7 +246,7 @@ class _SafetyChecklistExportSheetState
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '全生命周期选品避坑红线与采购指导建议',
+                      tr('全生命周期选品避坑红线与采购指导建议'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.outline,
                         fontSize: 11,
@@ -272,7 +273,7 @@ class _SafetyChecklistExportSheetState
                                     size: 18, color: colorScheme.error),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '核心安全红线 (严禁违背)',
+                                  tr('核心安全红线 (严禁违背)'),
                                   style: TextStyle(
                                     color: colorScheme.error,
                                     fontWeight: FontWeight.bold,
@@ -313,7 +314,7 @@ class _SafetyChecklistExportSheetState
 
                     // Subsections Checklist
                     Text(
-                      '采购要点与选品清单',
+                      tr('采购要点与选品清单'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -368,7 +369,7 @@ class _SafetyChecklistExportSheetState
                     const SizedBox(height: 8),
                     Center(
                       child: Text(
-                        '—— 守护全家健康 · 科学理性消费 ——',
+                        tr('—— 守护全家健康 · 科学理性消费 ——'),
                         style: TextStyle(
                           fontSize: 10,
                           color: colorScheme.outline,

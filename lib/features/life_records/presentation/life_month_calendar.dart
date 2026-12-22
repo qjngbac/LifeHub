@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class LifeMonthCalendar extends StatelessWidget {
   const LifeMonthCalendar({
@@ -29,7 +30,7 @@ class LifeMonthCalendar extends StatelessWidget {
     final today = DateTime.now();
     return Column(children: [
       Row(
-        children: const ['一', '二', '三', '四', '五', '六', '日']
+        children: [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')]
             .map((value) => Expanded(
                   child: Center(
                     child: Padding(
@@ -65,7 +66,7 @@ class LifeMonthCalendar extends StatelessWidget {
             return Semantics(
               button: true,
               selected: selected,
-              label: '${date.year}年${date.month}月${date.day}日',
+              label: tr('{0}年{1}月{2}日', [date.year, date.month, date.day]),
               child: InkWell(
                 key: ValueKey('life-day-$key'),
                 borderRadius: BorderRadius.circular(16),

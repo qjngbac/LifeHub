@@ -8,6 +8,7 @@ import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/habit/data/habit_repository.dart';
 import 'package:lifehub/features/habit/domain/habit_rules.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class HabitsPage extends ConsumerStatefulWidget {
   const HabitsPage({super.key});
@@ -19,7 +20,7 @@ class HabitsPage extends ConsumerStatefulWidget {
 class _HabitsPageState extends ConsumerState<HabitsPage> {
   String _selectedPeriod = 'ALL'; // 'ALL', 'MORNING', 'AFTERNOON', 'EVENING'
 
-  static const _weekdayLabels = ['一', '二', '三', '四', '五', '六', '日'];
+  static final _weekdayLabels = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
 
   String _classifyPeriod(HabitEntry habit) {
     if (habit.reminderPolicy != null && habit.reminderPolicy!.contains(':')) {
@@ -53,7 +54,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('习惯'),
+        title: Text(tr('习惯')),
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'habit_add',
@@ -70,7 +71,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                 children: [
                   ChoiceChip(
                     showCheckmark: false,
-                    label: const Text('全部'),
+                    label: Text(tr('全部')),
                     selected: _selectedPeriod == 'ALL',
                     onSelected: (selected) {
                       if (selected) setState(() => _selectedPeriod = 'ALL');
@@ -80,7 +81,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                   ChoiceChip(
                     showCheckmark: false,
                     avatar: const Icon(Icons.wb_sunny_outlined, size: 16),
-                    label: const Text('晨间'),
+                    label: Text(tr('晨间')),
                     selected: _selectedPeriod == 'MORNING',
                     onSelected: (selected) {
                       if (selected) setState(() => _selectedPeriod = 'MORNING');
@@ -90,7 +91,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                   ChoiceChip(
                     showCheckmark: false,
                     avatar: const Icon(Icons.wb_twilight_outlined, size: 16),
-                    label: const Text('午间'),
+                    label: Text(tr('午间')),
                     selected: _selectedPeriod == 'AFTERNOON',
                     onSelected: (selected) {
                       if (selected) {
@@ -102,7 +103,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                   ChoiceChip(
                     showCheckmark: false,
                     avatar: const Icon(Icons.nightlight_outlined, size: 16),
-                    label: const Text('晚间'),
+                    label: Text(tr('晚间')),
                     selected: _selectedPeriod == 'EVENING',
                     onSelected: (selected) {
                       if (selected) setState(() => _selectedPeriod = 'EVENING');
@@ -120,7 +121,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
               future: _load(repository, today),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(child: Text('习惯加载失败'));
+                  return Center(child: Text(tr('习惯加载失败')));
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -150,8 +151,8 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                           const SizedBox(height: 12),
                           Text(
                             _selectedPeriod == 'ALL'
-                                ? '还没有习惯，每天进步一点点'
-                                : '当前时段无习惯',
+                                ? tr('还没有习惯，每天进步一点点')
+                                : tr('当前时段无习惯'),
                             style: TextStyle(
                               fontSize: 14,
                               color: Theme.of(context).colorScheme.outline,
@@ -224,10 +225,10 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                               ),
                                               child: Text(
                                                 period == 'MORNING'
-                                                    ? '晨间'
+                                                    ? tr('晨间')
                                                     : period == 'AFTERNOON'
-                                                        ? '午间'
-                                                        : '晚间',
+                                                        ? tr('午间')
+                                                        : tr('晚间'),
                                                 style: TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w600,
@@ -254,7 +255,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                               ((metrics.data?.$2 ?? 0) * 100)
                                                   .round();
                                           return Text(
-                                            '${HabitRules.label(habit.scheduleRule)} · 连续 $streak 天 · 本周 $weekly%',
+                                            tr('{0} · 连续 {1} 天 · 本周 {2}%', [HabitRules.label(habit.scheduleRule), streak, weekly]),
                                             style: TextStyle(
                                               fontSize: 12,
                                               color: Theme.of(context)
@@ -287,16 +288,16 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                   },
                                 ),
                                 PopupMenuButton<String>(
-                                  tooltip: '习惯操作',
+                                  tooltip: tr('习惯操作'),
                                   padding: EdgeInsets.zero,
-                                  itemBuilder: (context) => const [
+                                  itemBuilder: (context) => [
                                     PopupMenuItem(
-                                        value: 'edit', child: Text('编辑')),
+                                        value: 'edit', child: Text(tr('编辑'))),
                                     PopupMenuItem(
-                                        value: 'archive', child: Text('归档')),
+                                        value: 'archive', child: Text(tr('归档'))),
                                     PopupMenuItem(
                                       value: 'delete',
-                                      child: Text('删除',
+                                      child: Text(tr('删除'),
                                           style: TextStyle(color: Colors.red)),
                                     ),
                                   ],
@@ -310,19 +311,19 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                             context: context,
                                             barrierDismissible: false,
                                             builder: (context) => AlertDialog(
-                                              title: const Text('归档习惯？'),
+                                              title: Text(tr('归档习惯？')),
                                               content: Text(habit.name),
                                               actions: [
                                                 TextButton(
                                                     onPressed: () =>
                                                         Navigator.pop(
                                                             context, false),
-                                                    child: const Text('取消')),
+                                                    child: Text(tr('取消'))),
                                                 FilledButton(
                                                     onPressed: () =>
                                                         Navigator.pop(
                                                             context, true),
-                                                    child: const Text('归档')),
+                                                    child: Text(tr('归档'))),
                                               ],
                                             ),
                                           ) ??
@@ -337,15 +338,15 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                             context: context,
                                             barrierDismissible: false,
                                             builder: (context) => AlertDialog(
-                                              title: const Text('删除习惯？'),
-                                              content: const Text(
-                                                  '删除后不会出现在搜索或归档中。'),
+                                              title: Text(tr('删除习惯？')),
+                                              content: Text(
+                                                  tr('删除后不会出现在搜索或归档中。')),
                                               actions: [
                                                 TextButton(
                                                     onPressed: () =>
                                                         Navigator.pop(
                                                             context, false),
-                                                    child: const Text('取消')),
+                                                    child: Text(tr('取消'))),
                                                 FilledButton(
                                                     style:
                                                         FilledButton.styleFrom(
@@ -357,7 +358,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                                     onPressed: () =>
                                                         Navigator.pop(
                                                             context, true),
-                                                    child: const Text('删除')),
+                                                    child: Text(tr('删除'))),
                                               ],
                                             ),
                                           ) ??
@@ -387,7 +388,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                     day.month == today.month &&
                                     day.day == today.day;
                                 final label = isToday
-                                    ? '今'
+                                    ? tr('今')
                                     : _weekdayLabels[day.weekday - 1];
 
                                 return InkWell(
@@ -418,7 +419,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                                   },
                                   child: Tooltip(
                                     message:
-                                        '${day.month}月${day.day}日: ${isDone ? '已打卡' : '未打卡'} (点击补卡/取消)',
+                                        tr('{0}月{1}日: {2} (点击补卡/取消)', [day.month, day.day, isDone ? tr('已打卡') : tr('未打卡')]),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 4,
@@ -550,29 +551,29 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => KeyboardSafeFormDialog(
-          title: Text(current == null ? '新建习惯' : '编辑习惯'),
+          title: Text(current == null ? tr('新建习惯') : tr('编辑习惯')),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: name,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: '习惯名称'),
+                decoration: InputDecoration(labelText: tr('习惯名称')),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: rule,
-                decoration: const InputDecoration(labelText: '频率'),
-                items: const [
-                  DropdownMenuItem(value: 'DAILY', child: Text('每天')),
-                  DropdownMenuItem(value: 'WEEKDAYS', child: Text('工作日')),
-                  DropdownMenuItem(value: 'WEEKLY_X:3', child: Text('每周 3 次')),
+                decoration: InputDecoration(labelText: tr('频率')),
+                items: [
+                  DropdownMenuItem(value: 'DAILY', child: Text(tr('每天'))),
+                  DropdownMenuItem(value: 'WEEKDAYS', child: Text(tr('工作日'))),
+                  DropdownMenuItem(value: 'WEEKLY_X:3', child: Text(tr('每周 3 次'))),
                   DropdownMenuItem(
-                      value: 'WEEKDAY_SET:1,3,5', child: Text('每周一、三、五')),
+                      value: 'WEEKDAY_SET:1,3,5', child: Text(tr('每周一、三、五'))),
                   DropdownMenuItem(
-                      value: 'WEEKDAY_SET:6,7', child: Text('休息日（周六、周日）')),
+                      value: 'WEEKDAY_SET:6,7', child: Text(tr('休息日（周六、周日）'))),
                   DropdownMenuItem(
-                      value: 'WEEKDAY_SET:2,4,6', child: Text('每周二、四、六')),
+                      value: 'WEEKDAY_SET:2,4,6', child: Text(tr('每周二、四、六'))),
                 ],
                 onChanged: (value) => setState(() => rule = value ?? rule),
               ),
@@ -580,15 +581,15 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
               TextField(
                 controller: target,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '每次目标数量'),
+                decoration: InputDecoration(labelText: tr('每次目标数量')),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: reminder,
                 keyboardType: TextInputType.datetime,
-                decoration: const InputDecoration(
-                  labelText: '提醒时间（可选）',
-                  hintText: '例如 21:00',
+                decoration: InputDecoration(
+                  labelText: tr('提醒时间（可选）'),
+                  hintText: tr('例如 21:00'),
                 ),
               ),
               const SizedBox(height: 8),
@@ -596,20 +597,20 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                 spacing: 8,
                 children: [
                   ActionChip(
-                    label: const Text('晨间 08:00'),
+                    label: Text(tr('晨间 08:00')),
                     onPressed: () => setState(() => reminder.text = '08:00'),
                   ),
                   ActionChip(
-                    label: const Text('午间 13:00'),
+                    label: Text(tr('午间 13:00')),
                     onPressed: () => setState(() => reminder.text = '13:00'),
                   ),
                   ActionChip(
-                    label: const Text('晚间 21:00'),
+                    label: Text(tr('晚间 21:00')),
                     onPressed: () => setState(() => reminder.text = '21:00'),
                   ),
                   if (reminder.text.isNotEmpty)
                     ActionChip(
-                      label: const Text('清空'),
+                      label: Text(tr('清空')),
                       onPressed: () => setState(() => reminder.clear()),
                     ),
                 ],
@@ -619,7 +620,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -638,7 +639,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
                   );
                 }
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),

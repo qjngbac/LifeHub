@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:lifehub/features/lifecycle_guide/domain/lifecycle_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FoodNutritionProfile {
   const FoodNutritionProfile({
@@ -24,9 +25,9 @@ class FoodNutritionProfile {
   final String dietTip;
 
   String get giLevel {
-    if (gi < 55) return '低 GI (控糖友好)';
-    if (gi <= 69) return '中 GI (适量食用)';
-    return '高 GI (快升糖慎食)';
+    if (gi < 55) return tr('低 GI (控糖友好)');
+    if (gi <= 69) return tr('中 GI (适量食用)');
+    return tr('高 GI (快升糖慎食)');
   }
 
   Color get giColor {
@@ -35,186 +36,186 @@ class FoodNutritionProfile {
     return Colors.red.shade700;
   }
 
-  static const List<FoodNutritionProfile> defaults = [
+  static final List<FoodNutritionProfile> defaults = [
     FoodNutritionProfile(
-      name: '苹果',
-      category: '水果',
+      name: tr('苹果'),
+      category: tr('水果'),
       calories: 52,
       dietaryFiber: 1.7,
       vitaminC: 4.0,
       potassium: 119,
       gi: 36,
-      dietTip: '低GI富含果胶，饱腹感强，减脂与慢病控糖的经典首选。',
+      dietTip: tr('低GI富含果胶，饱腹感强，减脂与慢病控糖的经典首选。'),
     ),
     FoodNutritionProfile(
-      name: '西瓜',
-      category: '水果',
+      name: tr('西瓜'),
+      category: tr('水果'),
       calories: 26,
       dietaryFiber: 0.4,
       vitaminC: 6.0,
       potassium: 87,
       gi: 72,
-      dietTip: '热量极低但升糖指数高达72，糖友一次进食不宜超过100g。',
+      dietTip: tr('热量极低但升糖指数高达72，糖友一次进食不宜超过100g。'),
     ),
     FoodNutritionProfile(
-      name: '香蕉',
-      category: '水果',
+      name: tr('香蕉'),
+      category: tr('水果'),
       calories: 93,
       dietaryFiber: 1.2,
       vitaminC: 8.0,
       potassium: 256,
       gi: 52,
-      dietTip: '高钾抗疲劳，但热量较蔬果偏高，运动后补糖补钾极佳。',
+      dietTip: tr('高钾抗疲劳，但热量较蔬果偏高，运动后补糖补钾极佳。'),
     ),
     FoodNutritionProfile(
-      name: '猕猴桃/奇异果',
-      category: '水果',
+      name: tr('猕猴桃/奇异果'),
+      category: tr('水果'),
       calories: 61,
       dietaryFiber: 2.6,
       vitaminC: 62.0,
       potassium: 312,
       gi: 38,
-      dietTip: '超高维C与高纤维，低GI平稳血糖，通便与抗氧化明星。',
+      dietTip: tr('超高维C与高纤维，低GI平稳血糖，通便与抗氧化明星。'),
     ),
     FoodNutritionProfile(
-      name: '橙子/柑橘',
-      category: '水果',
+      name: tr('橙子/柑橘'),
+      category: tr('水果'),
       calories: 48,
       dietaryFiber: 1.6,
       vitaminC: 33.0,
       potassium: 159,
       gi: 43,
-      dietTip: '维C与黄酮丰富，低GI，完整果肉食用比鲜榨橙汁好得多。',
+      dietTip: tr('维C与黄酮丰富，低GI，完整果肉食用比鲜榨橙汁好得多。'),
     ),
     FoodNutritionProfile(
-      name: '草莓',
-      category: '水果',
+      name: tr('草莓'),
+      category: tr('水果'),
       calories: 32,
       dietaryFiber: 1.1,
       vitaminC: 47.0,
       potassium: 131,
       gi: 41,
-      dietTip: '低热量高维C，色泽明艳抗氧化强，非常适合减脂期加餐。',
+      dietTip: tr('低热量高维C，色泽明艳抗氧化强，非常适合减脂期加餐。'),
     ),
     FoodNutritionProfile(
-      name: '蓝莓',
-      category: '水果',
+      name: tr('蓝莓'),
+      category: tr('水果'),
       calories: 57,
       dietaryFiber: 2.4,
       vitaminC: 9.7,
       potassium: 77,
       gi: 34,
-      dietTip: '花青素含量冠军，视力保护与心血管抗炎，低GI控糖安心。',
+      dietTip: tr('花青素含量冠军，视力保护与心血管抗炎，低GI控糖安心。'),
     ),
     FoodNutritionProfile(
-      name: '西柚/葡萄柚',
-      category: '水果',
+      name: tr('西柚/葡萄柚'),
+      category: tr('水果'),
       calories: 42,
       dietaryFiber: 1.2,
       vitaminC: 38.0,
       potassium: 119,
       gi: 25,
-      dietTip: '超低GI与胰岛素敏感度友好，但正在服用他汀/降压药者严禁食用！',
+      dietTip: tr('超低GI与胰岛素敏感度友好，但正在服用他汀/降压药者严禁食用！'),
     ),
     FoodNutritionProfile(
-      name: '冬枣',
-      category: '水果',
+      name: tr('冬枣'),
+      category: tr('水果'),
       calories: 105,
       dietaryFiber: 2.2,
       vitaminC: 243.0,
       potassium: 375,
       gi: 50,
-      dietTip: '维C天花板，但糖分高热量过百，每日宜控制在5-8颗以内。',
+      dietTip: tr('维C天花板，但糖分高热量过百，每日宜控制在5-8颗以内。'),
     ),
     FoodNutritionProfile(
-      name: '梨',
-      category: '水果',
+      name: tr('梨'),
+      category: tr('水果'),
       calories: 51,
       dietaryFiber: 2.1,
       vitaminC: 5.0,
       potassium: 115,
       gi: 38,
-      dietTip: '富含不溶性膳食纤维石细胞，润燥通便，升糖温和。',
+      dietTip: tr('富含不溶性膳食纤维石细胞，润燥通便，升糖温和。'),
     ),
     FoodNutritionProfile(
-      name: '菠菜',
-      category: '蔬菜',
+      name: tr('菠菜'),
+      category: tr('蔬菜'),
       calories: 28,
       dietaryFiber: 1.7,
       vitaminC: 32.0,
       potassium: 311,
       gi: 15,
-      dietTip: '高钾高叶酸，极低GI，焯水后草酸大幅去除，减脂黄金蔬菜。',
+      dietTip: tr('高钾高叶酸，极低GI，焯水后草酸大幅去除，减脂黄金蔬菜。'),
     ),
     FoodNutritionProfile(
-      name: '西蓝花',
-      category: '蔬菜',
+      name: tr('西蓝花'),
+      category: tr('蔬菜'),
       calories: 36,
       dietaryFiber: 1.6,
       vitaminC: 56.0,
       potassium: 206,
       gi: 15,
-      dietTip: '萝卜硫素抗癌活性极强，维C超高，减脂健身人群常备。',
+      dietTip: tr('萝卜硫素抗癌活性极强，维C超高，减脂健身人群常备。'),
     ),
     FoodNutritionProfile(
-      name: '黄瓜',
-      category: '蔬菜',
+      name: tr('黄瓜'),
+      category: tr('蔬菜'),
       calories: 16,
       dietaryFiber: 0.5,
       vitaminC: 9.0,
       potassium: 102,
       gi: 15,
-      dietTip: '含水量高达96%，热量微乎其微，减脂期饥饿解馋神器。',
+      dietTip: tr('含水量高达96%，热量微乎其微，减脂期饥饿解馋神器。'),
     ),
     FoodNutritionProfile(
-      name: '番茄',
-      category: '蔬菜',
+      name: tr('番茄'),
+      category: tr('蔬菜'),
       calories: 15,
       dietaryFiber: 1.2,
       vitaminC: 19.0,
       potassium: 179,
       gi: 15,
-      dietTip: '熟吃番茄红素吸收翻倍，生吃维C保留完全，低糖低卡。',
+      dietTip: tr('熟吃番茄红素吸收翻倍，生吃维C保留完全，低糖低卡。'),
     ),
     FoodNutritionProfile(
-      name: '苦瓜',
-      category: '蔬菜',
+      name: tr('苦瓜'),
+      category: tr('蔬菜'),
       calories: 22,
       dietaryFiber: 2.8,
       vitaminC: 56.0,
       potassium: 256,
       gi: 15,
-      dietTip: '苦瓜多肽与皂苷有助胰岛素活性，超高纤维，慢病控糖极品。',
+      dietTip: tr('苦瓜多肽与皂苷有助胰岛素活性，超高纤维，慢病控糖极品。'),
     ),
     FoodNutritionProfile(
-      name: '芹菜',
-      category: '蔬菜',
+      name: tr('芹菜'),
+      category: tr('蔬菜'),
       calories: 16,
       dietaryFiber: 1.4,
       vitaminC: 8.0,
       potassium: 260,
       gi: 15,
-      dietTip: '芹菜素与高钾协同利尿降钠，咀嚼耗能高，减脂必选。',
+      dietTip: tr('芹菜素与高钾协同利尿降钠，咀嚼耗能高，减脂必选。'),
     ),
     FoodNutritionProfile(
-      name: '胡萝卜',
-      category: '蔬菜',
+      name: tr('胡萝卜'),
+      category: tr('蔬菜'),
       calories: 39,
       dietaryFiber: 2.8,
       vitaminC: 13.0,
       potassium: 190,
       gi: 39,
-      dietTip: 'β-胡萝卜素护眼护黏膜，少许油脂翻炒吸收率更上一层楼。',
+      dietTip: tr('β-胡萝卜素护眼护黏膜，少许油脂翻炒吸收率更上一层楼。'),
     ),
     FoodNutritionProfile(
-      name: '土豆/马铃薯',
-      category: '蔬菜',
+      name: tr('土豆/马铃薯'),
+      category: tr('蔬菜'),
       calories: 81,
       dietaryFiber: 1.1,
       vitaminC: 14.0,
       potassium: 342,
       gi: 62,
-      dietTip: '本质属高淀粉主食！替代部分白米饭可补充钾元素，切忌当菜吃。',
+      dietTip: tr('本质属高淀粉主食！替代部分白米饭可补充钾元素，切忌当菜吃。'),
     ),
   ];
 
@@ -225,13 +226,13 @@ class FoodNutritionProfile {
       final calNum = double.tryParse(item.calories.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 50.0;
       return FoodNutritionProfile(
         name: item.name,
-        category: '水果',
+        category: tr('水果'),
         calories: calNum,
         dietaryFiber: 1.5,
         vitaminC: 15.0,
         potassium: 130.0,
         gi: 40,
-        dietTip: item.precautions.isNotEmpty ? item.precautions : '天然水果营养均衡，建议适量食用。',
+        dietTip: item.precautions.isNotEmpty ? item.precautions : tr('天然水果营养均衡，建议适量食用。'),
       );
     } else if (item is VegetableItem) {
       final matched = defaults.where((p) => item.name.contains(p.name) || p.name.contains(item.name));
@@ -239,13 +240,13 @@ class FoodNutritionProfile {
       final calNum = double.tryParse(item.calories.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 25.0;
       return FoodNutritionProfile(
         name: item.name,
-        category: '蔬菜',
+        category: tr('蔬菜'),
         calories: calNum,
         dietaryFiber: 1.8,
         vitaminC: 25.0,
         potassium: 200.0,
         gi: 15,
-        dietTip: item.cookingAdvice.isNotEmpty ? item.cookingAdvice : '深色蔬菜富含植化素，极低升糖，提倡天天多吃。',
+        dietTip: item.cookingAdvice.isNotEmpty ? item.cookingAdvice : tr('深色蔬菜富含植化素，极低升糖，提倡天天多吃。'),
       );
     }
     return defaults.first;
@@ -327,7 +328,7 @@ class _FoodNutritionComparisonSheetState
                     color: colorScheme.primary, size: 24),
                 const SizedBox(width: 8),
                 Text(
-                  '果蔬营养双栏对比与雷达',
+                  tr('果蔬营养双栏对比与雷达'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -340,7 +341,7 @@ class _FoodNutritionComparisonSheetState
               ],
             ),
             Text(
-              '针对减脂、控糖、高血压及服药人群的 5 大核心营养指标直观对比',
+              tr('针对减脂、控糖、高血压及服药人群的 5 大核心营养指标直观对比'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.outline,
               ),
@@ -352,7 +353,7 @@ class _FoodNutritionComparisonSheetState
               children: [
                 Expanded(
                   child: _buildFoodSelector(
-                    label: '蔬果 A',
+                    label: tr('蔬果 A'),
                     current: _itemA,
                     themeColor: colorA,
                     onSelected: (p) => setState(() => _itemA = p),
@@ -371,7 +372,7 @@ class _FoodNutritionComparisonSheetState
                 ),
                 Expanded(
                   child: _buildFoodSelector(
-                    label: '蔬果 B',
+                    label: tr('蔬果 B'),
                     current: _itemB,
                     themeColor: colorB,
                     onSelected: (p) => setState(() => _itemB = p),
@@ -419,7 +420,7 @@ class _FoodNutritionComparisonSheetState
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '注：雷达向外延展代表该维度越具优势（热量与GI越低越占优，纤维、维C、钾越高越占优）',
+                      tr('注：雷达向外延展代表该维度越具优势（热量与GI越低越占优，纤维、维C、钾越高越占优）'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: 10,
@@ -434,8 +435,8 @@ class _FoodNutritionComparisonSheetState
 
             // Comparative Metrics List
             _buildMetricComparisonCard(
-              title: '热量 (kcal / 100g)',
-              subtitle: '减脂期摄入热量越低越容易达成热量缺口',
+              title: tr('热量 (kcal / 100g)'),
+              subtitle: tr('减脂期摄入热量越低越容易达成热量缺口'),
               valA: '${_itemA.calories} kcal',
               valB: '${_itemB.calories} kcal',
               colorA: colorA,
@@ -443,16 +444,16 @@ class _FoodNutritionComparisonSheetState
               aWins: _itemA.calories < _itemB.calories,
               bWins: _itemB.calories < _itemA.calories,
               winNote: _itemA.calories < _itemB.calories
-                  ? '${_itemA.name} 热量更低，更有利于减脂控卡'
+                  ? tr('{0} 热量更低，更有利于减脂控卡', [_itemA.name])
                   : (_itemB.calories < _itemA.calories
-                      ? '${_itemB.name} 热量更低，更有利于减脂控卡'
-                      : '两者热量相当'),
+                      ? tr('{0} 热量更低，更有利于减脂控卡', [_itemB.name])
+                      : tr('两者热量相当')),
             ),
             const SizedBox(height: 10),
 
             _buildMetricComparisonCard(
-              title: '血糖生成指数 (GI)',
-              subtitle: '<55为低GI升糖平稳；≥70为高GI升糖迅猛',
+              title: tr('血糖生成指数 (GI)'),
+              subtitle: tr('<55为低GI升糖平稳；≥70为高GI升糖迅猛'),
               valA: 'GI ${_itemA.gi} (${_itemA.giLevel})',
               valB: 'GI ${_itemB.gi} (${_itemB.giLevel})',
               colorA: _itemA.giColor,
@@ -460,16 +461,16 @@ class _FoodNutritionComparisonSheetState
               aWins: _itemA.gi < _itemB.gi,
               bWins: _itemB.gi < _itemA.gi,
               winNote: _itemA.gi < _itemB.gi
-                  ? '${_itemA.name} 升糖明显更平稳，控糖人群更优'
+                  ? tr('{0} 升糖明显更平稳，控糖人群更优', [_itemA.name])
                   : (_itemB.gi < _itemA.gi
-                      ? '${_itemB.name} 升糖明显更平稳，控糖人群更优'
-                      : '两者升糖指数接近'),
+                      ? tr('{0} 升糖明显更平稳，控糖人群更优', [_itemB.name])
+                      : tr('两者升糖指数接近')),
             ),
             const SizedBox(height: 10),
 
             _buildMetricComparisonCard(
-              title: '膳食纤维 (g / 100g)',
-              subtitle: '增强饱腹感、促进肠道蠕动与延缓餐后血糖峰值',
+              title: tr('膳食纤维 (g / 100g)'),
+              subtitle: tr('增强饱腹感、促进肠道蠕动与延缓餐后血糖峰值'),
               valA: '${_itemA.dietaryFiber} g',
               valB: '${_itemB.dietaryFiber} g',
               colorA: colorA,
@@ -477,16 +478,16 @@ class _FoodNutritionComparisonSheetState
               aWins: _itemA.dietaryFiber > _itemB.dietaryFiber,
               bWins: _itemB.dietaryFiber > _itemA.dietaryFiber,
               winNote: _itemA.dietaryFiber > _itemB.dietaryFiber
-                  ? '${_itemA.name} 纤维更丰富，饱腹与通便更强'
+                  ? tr('{0} 纤维更丰富，饱腹与通便更强', [_itemA.name])
                   : (_itemB.dietaryFiber > _itemA.dietaryFiber
-                      ? '${_itemB.name} 纤维更丰富，饱腹与通便更强'
-                      : '两者纤维含量接近'),
+                      ? tr('{0} 纤维更丰富，饱腹与通便更强', [_itemB.name])
+                      : tr('两者纤维含量接近')),
             ),
             const SizedBox(height: 10),
 
             _buildMetricComparisonCard(
-              title: '维生素 C (mg / 100g)',
-              subtitle: '抗氧化清除自由基、促进铁吸收与免疫力',
+              title: tr('维生素 C (mg / 100g)'),
+              subtitle: tr('抗氧化清除自由基、促进铁吸收与免疫力'),
               valA: '${_itemA.vitaminC} mg',
               valB: '${_itemB.vitaminC} mg',
               colorA: colorA,
@@ -494,16 +495,16 @@ class _FoodNutritionComparisonSheetState
               aWins: _itemA.vitaminC > _itemB.vitaminC,
               bWins: _itemB.vitaminC > _itemA.vitaminC,
               winNote: _itemA.vitaminC > _itemB.vitaminC
-                  ? '${_itemA.name} 维C大幅领先，抗氧化能力更强'
+                  ? tr('{0} 维C大幅领先，抗氧化能力更强', [_itemA.name])
                   : (_itemB.vitaminC > _itemA.vitaminC
-                      ? '${_itemB.name} 维C大幅领先，抗氧化能力更强'
-                      : '两者维C含量接近'),
+                      ? tr('{0} 维C大幅领先，抗氧化能力更强', [_itemB.name])
+                      : tr('两者维C含量接近')),
             ),
             const SizedBox(height: 10),
 
             _buildMetricComparisonCard(
-              title: '钾含量 (mg / 100g)',
-              subtitle: '排钠降压平衡电解质；肾病/保钾降压药人群须控量',
+              title: tr('钾含量 (mg / 100g)'),
+              subtitle: tr('排钠降压平衡电解质；肾病/保钾降压药人群须控量'),
               valA: '${_itemA.potassium} mg',
               valB: '${_itemB.potassium} mg',
               colorA: colorA,
@@ -511,10 +512,10 @@ class _FoodNutritionComparisonSheetState
               aWins: _itemA.potassium > _itemB.potassium,
               bWins: _itemB.potassium > _itemA.potassium,
               winNote: _itemA.potassium > _itemB.potassium
-                  ? '${_itemA.name} 钾含量更高，高血压排钠优选'
+                  ? tr('{0} 钾含量更高，高血压排钠优选', [_itemA.name])
                   : (_itemB.potassium > _itemA.potassium
-                      ? '${_itemB.name} 钾含量更高，高血压排钠优选'
-                      : '两者钾含量接近'),
+                      ? tr('{0} 钾含量更高，高血压排钠优选', [_itemB.name])
+                      : tr('两者钾含量接近')),
             ),
             const SizedBox(height: 16),
 
@@ -537,7 +538,7 @@ class _FoodNutritionComparisonSheetState
                           size: 18, color: colorScheme.primary),
                       const SizedBox(width: 6),
                       Text(
-                        '选购与食用建议',
+                        tr('选购与食用建议'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -659,7 +660,7 @@ class _FoodNutritionComparisonSheetState
                       child: TextField(
                         controller: searchCtrl,
                         decoration: InputDecoration(
-                          hintText: '搜索果蔬名称（如：西瓜、苹果、菠菜）',
+                          hintText: tr('搜索果蔬名称（如：西瓜、苹果、菠菜）'),
                           isDense: true,
                           prefixIcon: const Icon(Icons.search, size: 20),
                           border: OutlineInputBorder(
@@ -680,7 +681,7 @@ class _FoodNutritionComparisonSheetState
                             title: Text(p.name,
                                 style: TextStyle(
                                     fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal)),
-                            subtitle: Text('热量：${p.calories}kcal | 纤维：${p.dietaryFiber}g | GI：${p.gi}'),
+                            subtitle: Text(tr('热量：{0}kcal | 纤维：{1}g | GI：{2}', [p.calories, p.dietaryFiber, p.gi])),
                             trailing: isCurrent ? const Icon(Icons.check, color: Colors.teal) : null,
                             onTap: () {
                               onSelected(p);
@@ -837,12 +838,12 @@ class _NutritionRadarPainter extends CustomPainter {
   final Color textColor;
   final Color outlineColor;
 
-  static const List<String> axisLabels = [
-    '低热量优势',
-    '膳食纤维',
-    '维生素C',
-    '钾元素',
-    '低GI控糖度',
+  static final List<String> axisLabels = [
+    tr('低热量优势'),
+    tr('膳食纤维'),
+    tr('维生素C'),
+    tr('钾元素'),
+    tr('低GI控糖度'),
   ];
 
   List<double> _normalize(FoodNutritionProfile p) {

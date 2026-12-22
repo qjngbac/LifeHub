@@ -7,6 +7,7 @@ import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/trip/data/trip_repository.dart';
 import 'package:lifehub/features/trip/presentation/trip_detail_page.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class TripsPage extends ConsumerStatefulWidget {
   const TripsPage({super.key});
@@ -23,21 +24,21 @@ class _TripsPageState extends ConsumerState<TripsPage> {
     ref.watch(refreshProvider);
     final repository = TripRepository(ref.read(databaseProvider));
     return Scaffold(
-      appBar: AppBar(title: const Text('旅行')),
+      appBar: AppBar(title: Text(tr('旅行'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _create(context, repository),
         icon: const Icon(Icons.add),
-        label: const Text('创建旅行'),
+        label: Text(tr('创建旅行')),
       ),
       body: Column(children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'PLANNING', label: Text('计划中')),
-              ButtonSegment(value: 'COMPLETED', label: Text('已完成')),
-              ButtonSegment(value: 'ARCHIVED', label: Text('已归档')),
+            segments: [
+              ButtonSegment(value: 'PLANNING', label: Text(tr('计划中'))),
+              ButtonSegment(value: 'COMPLETED', label: Text(tr('已完成'))),
+              ButtonSegment(value: 'ARCHIVED', label: Text(tr('已归档'))),
             ],
             selected: {status},
             onSelectionChanged: (value) =>
@@ -67,15 +68,15 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                         const SizedBox(height: 12),
                         Text(
                           status == 'PLANNING'
-                              ? '暂无旅行计划'
+                              ? tr('暂无旅行计划')
                               : status == 'COMPLETED'
-                                  ? '还没有完成的旅行'
-                                  : '还没有归档的旅行',
+                                  ? tr('还没有完成的旅行')
+                                  : tr('还没有归档的旅行'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '将行前任务、每日行程、随身清单与花费账单全景聚合。',
+                          tr('将行前任务、每日行程、随身清单与花费账单全景聚合。'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
@@ -89,7 +90,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                           FilledButton.icon(
                             onPressed: () => _create(context, repository),
                             icon: const Icon(Icons.add),
-                            label: const Text('开启新旅程'),
+                            label: Text(tr('开启新旅程')),
                           ),
                         ],
                       ],
@@ -125,7 +126,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '旅行是项目聚合：任务、日程、清单和花费深度联动，不重复存储。',
+                            tr('旅行是项目聚合：任务、日程、清单和花费深度联动，不重复存储。'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Theme.of(context)
@@ -141,7 +142,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                         future: repository.overview(trip.id),
                         builder: (context, overviewSnapshot) {
                           final overview = overviewSnapshot.data;
-                          final projectName = overview?.project.name ?? '旅行计划';
+                          final projectName = overview?.project.name ?? tr('旅行计划');
                           final tasksCount = overview?.tasks.length ?? 0;
                           final doneTasks = overview?.tasks
                                   .where((t) => t.status == 'DONE')
@@ -225,7 +226,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                                               ),
                                               const SizedBox(height: 2),
                                               Text(
-                                                '${_date(trip.startDate)} - ${_date(trip.endDate)} · 共 $totalDays 天',
+                                                tr('{0} - {1} · 共 {2} 天', [_date(trip.startDate), _date(trip.endDate), totalDays]),
                                                 style: TextStyle(
                                                   fontSize: 12,
                                                   color: Theme.of(context)
@@ -243,23 +244,23 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                                           iconSize: 20,
                                           itemBuilder: (_) => [
                                             if (trip.status == 'PLANNING')
-                                              const PopupMenuItem(
+                                              PopupMenuItem(
                                                 value: 'complete',
-                                                child: Text('标记完成'),
+                                                child: Text(tr('标记完成')),
                                               ),
                                             if (trip.status == 'ARCHIVED')
-                                              const PopupMenuItem(
+                                              PopupMenuItem(
                                                 value: 'restore',
-                                                child: Text('恢复到计划中'),
+                                                child: Text(tr('恢复到计划中')),
                                               )
                                             else
-                                              const PopupMenuItem(
+                                              PopupMenuItem(
                                                 value: 'archive',
-                                                child: Text('归档'),
+                                                child: Text(tr('归档')),
                                               ),
-                                            const PopupMenuItem(
+                                            PopupMenuItem(
                                               value: 'delete',
-                                              child: Text('删除',
+                                              child: Text(tr('删除'),
                                                   style: TextStyle(
                                                       color: Colors.red)),
                                             ),
@@ -282,7 +283,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                                           if (tasksCount > 0)
                                             _metricPill(
                                               Icons.check_circle_outline,
-                                              '任务 $doneTasks/$tasksCount',
+                                              tr('任务 {0}/{1}', [doneTasks, tasksCount]),
                                               doneTasks == tasksCount
                                                   ? Colors.green
                                                   : Colors.blue,
@@ -290,19 +291,19 @@ class _TripsPageState extends ConsumerState<TripsPage> {
                                           if (eventsCount > 0)
                                             _metricPill(
                                               Icons.calendar_today_outlined,
-                                              '行程 $eventsCount 项',
+                                              tr('行程 {0} 项', [eventsCount]),
                                               Colors.purple,
                                             ),
                                           if (placesCount > 0)
                                             _metricPill(
                                               Icons.place_outlined,
-                                              '地点 $placesCount 处',
+                                              tr('地点 {0} 处', [placesCount]),
                                               Colors.orange,
                                             ),
                                           if (expensesCount > 0)
                                             _metricPill(
                                               Icons.payments_outlined,
-                                              '账单 $expensesCount 笔',
+                                              tr('账单 {0} 笔', [expensesCount]),
                                               Colors.teal,
                                             ),
                                         ],
@@ -334,7 +335,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           color: Colors.green.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(6),
         ),
-        child: const Text('已完成',
+        child: Text(tr('已完成'),
             style: TextStyle(
                 fontSize: 11,
                 color: Colors.green,
@@ -348,7 +349,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           color: Colors.grey.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(6),
         ),
-        child: const Text('已归档',
+        child: Text(tr('已归档'),
             style: TextStyle(fontSize: 11, color: Colors.grey)),
       );
     }
@@ -366,7 +367,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          diff == 0 ? '今天出发 🛫' : '还有 $diff 天出发',
+          diff == 0 ? tr('今天出发 🛫') : tr('还有 {0} 天出发', [diff]),
           style: const TextStyle(
               fontSize: 11,
               color: Colors.deepOrange,
@@ -383,7 +384,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          '旅途中 ($currentDay/$totalDays天) 🧳',
+          tr('旅途中 ({0}/{1}) 🧳', [currentDay, totalDays天]),
           style: const TextStyle(
               fontSize: 11, color: Colors.teal, fontWeight: FontWeight.bold),
         ),
@@ -395,7 +396,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           color: Colors.blueGrey.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(6),
         ),
-        child: const Text('待总结',
+        child: Text(tr('待总结'),
             style: TextStyle(fontSize: 11, color: Colors.blueGrey)),
       );
     }
@@ -418,22 +419,22 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('删除旅行'),
-            content: const Text(
-              '可以只删除旅行聚合，保留原项目与任务；也可以同时删除项目。',
+            title: Text(tr('删除旅行')),
+            content: Text(
+              tr('可以只删除旅行聚合，保留原项目与任务；也可以同时删除项目。'),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('保留项目'),
+                child: Text(tr('保留项目')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('同时删除项目'),
+                child: Text(tr('同时删除项目')),
               ),
             ],
           ),
@@ -457,14 +458,14 @@ class _TripsPageState extends ConsumerState<TripsPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => KeyboardSafeFormDialog(
-          title: const Text('创建旅行'),
+          title: Text(tr('创建旅行')),
           body: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: '旅行名称'),
+              decoration: InputDecoration(labelText: tr('旅行名称')),
             ),
             ListTile(
-              title: const Text('开始日期'),
+              title: Text(tr('开始日期')),
               subtitle: Text(DateFormat('yyyy-MM-dd').format(start)),
               onTap: () async {
                 final value = await showDatePicker(
@@ -482,7 +483,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
               },
             ),
             ListTile(
-              title: const Text('结束日期'),
+              title: Text(tr('结束日期')),
               subtitle: Text(DateFormat('yyyy-MM-dd').format(end)),
               onTap: () async {
                 final value = await showDatePicker(
@@ -496,11 +497,11 @@ class _TripsPageState extends ConsumerState<TripsPage> {
             ),
             DropdownButtonFormField<String>(
               initialValue: template,
-              decoration: const InputDecoration(labelText: '行前模板'),
-              items: const [
-                DropdownMenuItem(value: 'CITY', child: Text('城市旅行')),
-                DropdownMenuItem(value: 'OUTDOOR', child: Text('户外出行')),
-                DropdownMenuItem(value: 'NONE', child: Text('不使用模板')),
+              decoration: InputDecoration(labelText: tr('行前模板')),
+              items: [
+                DropdownMenuItem(value: 'CITY', child: Text(tr('城市旅行'))),
+                DropdownMenuItem(value: 'OUTDOOR', child: Text(tr('户外出行'))),
+                DropdownMenuItem(value: 'NONE', child: Text(tr('不使用模板'))),
               ],
               onChanged: (value) => setLocal(() => template = value!),
             ),
@@ -513,11 +514,11 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('创建'),
+              child: Text(tr('创建')),
             ),
           ],
         ),
@@ -533,13 +534,13 @@ class _TripsPageState extends ConsumerState<TripsPage> {
 }
 
 String _templatePreview(String template) => switch (template) {
-      'OUTDOOR' => '将创建户外装备清单，并添加天气、路线和紧急联系人准备任务。',
-      'CITY' => '将创建证件、充电器等装备清单，并添加交通与住宿确认任务。',
-      _ => '仅创建空白旅行项目。',
+      'OUTDOOR' => tr('将创建户外装备清单，并添加天气、路线和紧急联系人准备任务。'),
+      'CITY' => tr('将创建证件、充电器等装备清单，并添加交通与住宿确认任务。'),
+      _ => tr('仅创建空白旅行项目。'),
     };
 
 String _date(int key) =>
-    DateFormat('MM月d日').format(DateKeys.fromLocalDateKey(key));
+    DateFormat(tr('MM月d日')).format(DateKeys.fromLocalDateKey(key));
 
 Widget _metricPill(IconData icon, String text, Color color) {
   return Container(

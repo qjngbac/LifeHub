@@ -1,3 +1,4 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 class CourseGradeValue {
   const CourseGradeValue({
     required this.score,
@@ -17,10 +18,10 @@ abstract final class CourseGradeRules {
     double? weight,
   }) {
     if (maximum <= 0 || score < 0 || score > maximum) {
-      throw RangeError('成绩必须在 0 和满分之间');
+      throw RangeError(tr('成绩必须在 0 和满分之间'));
     }
     if (weight != null && (weight <= 0 || weight > 1)) {
-      throw RangeError('权重必须大于 0 且不超过 1');
+      throw RangeError(tr('权重必须大于 0 且不超过 1'));
     }
   }
 

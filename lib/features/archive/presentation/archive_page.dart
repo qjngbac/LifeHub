@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/archive/data/archive_repository.dart';
 import 'package:lifehub/features/search/presentation/search_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ArchivePage extends ConsumerStatefulWidget {
   const ArchivePage({super.key});
@@ -35,14 +36,14 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
       appBar: isSelecting
           ? AppBar(
               leading: IconButton(
-                tooltip: '退出选择',
+                tooltip: tr('退出选择'),
                 icon: const Icon(Icons.close),
                 onPressed: () => setState(() {
                   isSelecting = false;
                   selectedItems.clear();
                 }),
               ),
-              title: Text('已选择 ${selectedItems.length} 项'),
+              title: Text(tr('已选择 {0} 项', [selectedItems.length])),
               actions: [
                 TextButton(
                   onPressed: () {
@@ -60,22 +61,22 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                   },
                   child: Text(selectedItems.length == _lastDisplayed.length &&
                           _lastDisplayed.isNotEmpty
-                      ? '取消全选'
-                      : '全选'),
+                      ? tr('取消全选')
+                      : tr('全选')),
                 ),
               ],
             )
           : AppBar(
-              title: const Text('归档'),
+              title: Text(tr('归档')),
               actions: [
                 if (showDeleted)
                   IconButton(
-                    tooltip: '清空回收站',
+                    tooltip: tr('清空回收站'),
                     icon: const Icon(Icons.delete_sweep_outlined),
                     onPressed: () => _emptyTrash(repository),
                   ),
                 IconButton(
-                  tooltip: '搜索当前数据',
+                  tooltip: tr('搜索当前数据'),
                   icon: const Icon(Icons.travel_explore),
                   onPressed: () => Navigator.push(
                     context,
@@ -98,13 +99,13 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                   .surfaceContainerHighest
                   .withValues(alpha: 0.5),
             ),
-            hintText: showDeleted ? '搜索最近删除...' : '搜索归档内容...',
+            hintText: showDeleted ? tr('搜索最近删除...') : tr('搜索归档内容...'),
             leading: const Icon(Icons.search, size: 20),
             trailing: queryController.text.isEmpty
                 ? null
                 : [
                     IconButton(
-                      tooltip: '清除',
+                      tooltip: tr('清除'),
                       icon: const Icon(Icons.clear, size: 18),
                       onPressed: () {
                         queryController.clear();
@@ -121,16 +122,16 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
             width: double.infinity,
             child: SegmentedButton<bool>(
               showSelectedIcon: false,
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: false,
                   icon: Icon(Icons.archive_outlined, size: 18),
-                  label: Text('归档'),
+                  label: Text(tr('归档')),
                 ),
                 ButtonSegment(
                   value: true,
                   icon: Icon(Icons.delete_outline_rounded, size: 18),
-                  label: Text('最近删除'),
+                  label: Text(tr('最近删除')),
                 ),
               ],
               selected: {showDeleted},
@@ -149,7 +150,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                 : repository.list(query: queryController.text),
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(child: Text('归档内容加载失败'));
+                return Center(child: Text(tr('归档内容加载失败')));
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
@@ -171,8 +172,8 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                       const SizedBox(height: 12),
                       Text(
                         queryController.text.trim().isEmpty
-                            ? (showDeleted ? '最近没有删除内容' : '还没有归档内容')
-                            : (showDeleted ? '没有匹配的删除内容' : '没有匹配的归档内容'),
+                            ? (showDeleted ? tr('最近没有删除内容') : tr('还没有归档内容'))
+                            : (showDeleted ? tr('没有匹配的删除内容') : tr('没有匹配的归档内容')),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
@@ -200,7 +201,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                         children: [
                           ChoiceChip(
                             showCheckmark: false,
-                            label: const Text('全部'),
+                            label: Text(tr('全部')),
                             selected: selectedType == 'ALL',
                             onSelected: (selected) {
                               if (selected) setState(() => selectedType = 'ALL');
@@ -223,7 +224,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                     ),
                   Expanded(
                     child: displayed.isEmpty
-                        ? const Center(child: Text('该分类下暂无内容'))
+                        ? Center(child: Text(tr('该分类下暂无内容')))
                         : ListView.builder(
                             padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                             itemCount: displayed.length,
@@ -382,7 +383,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                                                         Icons
                                                             .restore_from_trash_outlined,
                                                         size: 16),
-                                                    label: const Text('恢复'),
+                                                    label: Text(tr('恢复')),
                                                     onPressed: () async {
                                                       await repository
                                                           .restoreDeleted(item);
@@ -408,7 +409,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                                                         Icons
                                                             .delete_forever_outlined,
                                                         size: 16),
-                                                    label: const Text('永久删除'),
+                                                    label: Text(tr('永久删除')),
                                                     onPressed: () async {
                                                       if (await _confirmPurge(
                                                           context, item)) {
@@ -427,7 +428,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   IconButton(
-                                                    tooltip: '恢复此项',
+                                                    tooltip: tr('恢复此项'),
                                                     icon: const Icon(
                                                         Icons.unarchive_outlined,
                                                         size: 20),
@@ -441,7 +442,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                                                     },
                                                   ),
                                                   IconButton(
-                                                    tooltip: '移入回收站',
+                                                    tooltip: tr('移入回收站'),
                                                     icon: Icon(
                                                       Icons.delete_outline,
                                                       size: 20,
@@ -507,7 +508,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.restore_from_trash_outlined,
                           size: 18),
-                      label: Text('批量恢复 ($count)'),
+                      label: Text(tr('批量恢复 ({0})', [count])),
                       onPressed: count == 0
                           ? null
                           : () => _batchRestoreDeleted(repository),
@@ -520,7 +521,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                         backgroundColor: theme.colorScheme.error,
                       ),
                       icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                      label: Text('彻底删除 ($count)'),
+                      label: Text(tr('彻底删除 ({0})', [count])),
                       onPressed: count == 0
                           ? null
                           : () => _batchPurgeDeleted(repository),
@@ -531,7 +532,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.unarchive_outlined, size: 18),
-                      label: Text('批量恢复 ($count)'),
+                      label: Text(tr('批量恢复 ({0})', [count])),
                       onPressed:
                           count == 0 ? null : () => _batchRestore(repository),
                     ),
@@ -543,7 +544,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                         backgroundColor: theme.colorScheme.error,
                       ),
                       icon: const Icon(Icons.delete_outline, size: 18),
-                      label: Text('批量删除 ($count)'),
+                      label: Text(tr('批量删除 ({0})', [count])),
                       onPressed:
                           count == 0 ? null : () => _batchDelete(repository),
                     ),
@@ -559,7 +560,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
     for (final item in items) {
       await repository.restore(item);
     }
-    _finishBatch('已恢复 ${items.length} 项内容');
+    _finishBatch(tr('已恢复 {0} 项内容', [items.length]));
   }
 
   Future<void> _batchDelete(ArchiveRepository repository) async {
@@ -568,17 +569,17 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title: Text('批量删除 ${items.length} 项？'),
-            content: const Text('选中的内容将移入最近删除，可在 30 天内恢复。'),
+            title: Text(tr('批量删除 {0} 项？', [items.length])),
+            content: Text(tr('选中的内容将移入最近删除，可在 30 天内恢复。')),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('取消')),
+                  child: Text(tr('取消'))),
               FilledButton(
                 style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(ctx).colorScheme.error),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -588,7 +589,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
       for (final item in items) {
         await repository.delete(item);
       }
-      _finishBatch('已移入最近删除 ${items.length} 项');
+      _finishBatch(tr('已移入最近删除 {0} 项', [items.length]));
     }
   }
 
@@ -597,7 +598,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
     for (final item in items) {
       await repository.restoreDeleted(item);
     }
-    _finishBatch('已恢复 ${items.length} 项内容');
+    _finishBatch(tr('已恢复 {0} 项内容', [items.length]));
   }
 
   Future<void> _batchPurgeDeleted(ArchiveRepository repository) async {
@@ -606,17 +607,17 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title: Text('彻底永久删除 ${items.length} 项？'),
-            content: const Text('永久删除后无法恢复，确定彻底删除吗？'),
+            title: Text(tr('彻底永久删除 {0} 项？', [items.length])),
+            content: Text(tr('永久删除后无法恢复，确定彻底删除吗？')),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('取消')),
+                  child: Text(tr('取消'))),
               FilledButton(
                 style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(ctx).colorScheme.error),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('永久删除'),
+                child: Text(tr('永久删除')),
               ),
             ],
           ),
@@ -626,7 +627,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
       for (final item in items) {
         await repository.purgeDeleted(item);
       }
-      _finishBatch('已彻底删除 ${items.length} 项');
+      _finishBatch(tr('已彻底删除 {0} 项', [items.length]));
     }
   }
 
@@ -645,17 +646,17 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: Text('删除${item.typeLabel}？'),
-            content: Text('“${item.title}”会移入最近删除，可在 30 天内恢复。'),
+            title: Text(tr('删除{0}？', [item.typeLabel])),
+            content: Text(tr('“{0}”会移入最近删除，可在 30 天内恢复。', [item.title])),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消')),
+                  child: Text(tr('取消'))),
               FilledButton(
                   style: FilledButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.error),
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('删除')),
+                  child: Text(tr('删除'))),
             ],
           ),
         ) ??
@@ -667,17 +668,17 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: Text('永久删除${item.typeLabel}？'),
-            content: Text('“${item.title}”永久删除后无法恢复。'),
+            title: Text(tr('永久删除{0}？', [item.typeLabel])),
+            content: Text(tr('“{0}”永久删除后无法恢复。', [item.title])),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消')),
+                  child: Text(tr('取消'))),
               FilledButton(
                   style: FilledButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.error),
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('永久删除')),
+                  child: Text(tr('永久删除'))),
             ],
           ),
         ) ??
@@ -689,7 +690,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
     if (items.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('回收站为空，无需清空')),
+        SnackBar(content: Text(tr('回收站为空，无需清空'))),
       );
       return;
     }
@@ -698,19 +699,19 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title: const Text('清空回收站？'),
-            content: Text('将彻底永久删除回收站内的全部 ${items.length} 项内容，此操作无法撤销。'),
+            title: Text(tr('清空回收站？')),
+            content: Text(tr('将彻底永久删除回收站内的全部 {0} 项内容，此操作无法撤销。', [items.length])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: Theme.of(ctx).colorScheme.error,
                 ),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('确认清空'),
+                child: Text(tr('确认清空')),
               ),
             ],
           ),
@@ -723,7 +724,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
       ref.read(refreshProvider.notifier).state++;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('回收站已清空')),
+        SnackBar(content: Text(tr('回收站已清空'))),
       );
     }
   }

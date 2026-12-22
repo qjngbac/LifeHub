@@ -8,6 +8,7 @@ import 'package:lifehub/features/media/presentation/media_category_page.dart';
 import 'package:lifehub/features/media/presentation/media_editors.dart';
 import 'package:lifehub/features/media/presentation/media_entry_page.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MediaSeriesPage extends ConsumerStatefulWidget {
   const MediaSeriesPage({required this.seriesId, super.key});
@@ -30,13 +31,13 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
           final data = snapshot.data;
           return Scaffold(
             appBar: AppBar(
-              title: Text(data?.series.title ?? '影视系列'),
+              title: Text(data?.series.title ?? tr('影视系列')),
               actions: data == null
                   ? null
                   : [
                       if (data.entries.length > 1)
                         IconButton(
-                          tooltip: reordering ? '完成调整' : '调整顺序',
+                          tooltip: reordering ? tr('完成调整') : tr('调整顺序'),
                           icon: Icon(
                             reordering ? Icons.check : Icons.swap_vert,
                           ),
@@ -44,12 +45,12 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                               setState(() => reordering = !reordering),
                         ),
                       IconButton(
-                        tooltip: '批量添加季',
+                        tooltip: tr('批量添加季'),
                         icon: const Icon(Icons.playlist_add),
                         onPressed: () => _batchAddSeasons(data.series),
                       ),
                       IconButton(
-                        tooltip: '修改系列',
+                        tooltip: tr('修改系列'),
                         icon: const Icon(Icons.edit_outlined),
                         onPressed: () => _edit(data.series),
                       ),
@@ -57,10 +58,10 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                         onSelected: (value) {
                           if (value == 'delete') _delete(data.series);
                         },
-                        itemBuilder: (_) => const [
+                        itemBuilder: (_) => [
                           PopupMenuItem(
                             value: 'delete',
-                            child: Text('删除系列',
+                            child: Text(tr('删除系列'),
                                 style: TextStyle(color: Colors.red)),
                           ),
                         ],
@@ -72,23 +73,23 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                 : FloatingActionButton.extended(
                     onPressed: () => _addEntry(data.series),
                     icon: const Icon(Icons.add),
-                    label: const Text('添加作品'),
+                    label: Text(tr('添加作品')),
                   ),
             body: snapshot.connectionState != ConnectionState.done
                 ? const Center(child: CircularProgressIndicator())
                 : data == null
-                    ? const Center(child: Text('系列不存在或已删除'))
+                    ? Center(child: Text(tr('系列不存在或已删除')))
                     : data.entries.isEmpty
                         ? Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text('系列里还没有作品'),
+                                Text(tr('系列里还没有作品')),
                                 const SizedBox(height: 12),
                                 FilledButton.icon(
                                   onPressed: () => _addEntry(data.series),
                                   icon: const Icon(Icons.add),
-                                  label: const Text('添加第一项'),
+                                  label: Text(tr('添加第一项')),
                                 ),
                               ],
                             ),
@@ -132,7 +133,7 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          '${data.summary.completedEntries} / ${data.summary.totalEntries} 项完成',
+                                          tr('{0} / {1} 项完成', [data.summary.completedEntries, data.summary.totalEntries]),
                                           style: Theme.of(context)
                                               .textTheme
                                               .titleMedium
@@ -144,7 +145,7 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                                             padding:
                                                 const EdgeInsets.only(top: 2),
                                             child: Text(
-                                              '当前：${data.summary.current!.title}',
+                                              tr('当前：{0}', [data.summary.current!.title]),
                                               style: TextStyle(
                                                 color: Theme.of(context)
                                                     .colorScheme
@@ -158,7 +159,7 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                                             padding:
                                                 const EdgeInsets.only(top: 2),
                                             child: Text(
-                                              '下一项：${data.summary.next!.title}',
+                                              tr('下一项：{0}', [data.summary.next!.title]),
                                               style: TextStyle(
                                                 color: Theme.of(context)
                                                     .colorScheme
@@ -190,7 +191,7 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                                               onPressed: () => _openEntry(
                                                 data.summary.current!,
                                               ),
-                                              label: const Text('继续当前'),
+                                              label: Text(tr('继续当前')),
                                             ),
                                           ),
                                         ],
@@ -201,11 +202,11 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                               ),
                             ),
                             if (reordering)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
                                 child: Align(
                                   alignment: Alignment.centerLeft,
-                                  child: Text('拖动右侧手柄调整观看顺序'),
+                                  child: Text(tr('拖动右侧手柄调整观看顺序')),
                                 ),
                               ),
                             Expanded(
@@ -351,7 +352,7 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
     if (created == null || !mounted) return;
     setState(() => revision++);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已添加 ${created.length} 季')),
+      SnackBar(content: Text(tr('已添加 {0} 季', [created.length]))),
     );
   }
 
@@ -373,31 +374,31 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('删除系列《${series.title}》？'),
+          title: Text(tr('删除系列《{0}》？', [series.title])),
           content: RadioGroup<bool>(
             groupValue: deleteEntries,
             onChanged: (value) =>
                 setDialogState(() => deleteEntries = value ?? false),
-            child: const Column(mainAxisSize: MainAxisSize.min, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
               RadioListTile<bool>(
                 value: false,
-                title: Text('仅删除系列'),
-                subtitle: Text('作品保留并转为独立作品（推荐）'),
+                title: Text(tr('仅删除系列')),
+                subtitle: Text(tr('作品保留并转为独立作品（推荐）')),
               ),
               RadioListTile<bool>(
                 value: true,
-                title: Text('删除系列及全部作品'),
+                title: Text(tr('删除系列及全部作品')),
               ),
             ]),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('确认删除'),
+              child: Text(tr('确认删除')),
             ),
           ],
         ),

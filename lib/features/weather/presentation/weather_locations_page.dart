@@ -8,6 +8,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/weather/data/device_location_service.dart';
 import 'package:lifehub/features/weather/data/weather_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class WeatherLocationsPage extends ConsumerStatefulWidget {
   const WeatherLocationsPage({super.key});
@@ -28,17 +29,17 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
     final repository = WeatherRepository(ref.read(databaseProvider));
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.wb_sunny_outlined, size: 22),
             SizedBox(width: 8),
-            Text('天气'),
+            Text(tr('天气')),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: '添加备用地区',
+            tooltip: tr('添加备用地区'),
             onPressed: () => _search(repository),
             icon: const Icon(Icons.add_location_alt_outlined),
           ),
@@ -52,7 +53,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
             )
           else
             IconButton(
-              tooltip: '定位并刷新当前天气',
+              tooltip: tr('定位并刷新当前天气'),
               onPressed: () => _locate(repository),
               icon: const Icon(Icons.my_location),
             ),
@@ -103,7 +104,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            '暂未添加天气地区',
+                            tr('暂未添加天气地区'),
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
@@ -111,7 +112,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '开启定位可自动获取当前城市天气，或手动搜索添加全国 3000+ 区县城市。',
+                            tr('开启定位可自动获取当前城市天气，或手动搜索添加全国 3000+ 区县城市。'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.outline,
@@ -136,12 +137,12 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                         ),
                                       )
                                     : const Icon(Icons.my_location, size: 18),
-                                label: Text(locating ? '定位中...' : '定位当前城市'),
+                                label: Text(locating ? tr('定位中...') : tr('定位当前城市')),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () => _search(repository),
                                 icon: const Icon(Icons.search, size: 18),
-                                label: const Text('手动搜索地区'),
+                                label: Text(tr('手动搜索地区')),
                               ),
                             ],
                           ),
@@ -159,7 +160,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                   Row(
                     children: [
                       Text(
-                        '地区管理 (${values.length})',
+                        tr('地区管理 ({0})', [values.length]),
                         style: Theme.of(context)
                             .textTheme
                             .titleSmall
@@ -169,7 +170,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                       FilledButton.tonalIcon(
                         onPressed: () => _search(repository),
                         icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('添加地区'),
+                        label: Text(tr('添加地区')),
                         style: FilledButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
@@ -184,7 +185,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.all(12),
                         child: Row(
                           children: [
@@ -192,7 +193,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '当前仅关注了 1 个地区，可点击右上角「添加地区」添加备用城市天气。',
+                                tr('当前仅关注了 1 个地区，可点击右上角「添加地区」添加备用城市天气。'),
                                 style: TextStyle(fontSize: 12.5),
                               ),
                             ),
@@ -294,7 +295,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                                     BorderRadius.circular(6),
                                               ),
                                               child: Text(
-                                                '当前主城',
+                                                tr('当前主城'),
                                                 style: TextStyle(
                                                   fontSize: 10.5,
                                                   fontWeight: FontWeight.bold,
@@ -364,7 +365,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
-                                        child: const Text('设为主城'),
+                                        child: Text(tr('设为主城')),
                                       ),
                                     ],
                                   ),
@@ -416,15 +417,15 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
       if (!mounted) return;
       setState(() {
         locating = false;
-        message = '已按当前位置刷新天气';
+        message = tr('已按当前位置刷新天气');
         revision++;
       });
     } on DeviceLocationException catch (error) {
       if (!mounted) return;
       final value = switch (error.failure) {
-        DeviceLocationFailure.serviceDisabled => '请先开启手机定位服务',
-        DeviceLocationFailure.denied => '未获得定位权限，可重新授权或使用备用地区',
-        DeviceLocationFailure.deniedForever => '定位权限已被永久拒绝，请到系统设置中开启',
+        DeviceLocationFailure.serviceDisabled => tr('请先开启手机定位服务'),
+        DeviceLocationFailure.denied => tr('未获得定位权限，可重新授权或使用备用地区'),
+        DeviceLocationFailure.deniedForever => tr('定位权限已被永久拒绝，请到系统设置中开启'),
       };
       setState(() {
         locating = false;
@@ -437,7 +438,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
       if (!mounted) return;
       setState(() {
         locating = false;
-        message = '当前无法刷新；如已有缓存，仍会显示上次天气';
+        message = tr('当前无法刷新；如已有缓存，仍会显示上次天气');
         revision++;
       });
     }
@@ -448,15 +449,15 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('开启定位权限'),
-            content: const Text('天气需要“使用期间位置”权限。可前往系统设置开启，不需要后台定位。'),
+            title: Text(tr('开启定位权限')),
+            content: Text(tr('天气需要“使用期间位置”权限。可前往系统设置开启，不需要后台定位。')),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消')),
+                  child: Text(tr('取消'))),
               FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('去设置')),
+                  child: Text(tr('去设置'))),
             ],
           ),
         ) ??
@@ -494,23 +495,23 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
               setDialogState(() {
                 results = items;
                 loading = false;
-                error = items.isEmpty ? '没有找到，请尝试更简短或更完整的区县名称' : null;
+                error = items.isEmpty ? tr('没有找到，请尝试更简短或更完整的区县名称') : null;
               });
             }).catchError((_) {
               setDialogState(() {
                 results = const [];
                 loading = false;
-                error = '联网搜索失败，请检查网络后重试';
+                error = tr('联网搜索失败，请检查网络后重试');
               });
             });
           }
 
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
                 Icon(Icons.search_rounded, size: 22),
                 SizedBox(width: 8),
-                Text('搜索备用地区'),
+                Text(tr('搜索备用地区')),
               ],
             ),
             content: SizedBox(
@@ -523,7 +524,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                     controller: controller,
                     autofocus: true,
                     decoration: InputDecoration(
-                      hintText: '输入区、县或城市名 (如 柘城、呈贡、海淀)',
+                      hintText: tr('输入区、县或城市名 (如 柘城、呈贡、海淀)'),
                       prefixIcon: const Icon(Icons.location_searching),
                       suffixIcon: IconButton(
                         icon: const Icon(Icons.clear),
@@ -559,10 +560,10 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                     ),
                   const SizedBox(height: 8),
                   if (results.isEmpty && controller.text.trim().isEmpty) ...[
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 4),
                       child: Text(
-                        '🔥 热门及常查地区：',
+                        tr('🔥 热门及常查地区：'),
                         style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.bold),
                       ),
@@ -571,16 +572,16 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        '北京',
-                        '上海',
-                        '广州',
-                        '深圳',
-                        '杭州',
-                        '成都',
-                        '柘城',
-                        '呈贡',
-                        '商丘',
-                        '昆明'
+                        tr('北京'),
+                        tr('上海'),
+                        tr('广州'),
+                        tr('深圳'),
+                        tr('杭州'),
+                        tr('成都'),
+                        tr('柘城'),
+                        tr('呈贡'),
+                        tr('商丘'),
+                        tr('昆明')
                       ]
                           .map((tag) => ActionChip(
                                 label: Text(tag,
@@ -594,8 +595,8 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                           .toList(),
                     ),
                     const Divider(height: 20),
-                    const Text(
-                      '💡 提示：支持全国 3700+ 省市县区离线即刻检索，即使偏远区县亦能精准匹配。',
+                    Text(
+                      tr('💡 提示：支持全国 3700+ 省市县区离线即刻检索，即使偏远区县亦能精准匹配。'),
                       style: TextStyle(fontSize: 11.5, color: Colors.grey),
                     ),
                   ],
@@ -627,7 +628,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
             ],
           );
@@ -669,7 +670,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                         setState(() => revision++);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('已将「${location.name}」设为主城'),
+                            content: Text(tr('已将「{0}」设为主城', [location.name])),
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -683,7 +684,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                 child: IconButton(
                   icon: const Icon(Icons.close, color: Colors.white, size: 20),
                   onPressed: () => Navigator.pop(dialogCtx),
-                  tooltip: '关闭',
+                  tooltip: tr('关闭'),
                 ),
               ),
             ],
@@ -701,7 +702,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
     if (location.isDefault) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('「${location.name}」是当前主城，不可删除。如需删除请先将其他地区设为主城。'),
+          content: Text(tr('「{0}」是当前主城，不可删除。如需删除请先将其他地区设为主城。', [location.name])),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -711,25 +712,25 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
             Icon(Icons.delete_outline_rounded, color: Colors.red, size: 22),
             SizedBox(width: 8),
-            Text('删除地区'),
+            Text(tr('删除地区')),
           ],
         ),
-        content: Text('确定要删除备用地区「${location.name}」吗？\n删除后可随时通过右上角重新添加。'),
+        content: Text(tr('确定要删除备用地区「{0}」吗？\n删除后可随时通过右上角重新添加。', [location.name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除'),
+            child: Text(tr('删除')),
           ),
         ],
       ),
@@ -741,7 +742,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
         setState(() => revision++);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('已删除地区「${location.name}」'),
+            content: Text(tr('已删除地区「{0}」', [location.name])),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -791,7 +792,7 @@ String formatLocationHierarchy(WeatherLocationEntry location) {
             a1.contains('上海') ||
             a1.contains('天津') ||
             a1.contains('重庆'))) {
-      return '直辖市';
+      return tr('直辖市');
     }
     if (country != null && country.isNotEmpty && country != '中国') {
       return country;
@@ -917,7 +918,7 @@ class _WeatherHeroCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
-                                    location.isDefault ? '当前主城' : '备用地区',
+                                    location.isDefault ? tr('当前主城') : tr('备用地区'),
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
@@ -950,8 +951,8 @@ class _WeatherHeroCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           snapshot.hasError
-                              ? '天气拉取失败，请检查网络后刷新'
-                              : '正在获取实时气象数据...',
+                              ? tr('天气拉取失败，请检查网络后刷新')
+                              : tr('正在获取实时气象数据...'),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.outline,
                             fontSize: 13,
@@ -963,7 +964,7 @@ class _WeatherHeroCard extends StatelessWidget {
                   if (onSetDefault != null)
                     FilledButton.tonal(
                       onPressed: onSetDefault,
-                      child: const Text('设为主城'),
+                      child: Text(tr('设为主城')),
                     ),
                 ],
               ),
@@ -974,20 +975,20 @@ class _WeatherHeroCard extends StatelessWidget {
         final tips = <String>[];
         if (value.precipitationProbability >= 30 ||
             (value.weatherCode >= 51 && value.weatherCode <= 82)) {
-          tips.add('☂️ 建议带伞（降雨概率${value.precipitationProbability}%）');
+          tips.add(tr('☂️ 建议带伞（降雨概率{0}%）', [value.precipitationProbability]));
         }
         final tempDiff = value.maximumTemperature - value.minimumTemperature;
         if (tempDiff >= 10) {
-          tips.add('🧥 昼夜温差大（${tempDiff.round()}℃），注意添衣');
+          tips.add(tr('🧥 昼夜温差大（{0}℃），注意添衣', [tempDiff.round()]));
         }
         if (value.weatherCode <= 1 && value.maximumTemperature >= 26) {
-          tips.add('🧴 阳光充足，注意防晒补水');
+          tips.add(tr('🧴 阳光充足，注意防晒补水'));
         }
         if (value.windSpeed >= 20) {
-          tips.add('💨 风力较大（${value.windSpeed.toStringAsFixed(0)}km/h），外出防风');
+          tips.add(tr('💨 风力较大（{0}km/h），外出防风', [value.windSpeed.toStringAsFixed(0)]));
         }
         if (value.airQualityIndex != null && value.airQualityIndex! <= 50) {
-          tips.add('🍃 空气优良，适合外出通风');
+          tips.add(tr('🍃 空气优良，适合外出通风'));
         }
 
         return Container(
@@ -1044,7 +1045,7 @@ class _WeatherHeroCard extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 3),
                                     Text(
-                                      location.isDefault ? '当前主城' : '备用地区',
+                                      location.isDefault ? tr('当前主城') : tr('备用地区'),
                                       style: const TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.bold,
@@ -1080,7 +1081,7 @@ class _WeatherHeroCard extends StatelessWidget {
                       FilledButton.tonalIcon(
                         onPressed: onSetDefault,
                         icon: const Icon(Icons.home_outlined, size: 16),
-                        label: const Text('设为主城'),
+                        label: Text(tr('设为主城')),
                         style: FilledButton.styleFrom(
                           backgroundColor: Colors.white.withValues(alpha: 0.25),
                           foregroundColor: Colors.white,
@@ -1097,8 +1098,8 @@ class _WeatherHeroCard extends StatelessWidget {
                           color: Colors.black.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text(
-                          '离线缓存',
+                        child: Text(
+                          tr('离线缓存'),
                           style: TextStyle(fontSize: 11, color: Colors.white70),
                         ),
                       ),
@@ -1137,7 +1138,7 @@ class _WeatherHeroCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '体感 ${value.apparentTemperature.round()}°  ·  最高 ${value.maximumTemperature.round()}° / 最低 ${value.minimumTemperature.round()}°',
+                          tr('体感 {0}°  ·  最高 {1}° / 最低 {2}°', [value.apparentTemperature.round(), value.maximumTemperature.round(), value.minimumTemperature.round()]),
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.9),
                             fontSize: 12,
@@ -1153,7 +1154,7 @@ class _WeatherHeroCard extends StatelessWidget {
                     Expanded(
                       child: _metricCapsule(
                         Icons.water_drop_outlined,
-                        '湿度',
+                        tr('湿度'),
                         '${value.humidity}%',
                       ),
                     ),
@@ -1161,7 +1162,7 @@ class _WeatherHeroCard extends StatelessWidget {
                     Expanded(
                       child: _metricCapsule(
                         Icons.air_rounded,
-                        '风速',
+                        tr('风速'),
                         '${value.windSpeed.toStringAsFixed(1)} km/h',
                       ),
                     ),
@@ -1169,7 +1170,7 @@ class _WeatherHeroCard extends StatelessWidget {
                     Expanded(
                       child: _metricCapsule(
                         Icons.umbrella_outlined,
-                        '降水率',
+                        tr('降水率'),
                         '${value.precipitationProbability}%',
                       ),
                     ),
@@ -1181,7 +1182,7 @@ class _WeatherHeroCard extends StatelessWidget {
                     Expanded(
                       child: _metricCapsule(
                         Icons.energy_savings_leaf_outlined,
-                        '空气',
+                        tr('空气'),
                         _aqi(value.airQualityIndex),
                       ),
                     ),
@@ -1189,7 +1190,7 @@ class _WeatherHeroCard extends StatelessWidget {
                     Expanded(
                       child: _metricCapsule(
                         Icons.wb_twilight_rounded,
-                        '日出',
+                        tr('日出'),
                         DateFormat('HH:mm').format(value.sunrise),
                       ),
                     ),
@@ -1197,7 +1198,7 @@ class _WeatherHeroCard extends StatelessWidget {
                     Expanded(
                       child: _metricCapsule(
                         Icons.nightlight_outlined,
-                        '日落',
+                        tr('日落'),
                         DateFormat('HH:mm').format(value.sunset),
                       ),
                     ),
@@ -1235,7 +1236,7 @@ class _WeatherHeroCard extends StatelessWidget {
                         size: 12, color: Colors.white.withValues(alpha: 0.7)),
                     const SizedBox(width: 4),
                     Text(
-                      '${value.stale ? '离线显示 · ' : ''}更新于 ${DateFormat('M月d日 HH:mm').format(value.fetchedAt.toLocal())}',
+                      tr('{0}更新于 {1}', [value.stale ? tr('离线显示 · ') : '', DateFormat(tr('M月d日 HH:mm')).format(value.fetchedAt.toLocal())]),
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.white.withValues(alpha: 0.75),
@@ -1344,16 +1345,16 @@ LinearGradient _weatherGradient(int weatherCode) {
 }
 
 String _weatherText(int code) => switch (code) {
-      0 => '晴',
-      1 || 2 => '少云',
-      3 => '阴',
-      45 || 48 => '雾',
-      >= 51 && <= 67 => '雨',
-      >= 71 && <= 77 => '雪',
-      >= 80 && <= 82 => '阵雨',
-      >= 85 && <= 86 => '阵雪',
-      >= 95 => '雷暴',
-      _ => '天气变化',
+      0 => tr('晴'),
+      1 || 2 => tr('少云'),
+      3 => tr('阴'),
+      45 || 48 => tr('雾'),
+      >= 51 && <= 67 => tr('雨'),
+      >= 71 && <= 77 => tr('雪'),
+      >= 80 && <= 82 => tr('阵雨'),
+      >= 85 && <= 86 => tr('阵雪'),
+      >= 95 => tr('雷暴'),
+      _ => tr('天气变化'),
     };
 
 IconData _weatherIcon(int code) => switch (code) {
@@ -1367,12 +1368,12 @@ IconData _weatherIcon(int code) => switch (code) {
     };
 
 String _aqi(int? value) {
-  if (value == null) return '未知';
+  if (value == null) return tr('未知');
   return switch (value) {
-    <= 50 => '优 ($value)',
-    <= 100 => '良 ($value)',
-    <= 150 => '轻度 ($value)',
-    <= 200 => '中度 ($value)',
-    _ => '差 ($value)',
+    <= 50 => tr('优 ({0})', [value]),
+    <= 100 => tr('良 ({0})', [value]),
+    <= 150 => tr('轻度 ({0})', [value]),
+    <= 200 => tr('中度 ({0})', [value]),
+    _ => tr('差 ({0})', [value]),
   };
 }

@@ -24,6 +24,7 @@ import 'package:lifehub/features/finance/presentation/subscriptions_page.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FinancePage extends ConsumerStatefulWidget {
   const FinancePage({super.key});
@@ -98,15 +99,15 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('财务收支'),
+        title: Text(tr('财务收支')),
         actions: [
           IconButton(
-            tooltip: '批量导入账单 (CSV / Excel / PDF)',
+            tooltip: tr('批量导入账单 (CSV / Excel / PDF)'),
             icon: const Icon(Icons.file_upload_outlined),
             onPressed: _pickAndImportCsv,
           ),
           IconButton(
-            tooltip: '财务深度分析与洞察',
+            tooltip: tr('财务深度分析与洞察'),
             icon: const Icon(Icons.analytics_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -144,14 +145,14 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 _showImportGuideDialog();
               }
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'budget',
                 child: Row(
                   children: [
                     Icon(Icons.savings_outlined, size: 18),
                     SizedBox(width: 8),
-                    Text('设定月度支出预算'),
+                    Text(tr('设定月度支出预算')),
                   ],
                 ),
               ),
@@ -162,7 +163,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   children: [
                     Icon(Icons.help_outline, size: 18),
                     SizedBox(width: 8),
-                    Text('账单导出教程指引'),
+                    Text(tr('账单导出教程指引')),
                   ],
                 ),
               ),
@@ -173,7 +174,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   children: [
                     Icon(Icons.account_balance_wallet_outlined, size: 18),
                     SizedBox(width: 8),
-                    Text('资金账户与对账'),
+                    Text(tr('资金账户与对账')),
                   ],
                 ),
               ),
@@ -183,7 +184,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   children: [
                     Icon(Icons.receipt_long_outlined, size: 18),
                     SizedBox(width: 8),
-                    Text('待报销垫付专区'),
+                    Text(tr('待报销垫付专区')),
                   ],
                 ),
               ),
@@ -193,7 +194,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   children: [
                     Icon(Icons.autorenew, size: 18),
                     SizedBox(width: 8),
-                    Text('周期订阅管理'),
+                    Text(tr('周期订阅管理')),
                   ],
                 ),
               ),
@@ -204,7 +205,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   children: [
                     Icon(Icons.file_download_outlined, size: 18),
                     SizedBox(width: 8),
-                    Text('导出当前月账单 (CSV)'),
+                    Text(tr('导出当前月账单 (CSV)')),
                   ],
                 ),
               ),
@@ -215,7 +216,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addOrEdit(repository, accountRepo),
         icon: const Icon(Icons.add),
-        label: const Text('记一笔'),
+        label: Text(tr('记一笔')),
       ),
       body: FutureBuilder<List<Object>>(
         key: ValueKey(
@@ -242,9 +243,9 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.error_outline, size: 40),
               const SizedBox(height: 12),
-              const Text('财务数据加载失败，请重试'),
+              Text(tr('财务数据加载失败，请重试')),
               const SizedBox(height: 12),
-              FilledButton.tonal(onPressed: _refresh, child: const Text('重试')),
+              FilledButton.tonal(onPressed: _refresh, child: Text(tr('重试'))),
             ]));
           }
           if (!snapshot.hasData) {
@@ -339,7 +340,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   ),
                   Expanded(
                     child: Text(
-                      '${month.year}年${month.month}月',
+                      tr('{0}年{1}月', [month.year, month.month]),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -369,7 +370,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   child: Column(
                     children: [
                       Align(alignment: Alignment.centerLeft,
-                        child: Text('全账户 · 本月汇总', style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.outline))),
+                        child: Text(tr('全账户 · 本月汇总'), style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.outline))),
                       const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -386,7 +387,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                               });
                             },
                             child: _amount(
-                              '总收入',
+                              tr('总收入'),
                               summary.incomeMinor,
                               Colors.green,
                               isSelected: _selectedDirectionFilter == FinanceDirection.income,
@@ -404,7 +405,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                               });
                             },
                             child: _amount(
-                              '净支出',
+                              tr('净支出'),
                               summary.expenseMinor,
                               Colors.deepOrange,
                               isSelected: _selectedDirectionFilter == FinanceDirection.expense,
@@ -416,7 +417,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                               _resetAllFilters();
                             },
                             child: _amount(
-                              '结余差额',
+                              tr('结余差额'),
                               summary.netMinor,
                               summary.netMinor >= 0 ? colorScheme.primary : colorScheme.error,
                               isSelected: _selectedDirectionFilter == null && !isFiltered,
@@ -453,7 +454,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    '本月垫付 ¥${(summary.pendingReimburseMinor / 100).toStringAsFixed(2)} 待收回 (未计入净支出)',
+                                    tr('本月垫付 ¥{0} 待收回 (未计入净支出)', [(summary.pendingReimburseMinor / 100).toStringAsFixed(2)]),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: colorScheme.tertiary,
@@ -475,13 +476,13 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '消费性质分层',
+                              tr('消费性质分层'),
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: colorScheme.outline,
                               ),
                             ),
                             Text(
-                              '刚需 ${(summary.needRatio * 100).toStringAsFixed(0)}% · 弹性 ${(summary.wantRatio * 100).toStringAsFixed(0)}%',
+                              tr('刚需 {0}% · 弹性 {1}%', [(summary.needRatio * 100).toStringAsFixed(0), (summary.wantRatio * 100).toStringAsFixed(0)]),
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -516,12 +517,12 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '刚需生活必需: ¥${(summary.needMinor / 100).toStringAsFixed(2)}',
+                              tr('刚需生活必需: ¥{0}', [(summary.needMinor / 100).toStringAsFixed(2)]),
                               style: TextStyle(
                                   fontSize: 11, color: Colors.blue[700]),
                             ),
                             Text(
-                              '弹性改善可选: ¥${(summary.wantMinor / 100).toStringAsFixed(2)}',
+                              tr('弹性改善可选: ¥{0}', [(summary.wantMinor / 100).toStringAsFixed(2)]),
                               style: TextStyle(
                                   fontSize: 11, color: Colors.orange[800]),
                             ),
@@ -536,7 +537,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            '支出大项与二级分类细分',
+                            tr('支出大项与二级分类细分'),
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: colorScheme.outline,
                             ),
@@ -631,10 +632,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       color: colorScheme.outlineVariant.withValues(alpha: 0.5),
                     ),
                   ),
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.all(28),
                     child: Center(
-                      child: Text('本月暂无记录，轻触右下角「记一笔」添加'),
+                      child: Text(tr('本月暂无记录，轻触右下角「记一笔」添加')),
                     ),
                   ),
                 )
@@ -655,7 +656,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                             size: 36, color: colorScheme.outline),
                         const SizedBox(height: 8),
                         Text(
-                          '未找到符合当前筛选条件的账单',
+                          tr('未找到符合当前筛选条件的账单'),
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
@@ -665,7 +666,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         TextButton.icon(
                           onPressed: _resetAllFilters,
                           icon: const Icon(Icons.refresh, size: 16),
-                          label: const Text('重置所有筛选'),
+                          label: Text(tr('重置所有筛选')),
                         ),
                       ],
                     ),
@@ -703,7 +704,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         children: [
           FilterChip(
             selected: _selectedAccountId == null,
-            label: const Text('全部账户'),
+            label: Text(tr('全部账户')),
             onSelected: (_) => setState(() => _selectedAccountId = null),
           ),
           const SizedBox(width: 8),
@@ -711,7 +712,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             GestureDetector(
               onLongPress: () => _openAdjustBalanceDialog(accountRepo, acc),
               child: FilterChip(
-                tooltip: '轻触筛选该账户，长按快捷校准余额',
+                tooltip: tr('轻触筛选该账户，长按快捷校准余额'),
                 selected: _selectedAccountId == acc.id,
                 avatar: CircleAvatar(
                   radius: 6,
@@ -764,7 +765,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '本月有 ${dueSubs.length} 笔周期支出待确认（共 ¥${(dueTotal / 100).toStringAsFixed(2)}）',
+                    tr('本月有 {0} 笔周期支出待确认（共 ¥{1}）', [dueSubs.length, (dueTotal / 100).toStringAsFixed(2)]),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   Text(
@@ -787,7 +788,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 );
                 _refresh();
               },
-              child: const Text('管理/扣费'),
+              child: Text(tr('管理/扣费')),
             ),
           ],
         ),
@@ -815,7 +816,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
       if (rawBytes == null || rawBytes.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('未能读取到所选文件内容，请重新选择')),
+            SnackBar(content: Text(tr('未能读取到所选文件内容，请重新选择'))),
           );
         }
         return;
@@ -831,7 +832,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             SnackBar(
               duration: const Duration(seconds: 6),
               content: Text(
-                '未能在文件（${file.name}）中识别到有效账单流水。\n请确认是微信、支付宝或银行官方导出的对账单（支持 CSV / Excel / PDF）。',
+                tr('未能在文件（{0}）中识别到有效账单流水。\n请确认是微信、支付宝或银行官方导出的对账单（支持 CSV / Excel / PDF）。', [file.name]),
               ),
             ),
           );
@@ -852,7 +853,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入异常: $e')),
+          SnackBar(content: Text(tr('导入异常: {0}', [e]))),
         );
       }
     }
@@ -865,10 +866,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
       final bytes = await exportService.exportToCsvBytes(month: month);
 
       final monthStr = DateFormat('yyyy_MM').format(month);
-      final defaultName = 'LifeHub_账单_$monthStr.csv';
+      final defaultName = tr('LifeHub_账单_{0}.csv', [monthStr]);
 
       final outputPath = await FilePicker.platform.saveFile(
-        dialogTitle: '导出当前月份账单 CSV',
+        dialogTitle: tr('导出当前月份账单 CSV'),
         fileName: defaultName,
         type: FileType.custom,
         allowedExtensions: ['csv'],
@@ -877,13 +878,13 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
       if (outputPath != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('账单已成功导出至: $outputPath')),
+          SnackBar(content: Text(tr('账单已成功导出至: {0}', [outputPath]))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败: $e')),
+          SnackBar(content: Text(tr('导出失败: {0}', [e]))),
         );
       }
     }
@@ -965,9 +966,9 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         }
         return item.subCategory?.isNotEmpty == true
             ? '${item.subCategory!} · ${sourceAccount.name}'
-            : '${sourceAccount.name} 转账';
+            : tr('{0} 转账', [sourceAccount.name]);
       }
-      return item.subCategory ?? '内部转账';
+      return item.subCategory ?? tr('内部转账');
     }
 
     var text = _cleanTitleText(item.note ?? '');
@@ -1015,10 +1016,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     );
 
     final displaySubCategory = isMisclassifiedReward
-        ? '活动奖励'
+        ? tr('活动奖励')
         : (item.subCategory?.isNotEmpty == true ? item.subCategory! : null);
 
-    final dateStr = DateFormat('M月d日')
+    final dateStr = DateFormat(tr('M月d日'))
         .format(DateTime.fromMillisecondsSinceEpoch(item.occurredAt));
 
     final cardWidget = Card(
@@ -1098,7 +1099,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              '待报销',
+                              tr('待报销'),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -1120,8 +1121,8 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                             ),
                             child: Text(
                               item.expenseNature == ExpenseNature.want
-                                  ? '弹性'
-                                  : '刚需',
+                                  ? tr('弹性')
+                                  : tr('刚需'),
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w600,
@@ -1241,24 +1242,24 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         }
                       },
                       itemBuilder: (_) => [
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'edit',
                           child: Row(
                             children: [
                               Icon(Icons.edit_outlined, size: 18),
                               SizedBox(width: 8),
-                              Text('编辑'),
+                              Text(tr('编辑')),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
                           child: Row(
                             children: [
                               Icon(Icons.delete_outline,
                                   size: 18, color: Colors.red),
                               SizedBox(width: 8),
-                              Text('删除', style: TextStyle(color: Colors.red)),
+                              Text(tr('删除'), style: TextStyle(color: Colors.red)),
                             ],
                           ),
                         ),
@@ -1284,10 +1285,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.centerRight,
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text('删除',
+            Text(tr('删除'),
                 style: TextStyle(
                     color: Colors.white, fontWeight: FontWeight.bold)),
             SizedBox(width: 4),
@@ -1299,17 +1300,17 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('确认删除该账单？'),
+            title: Text(tr('确认删除该账单？')),
             content: Text(
-                '删除后该笔记录（¥${(item.amountMinor / 100).toStringAsFixed(2)}）将无法恢复。'),
+                tr('删除后该笔记录（¥{0}）将无法恢复。', [(item.amountMinor / 100).toStringAsFixed(2)])),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('取消')),
+                  child: Text(tr('取消'))),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.red),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -1347,8 +1348,8 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               children: [
                 Text(
                   _selectedAccountId != null
-                      ? '「${accountMap[_selectedAccountId]?.name ?? '该账户'}」流水'
-                      : '账单流水明细',
+                      ? tr('「{0}」流水', [accountMap[_selectedAccountId]?.name ?? tr('该账户')])
+                      : tr('账单流水明细'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -1363,7 +1364,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    isFiltered ? '$filteredCount / $totalCount 笔' : '$totalCount 笔',
+                    isFiltered ? tr('{0} / {1} 笔', [filteredCount, totalCount]) : tr('{0} 笔', [totalCount]),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1386,7 +1387,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     ),
                     onPressed: _resetAllFilters,
                     icon: const Icon(Icons.clear_all, size: 16),
-                    label: const Text('重置筛选', style: TextStyle(fontSize: 12)),
+                    label: Text(tr('重置筛选'), style: TextStyle(fontSize: 12)),
                   ),
                 if (_selectedAccountId != null)
                   TextButton(
@@ -1395,10 +1396,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     onPressed: () => setState(() => _selectedAccountId = null),
-                    child: const Text('全部账户', style: TextStyle(fontSize: 12)),
+                    child: Text(tr('全部账户'), style: TextStyle(fontSize: 12)),
                   ),
                 IconButton(
-                  tooltip: _showSearchBar ? '收起搜索' : '展开搜索',
+                  tooltip: _showSearchBar ? tr('收起搜索') : tr('展开搜索'),
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
                     _showSearchBar || _searchQuery.isNotEmpty
@@ -1429,7 +1430,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: '搜索商户、分类、子分类或备注...',
+                hintText: tr('搜索商户、分类、子分类或备注...'),
                 hintStyle: const TextStyle(fontSize: 12),
                 prefixIcon: const Icon(Icons.search, size: 18),
                 suffixIcon: _searchQuery.isNotEmpty
@@ -1464,7 +1465,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
           child: Row(
             children: [
               _buildDirectionTab(
-                label: '全部',
+                label: tr('全部'),
                 count: totalCount,
                 isSelected: _selectedDirectionFilter == null,
                 colorScheme: colorScheme,
@@ -1475,7 +1476,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               ),
               const SizedBox(width: 6),
               _buildDirectionTab(
-                label: '支出',
+                label: tr('支出'),
                 count: expenseCount,
                 isSelected: _selectedDirectionFilter == FinanceDirection.expense,
                 colorScheme: colorScheme,
@@ -1491,7 +1492,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               ),
               const SizedBox(width: 6),
               _buildDirectionTab(
-                label: '收入',
+                label: tr('收入'),
                 count: incomeCount,
                 isSelected: _selectedDirectionFilter == FinanceDirection.income,
                 colorScheme: colorScheme,
@@ -1507,7 +1508,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               ),
               const SizedBox(width: 6),
               _buildDirectionTab(
-                label: '转账',
+                label: tr('转账'),
                 count: transferCount,
                 isSelected: _selectedDirectionFilter == FinanceDirection.transfer,
                 colorScheme: colorScheme,
@@ -1552,7 +1553,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 label: Text(
                   _selectedCategoryFilter != null
                       ? FinanceCategoryCatalog.label(_selectedCategoryFilter!)
-                      : '全部分类',
+                      : tr('全部分类'),
                   style: const TextStyle(fontSize: 12),
                 ),
                 onSelected: (_) {
@@ -1582,10 +1583,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   ),
                   label: Text(
                     _selectedNatureFilter == ExpenseNature.need
-                        ? '刚需必需'
+                        ? tr('刚需必需')
                         : (_selectedNatureFilter == ExpenseNature.want
-                            ? '弹性改善'
-                            : '全部性质'),
+                            ? tr('弹性改善')
+                            : tr('全部性质')),
                     style: const TextStyle(fontSize: 12),
                   ),
                   onSelected: (_) {
@@ -1721,7 +1722,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '按分类筛选流水',
+                        tr('按分类筛选流水'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -1732,7 +1733,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                             setState(() => _selectedCategoryFilter = null);
                             Navigator.pop(sheetContext);
                           },
-                          child: const Text('清除分类筛选'),
+                          child: Text(tr('清除分类筛选')),
                         ),
                     ],
                   ),
@@ -1749,8 +1750,8 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                               ? colorScheme.primaryContainer.withValues(alpha: 0.4)
                               : null,
                           leading: const Icon(Icons.all_inclusive),
-                          title: const Text('全部分类'),
-                          trailing: Text('${relevantEntries.length} 笔'),
+                          title: Text(tr('全部分类')),
+                          trailing: Text(tr('{0} 笔', [relevantEntries.length])),
                           selected: _selectedCategoryFilter == null,
                           onTap: () {
                             setState(() => _selectedCategoryFilter = null);
@@ -1773,7 +1774,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                               leading: Icon(catDef.icon, color: catDef.color),
                               title: Text(catDef.name),
                               trailing: Text(
-                                '${entry.value} 笔',
+                                tr('{0} 笔', [entry.value]),
                                 style: TextStyle(
                                   color: colorScheme.outline,
                                   fontSize: 12,
@@ -1851,7 +1852,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final isIncome = value.direction == FinanceDirection.income || isMisclassifiedReward;
     final isTransfer = value.direction == FinanceDirection.transfer && !isMisclassifiedReward;
     final catName = isMisclassifiedReward
-        ? '副业兼职 · 活动奖励'
+        ? tr('副业兼职 · 活动奖励')
         : FinanceCategoryCatalog.getCategoryName(value.category, value.direction);
     final sourceAcc = value.accountId != null ? accountMap[value.accountId] : null;
     final targetAcc =
@@ -1864,11 +1865,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
       MaterialPageRoute(
         builder: (_) => Scaffold(
           appBar: AppBar(
-            title: Text(cleanTitle.isNotEmpty ? cleanTitle : '账单详情'),
+            title: Text(cleanTitle.isNotEmpty ? cleanTitle : tr('账单详情')),
             actions: [
               IconButton(
                 icon: const Icon(Icons.edit_outlined),
-                tooltip: '编辑',
+                tooltip: tr('编辑'),
                 onPressed: () async {
                   Navigator.pop(context);
                   await _addOrEdit(repository, AccountRepository(ref.read(databaseProvider)),
@@ -1877,7 +1878,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               ),
               IconButton(
                 icon: const Icon(Icons.delete_outline),
-                tooltip: '删除',
+                tooltip: tr('删除'),
                 onPressed: () async {
                   Navigator.pop(context);
                   await _delete(repository, value);
@@ -1925,32 +1926,32 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       const SizedBox(height: 12),
 
                       if (isTransfer) ...[
-                        Text('转出账户: ${sourceAcc?.name ?? '未指定'}'),
+                        Text(tr('转出账户: {0}', [sourceAcc?.name ?? tr('未指定')])),
                         const SizedBox(height: 4),
-                        Text('转入账户: ${targetAcc?.name ?? '未指定'}'),
+                        Text(tr('转入账户: {0}', [targetAcc?.name ?? tr('未指定')])),
                         const SizedBox(height: 4),
                       ] else ...[
-                        Text('支付/收款账户: ${sourceAcc?.name ?? '微信钱包'}'),
+                        Text(tr('支付/收款账户: {0}', [sourceAcc?.name ?? tr('微信钱包')])),
                         const SizedBox(height: 4),
                         if (isMisclassifiedReward || value.subCategory?.isNotEmpty == true)
-                          Text('二级子分类: ${isMisclassifiedReward ? '活动奖励' : value.subCategory}'),
+                          Text(tr('二级子分类: {0}', [isMisclassifiedReward ? tr('活动奖励') : value.subCategory])),
                         if (!isIncome) ...[
                           const SizedBox(height: 4),
-                          Text('消费性质: ${value.expenseNature == ExpenseNature.want ? '弹性改善可选' : '刚需生活必需'}'),
+                          Text(tr('消费性质: {0}', [value.expenseNature == ExpenseNature.want ? tr('弹性改善可选') : tr('刚需生活必需')])),
                           if (value.isReimbursable)
-                            Text('待报销状态: ${value.reimburseStatus == 'UNPAID' ? '未报销' : '已报销平账'}',
+                            Text(tr('待报销状态: {0}', [value.reimburseStatus == 'UNPAID' ? tr('未报销') : tr('已报销平账')]),
                                 style: TextStyle(color: Colors.orange[800])),
                         ],
                       ],
 
                       const SizedBox(height: 4),
                       Text(
-                        '发生时间: ${DateFormat('yyyy年M月d日 HH:mm').format(DateTime.fromMillisecondsSinceEpoch(value.occurredAt))}',
+                        tr('发生时间: {0}', [DateFormat(tr('yyyy年M月d日 HH:mm')).format(DateTime.fromMillisecondsSinceEpoch(value.occurredAt))]),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       if (value.note?.isNotEmpty == true) ...[
                         const SizedBox(height: 6),
-                        Text('备注说明: ${cleanTitle.isNotEmpty ? cleanTitle : value.note}'),
+                        Text(tr('备注说明: {0}', [cleanTitle.isNotEmpty ? cleanTitle : value.note])),
                       ],
                     ],
                   ),
@@ -1974,16 +1975,16 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除账单'),
+        title: Text(tr('删除账单')),
         content: Text(
-            '确定要删除这笔「${entry.note?.isNotEmpty == true ? entry.note : entry.category}」¥${(entry.amountMinor / 100).toStringAsFixed(2)} 记录吗？相关账户余额将自动回退。'),
+            tr('确定要删除这笔「{0}」¥{1} 记录吗？相关账户余额将自动回退。', [entry.note?.isNotEmpty == true ? entry.note : entry.category, (entry.amountMinor / 100).toStringAsFixed(2)])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消')),
+              child: Text(tr('取消'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('删除')),
+              child: Text(tr('删除'))),
         ],
       ),
     );
@@ -2009,7 +2010,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
       } on ArgumentError {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('当前金额或算式无效，请先检查输入')),
+            SnackBar(content: Text(tr('当前金额或算式无效，请先检查输入'))),
           );
         }
       }
@@ -2128,7 +2129,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
           }
 
           return KeyboardSafeFormDialog(
-            title: Text(existing == null ? '快速记一笔' : '编辑账单'),
+            title: Text(existing == null ? tr('快速记一笔') : tr('编辑账单')),
             body: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2137,18 +2138,18 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 Center(
                   child: SegmentedButton<String>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: FinanceDirection.expense,
-                        label: Text('支出'),
+                        label: Text(tr('支出')),
                       ),
                       ButtonSegment(
                         value: FinanceDirection.income,
-                        label: Text('收入'),
+                        label: Text(tr('收入')),
                       ),
                       ButtonSegment(
                         value: FinanceDirection.transfer,
-                        label: Text('转账/提现'),
+                        label: Text(tr('转账/提现')),
                       ),
                     ],
                     selected: {direction},
@@ -2176,7 +2177,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   keyboardType: const TextInputType.numberWithOptions(
                       decimal: true, signed: false),
                   decoration: InputDecoration(
-                    labelText: '金额 (支持 25+15 算式输入) *',
+                    labelText: tr('金额 (支持 25+15 算式输入) *'),
                     prefixText: '¥ ',
                     suffixIcon: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2207,7 +2208,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         child: DropdownButtonFormField<String>(
                           key: ValueKey('from_acc_$accountId'),
                           initialValue: accountId,
-                          decoration: const InputDecoration(labelText: '转出账户'),
+                          decoration: InputDecoration(labelText: tr('转出账户')),
                           items: accounts
                               .map((a) => DropdownMenuItem(
                                   value: a.id, child: Text(a.name)))
@@ -2224,7 +2225,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         child: DropdownButtonFormField<String>(
                           key: ValueKey('to_acc_$targetAccountId'),
                           initialValue: targetAccountId,
-                          decoration: const InputDecoration(labelText: '转入账户'),
+                          decoration: InputDecoration(labelText: tr('转入账户')),
                           items: accounts
                               .map((a) => DropdownMenuItem(
                                   value: a.id, child: Text(a.name)))
@@ -2241,8 +2242,8 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     initialValue: accountId,
                     decoration: InputDecoration(
                       labelText: direction == FinanceDirection.income
-                          ? '收款账户'
-                          : '扣款账户',
+                          ? tr('收款账户')
+                          : tr('扣款账户'),
                     ),
                     items: accounts
                         .map((a) => DropdownMenuItem(
@@ -2258,7 +2259,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   DropdownButtonFormField<String>(
                     key: ValueKey('cat_${direction}_$category'),
                     initialValue: category,
-                    decoration: const InputDecoration(labelText: '主分类'),
+                    decoration: InputDecoration(labelText: tr('主分类')),
                     items: availableCategories
                         .map((cat) => DropdownMenuItem(
                               value: cat.id,
@@ -2288,7 +2289,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
                 // Subcategory Selection Chips (3 columns grid, no checkmark, purple highlight)
                 if (subcategories.isNotEmpty) ...[
-                  const Text('细分子类: ', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(tr('细分子类: '), style: TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(height: 6),
                   LayoutBuilder(
                     builder: (context, constraints) {
@@ -2315,11 +2316,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 if (direction == FinanceDirection.expense) ...[
                   Row(
                     children: [
-                      const Text('消费性质: ', style: TextStyle(fontSize: 13)),
+                      Text(tr('消费性质: '), style: TextStyle(fontSize: 13)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: buildModalItem(
-                          label: '刚需必需',
+                          label: tr('刚需必需'),
                           isSelected: expenseNature == ExpenseNature.need,
                           onTap: () => setDialogState(
                               () => expenseNature = ExpenseNature.need),
@@ -2328,7 +2329,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: buildModalItem(
-                          label: '弹性改善',
+                          label: tr('弹性改善'),
                           isSelected: expenseNature == ExpenseNature.want,
                           onTap: () => setDialogState(
                               () => expenseNature = ExpenseNature.want),
@@ -2338,7 +2339,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   ),
                   const SizedBox(height: 6),
                   CheckboxListTile(
-                    title: const Text('替人垫付 / 待公司报销 (不计入生活消费)'),
+                    title: Text(tr('替人垫付 / 待公司报销 (不计入生活消费)')),
                     contentPadding: EdgeInsets.zero,
                     dense: true,
                     value: isReimbursable,
@@ -2350,7 +2351,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
                 // Scene / Location Tags (3 columns grid, no checkmark, purple highlight)
                 if (direction == FinanceDirection.expense) ...[
-                  const Text('场景标签 (支持多选): ',
+                  Text(tr('场景标签 (支持多选): '),
                       style: TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(height: 6),
                   LayoutBuilder(
@@ -2386,10 +2387,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 // Date Selector Chips (No checkmark, purple highlight)
                 Row(
                   children: [
-                    const Text('日期: ', style: TextStyle(fontSize: 13)),
+                    Text(tr('日期: '), style: TextStyle(fontSize: 13)),
                     const SizedBox(width: 8),
                     buildModalItem(
-                      label: '今天',
+                      label: tr('今天'),
                       width: 66,
                       isSelected: isToday,
                       onTap: () =>
@@ -2397,7 +2398,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     ),
                     const SizedBox(width: 6),
                     buildModalItem(
-                      label: '昨天',
+                      label: tr('昨天'),
                       width: 66,
                       isSelected: isYesterday,
                       onTap: () => setDialogState(() => occurredAt =
@@ -2444,9 +2445,9 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: noteCtrl,
-                  decoration: const InputDecoration(
-                    labelText: '商户、地点或备注',
-                    hintText: '如 商户名称、地点或备注信息',
+                  decoration: InputDecoration(
+                    labelText: tr('商户、地点或备注'),
+                    hintText: tr('如 商户名称、地点或备注信息'),
                   ),
                 ),
               ],
@@ -2454,11 +2455,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('保存入账'),
+                child: Text(tr('保存入账')),
               ),
             ],
           );
@@ -2530,7 +2531,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final yesterday = today.subtract(const Duration(days: 1));
 
     final widgets = <Widget>[];
-    const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final weekDays = [tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六'), tr('周日')];
 
     for (final day in sortedDays) {
       final dayItems = grouped[day]!;
@@ -2546,11 +2547,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         }
       }
 
-      String dayLabel = '${day.month}月${day.day}日';
+      String dayLabel = tr('{0}月{1}日', [day.month, day.day]);
       if (day == today) {
-        dayLabel += ' 今天';
+        dayLabel += tr(' 今天');
       } else if (day == yesterday) {
-        dayLabel += ' 昨天';
+        dayLabel += tr(' 昨天');
       } else {
         dayLabel += ' ${weekDays[day.weekday - 1]}';
       }
@@ -2586,7 +2587,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 children: [
                   if (dayExpense > 0)
                     Text(
-                      '支 ¥${(dayExpense / 100).toStringAsFixed(2)}',
+                      tr('支 ¥{0}', [(dayExpense / 100).toStringAsFixed(2)]),
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.deepOrange[700],
@@ -2597,7 +2598,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     Text(' · ', style: TextStyle(fontSize: 11, color: colorScheme.outline)),
                   if (dayIncome > 0)
                     Text(
-                      '收 ¥${(dayIncome / 100).toStringAsFixed(2)}',
+                      tr('收 ¥{0}', [(dayIncome / 100).toStringAsFixed(2)]),
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.green[700],
@@ -2668,7 +2669,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 Icon(isOverBudget ? Icons.warning_amber_rounded : Icons.account_balance_outlined,
                   size: 16, color: progressColor),
                 const SizedBox(width: 6),
-                Expanded(child: Text('${month.month}月支出预算: ¥${(budgetMinor / 100).toStringAsFixed(2)}',
+                Expanded(child: Text(tr('{0}月支出预算: ¥{1}', [month.month, (budgetMinor / 100).toStringAsFixed(2)]),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                 Icon(Icons.edit_outlined, size: 14, color: colorScheme.outline),
               ]),
@@ -2677,8 +2678,8 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 Text('${(ratio * 100).toStringAsFixed(1)}%',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: progressColor)),
                 Text(isOverBudget
-                    ? '已超支 ¥${((-remainingMinor) / 100).toStringAsFixed(2)}'
-                    : '剩余 ¥${(remainingMinor / 100).toStringAsFixed(2)}',
+                    ? tr('已超支 ¥{0}', [((-remainingMinor) / 100).toStringAsFixed(2)])
+                    : tr('剩余 ¥{0}', [(remainingMinor / 100).toStringAsFixed(2)]),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: progressColor)),
               ]),
               const SizedBox(height: 8),
@@ -2695,17 +2696,17 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               Wrap(spacing: 12, runSpacing: 4,
                 children: [
                   Text(
-                    '已支出 ¥${(expenseMinor / 100).toStringAsFixed(2)}',
+                    tr('已支出 ¥{0}', [(expenseMinor / 100).toStringAsFixed(2)]),
                     style: TextStyle(fontSize: 11, color: colorScheme.outline),
                   ),
                   if (isCurrentMonth && !isOverBudget)
                     Text(
-                      '剩余 $remainingDays 天 · 建议日均可花 ¥${(dailyDisposable / 100).toStringAsFixed(2)}',
+                      tr('剩余 {0} 天 · 建议日均可花 ¥{1}', [remainingDays, (dailyDisposable / 100).toStringAsFixed(2)]),
                       style: TextStyle(fontSize: 11, color: colorScheme.outline),
                     )
                   else if (isOverBudget)
-                    const Text(
-                      '本月已超支，请注意节约开支',
+                    Text(
+                      tr('本月已超支，请注意节约开支'),
                       style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.w500),
                     ),
                 ],
@@ -2730,14 +2731,14 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('设定 ${month.year}年${month.month}月支出预算'),
+        title: Text(tr('设定 {0}年{1}月支出预算', [month.year, month.month])),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: '月预算金额（元）',
-            hintText: '如 3000',
+          decoration: InputDecoration(
+            labelText: tr('月预算金额（元）'),
+            hintText: tr('如 3000'),
             prefixText: '¥ ',
             border: OutlineInputBorder(),
           ),
@@ -2751,11 +2752,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 await FinancePreferences(prefs).setMonthlyBudget(month.year, month.month, null);
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
-              child: const Text('清除预算'),
+              child: Text(tr('清除预算')),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () async {
@@ -2768,11 +2769,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 if (ctx.mounted) Navigator.pop(ctx, true);
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('请输入有效金额')),
+                  SnackBar(content: Text(tr('请输入有效金额'))),
                 );
               }
             },
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -2788,16 +2789,16 @@ class _FinancePageState extends ConsumerState<FinancePage> {
       builder: (ctx) => DefaultTabController(
         length: 2,
         child: AlertDialog(
-          title: const Text('微信 / 支付宝账单导出指引'),
+          title: Text(tr('微信 / 支付宝账单导出指引')),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const TabBar(
+                TabBar(
                   tabs: [
-                    Tab(icon: Icon(Icons.chat_bubble_outline, color: Color(0xFF07C160)), text: '微信支付'),
-                    Tab(icon: Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF1677FF)), text: '支付宝'),
+                    Tab(icon: Icon(Icons.chat_bubble_outline, color: Color(0xFF07C160)), text: tr('微信支付')),
+                    Tab(icon: Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF1677FF)), text: tr('支付宝')),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -2807,51 +2808,51 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     children: [
                       // WeChat Guide
                       ListView(
-                        children: const [
+                        children: [
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('1', style: TextStyle(fontSize: 12))),
-                            title: Text('打开微信「我」➔「服务」➔「钱包」', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('打开微信「我」➔「服务」➔「钱包」'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('2', style: TextStyle(fontSize: 12))),
-                            title: Text('点击右上角「账单」➔ 右上角「常见问题」', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('点击右上角「账单」➔ 右上角「常见问题」'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('3', style: TextStyle(fontSize: 12))),
-                            title: Text('选择「下载账单」➔「用于个人对账」', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('选择「下载账单」➔「用于个人对账」'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('4', style: TextStyle(fontSize: 12))),
-                            title: Text('选择自定义时间范围，输入邮箱接收压缩包', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('选择自定义时间范围，输入邮箱接收压缩包'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('5', style: TextStyle(fontSize: 12))),
-                            title: Text('解压压缩包（密码为微信公众号提示），在 LifeHub 导入解压出的 .xlsx 或 .csv 文件即可！', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('解压压缩包（密码为微信公众号提示），在 LifeHub 导入解压出的 .xlsx 或 .csv 文件即可！'), style: TextStyle(fontSize: 13)),
                           ),
                         ],
                       ),
                       // Alipay Guide
                       ListView(
-                        children: const [
+                        children: [
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('1', style: TextStyle(fontSize: 12))),
-                            title: Text('打开支付宝「我的」➔「账单」', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('打开支付宝「我的」➔「账单」'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('2', style: TextStyle(fontSize: 12))),
-                            title: Text('点击右上角「···」三个点', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('点击右上角「···」三个点'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('3', style: TextStyle(fontSize: 12))),
-                            title: Text('选择「开具交易流水证明」➔「用于个人对账」', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('选择「开具交易流水证明」➔「用于个人对账」'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('4', style: TextStyle(fontSize: 12))),
-                            title: Text('选择对账时间范围，发送至您的电子邮箱', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('选择对账时间范围，发送至您的电子邮箱'), style: TextStyle(fontSize: 13)),
                           ),
                           ListTile(
                             leading: CircleAvatar(radius: 12, child: Text('5', style: TextStyle(fontSize: 12))),
-                            title: Text('解压附件得到 CSV 文件，点击右上角导入按钮选择该文件即可！', style: TextStyle(fontSize: 13)),
+                            title: Text(tr('解压附件得到 CSV 文件，点击右上角导入按钮选择该文件即可！'), style: TextStyle(fontSize: 13)),
                           ),
                         ],
                       ),
@@ -2864,7 +2865,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('我知道了'),
+              child: Text(tr('我知道了')),
             ),
           ],
         ),
@@ -2880,13 +2881,13 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final updated = await showDialog<bool>(
       context: context,
       builder: (ctx) => KeyboardSafeFormDialog(
-        title: Text('校准「${account.name}」余额'),
+        title: Text(tr('校准「{0}」余额', [account.name])),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '如查看到实际微信/支付宝/银行卡结余有偏差，可在此直接输入最新真实余额完成对账对齐：',
+            Text(
+              tr('如查看到实际微信/支付宝/银行卡结余有偏差，可在此直接输入最新真实余额完成对账对齐：'),
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
             const SizedBox(height: 14),
@@ -2895,8 +2896,8 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               autofocus: true,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true, signed: true),
-              decoration: const InputDecoration(
-                labelText: '最新实际余额（元） *',
+              decoration: InputDecoration(
+                labelText: tr('最新实际余额（元） *'),
                 prefixText: '¥ ',
                 border: OutlineInputBorder(),
               ),
@@ -2906,7 +2907,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () async {
@@ -2914,7 +2915,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               final val = double.tryParse(text);
               if (val == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('请输入有效金额')),
+                  SnackBar(content: Text(tr('请输入有效金额'))),
                 );
                 return;
               }
@@ -2922,7 +2923,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               await repo.adjustBalance(account.id, newMinor - account.balanceMinor);
               if (ctx.mounted) Navigator.pop(ctx, true);
             },
-            child: const Text('完成校准'),
+            child: Text(tr('完成校准')),
           ),
         ],
       ),
@@ -2948,7 +2949,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               children: [
                 ListTile(
                   title: Text(
-                    title.isNotEmpty ? title : '账单快捷操作',
+                    title.isNotEmpty ? title : tr('账单快捷操作'),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
@@ -2957,7 +2958,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.edit_outlined),
-                  title: const Text('编辑此账单'),
+                  title: Text(tr('编辑此账单')),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await _addOrEdit(
@@ -2968,18 +2969,18 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 if (item.note?.isNotEmpty == true)
                   ListTile(
                     leading: const Icon(Icons.copy_outlined),
-                    title: const Text('复制商户/备注文本'),
+                    title: Text(tr('复制商户/备注文本')),
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: item.note!));
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('已复制到剪贴板')),
+                        SnackBar(content: Text(tr('已复制到剪贴板'))),
                       );
                     },
                   ),
                 ListTile(
                   leading: const Icon(Icons.delete_outline, color: Colors.red),
-                  title: const Text('删除此账单', style: TextStyle(color: Colors.red)),
+                  title: Text(tr('删除此账单'), style: TextStyle(color: Colors.red)),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await _delete(repository, item);

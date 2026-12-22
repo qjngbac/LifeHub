@@ -10,6 +10,7 @@ import 'package:lifehub/features/media/domain/media_models.dart';
 import 'package:lifehub/features/media/presentation/media_category_page.dart';
 import 'package:lifehub/features/media/presentation/media_editors.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MediaEntryPage extends ConsumerStatefulWidget {
   const MediaEntryPage({required this.entryId, super.key});
@@ -31,12 +32,12 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
           final data = snapshot.data;
           return Scaffold(
             appBar: AppBar(
-              title: Text(data?.entry.title ?? '影视作品'),
+              title: Text(data?.entry.title ?? tr('影视作品')),
               actions: data == null
                   ? null
                   : [
                       IconButton(
-                        tooltip: '修改',
+                        tooltip: tr('修改'),
                         icon: const Icon(Icons.edit_outlined),
                         onPressed: () => _edit(data.entry),
                       ),
@@ -44,11 +45,11 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                         onSelected: (value) {
                           if (value == 'delete') _delete(data.entry);
                         },
-                        itemBuilder: (_) => const [
+                        itemBuilder: (_) => [
                           PopupMenuItem(
                             value: 'delete',
                             child:
-                                Text('删除', style: TextStyle(color: Colors.red)),
+                                Text(tr('删除'), style: TextStyle(color: Colors.red)),
                           ),
                         ],
                       ),
@@ -57,7 +58,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
             body: snapshot.connectionState != ConnectionState.done
                 ? const Center(child: CircularProgressIndicator())
                 : data == null
-                    ? const Center(child: Text('作品不存在或已删除'))
+                    ? Center(child: Text(tr('作品不存在或已删除')))
                     : ListView(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                         children: [
@@ -137,7 +138,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                                             ),
                                           ),
                                           label: Text(
-                                            '状态：${MediaWatchStatus.fromDb(data.entry.watchStatus).label}',
+                                            tr('状态：{0}', [MediaWatchStatus.fromDb(data.entry.watchStatus).label]),
                                           ),
                                           onPressed: () =>
                                               _changeStatus(data.entry),
@@ -158,7 +159,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                                               ),
                                               const SizedBox(width: 4),
                                               Text(
-                                                '系列：${data.series!.title}',
+                                                tr('系列：{0}', [data.series!.title]),
                                                 style: TextStyle(
                                                   color: Theme.of(context)
                                                       .colorScheme
@@ -176,7 +177,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                                           padding:
                                               const EdgeInsets.only(top: 4),
                                           child: Text(
-                                            '上次观看：${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.fromMillisecondsSinceEpoch(data.entry.lastWatchedAt!))}',
+                                            tr('上次观看：{0}', [DateFormat('yyyy-MM-dd HH:mm').format(DateTime.fromMillisecondsSinceEpoch(data.entry.lastWatchedAt!))]),
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodySmall
@@ -230,7 +231,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                                               color: Colors.amber, size: 22),
                                           const SizedBox(width: 4),
                                           Text(
-                                            '评分：${data.entry.rating} / 10',
+                                            tr('评分：{0} / 10', [data.entry.rating]),
                                             style: const TextStyle(
                                               fontWeight: FontWeight.bold,
                                               fontSize: 16,
@@ -246,7 +247,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                                     if (data.entry.note != null) ...[
                                       const SizedBox(height: 8),
                                       Text(
-                                        '备注：${data.entry.note!}',
+                                        tr('备注：{0}', [data.entry.note!]),
                                         style: TextStyle(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -265,7 +266,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                                   .secondaryContainer,
                               child: ListTile(
                                 leading: const Icon(Icons.skip_next_outlined),
-                                title: const Text('下一项'),
+                                title: Text(tr('下一项')),
                                 subtitle: Text(data.next!.title),
                                 trailing: TextButton(
                                   onPressed: () async {
@@ -281,7 +282,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
                                       );
                                     }
                                   },
-                                  child: const Text('开始'),
+                                  child: Text(tr('开始')),
                                 ),
                               ),
                             ),
@@ -356,16 +357,16 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('重置观看进度？'),
-          content: const Text('改为“想看”会将当前进度重置为 0。'),
+          title: Text(tr('重置观看进度？')),
+          content: Text(tr('改为“想看”会将当前进度重置为 0。')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('重置'),
+              child: Text(tr('重置')),
             ),
           ],
         ),
@@ -388,22 +389,22 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('修改进度'),
+        title: Text(tr('修改进度')),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: '已观看分钟数'),
+          decoration: InputDecoration(labelText: tr('已观看分钟数')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(
                 dialogContext, int.tryParse(controller.text.trim())),
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -415,7 +416,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
     } on RangeError {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('播放位置不能超过总时长')),
+          SnackBar(content: Text(tr('播放位置不能超过总时长'))),
         );
       }
     }
@@ -439,16 +440,16 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除作品？'),
-        content: Text('删除《${entry.title}》后将不再显示。'),
+        title: Text(tr('删除作品？')),
+        content: Text(tr('删除《{0}》后将不再显示。', [entry.title])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
+            child: Text(tr('删除')),
           ),
         ],
       ),
@@ -488,13 +489,13 @@ class _ProgressActions extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => onMovie(entry),
           icon: const Icon(Icons.timelapse),
-          label: const Text('修改进度'),
+          label: Text(tr('修改进度')),
         ),
         FilledButton.tonal(
           onPressed: entry.watchStatus == MediaWatchStatus.completed.dbValue
               ? null
               : () => onComplete(entry),
-          child: const Text('标记看完'),
+          child: Text(tr('标记看完')),
         ),
       ]);
     }
@@ -514,7 +515,7 @@ class _ProgressActions extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              '当前进度',
+              tr('当前进度'),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: Theme.of(context).colorScheme.outline,
                   ),
@@ -550,7 +551,7 @@ class _ProgressActions extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              '下一集：第 $next 集',
+              tr('下一集：第 {0} 集', [next]),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.w600,
@@ -562,7 +563,7 @@ class _ProgressActions extends StatelessWidget {
       Row(children: [
         OutlinedButton(
           onPressed: onEditEpisodes,
-          child: const Text('修改进度'),
+          child: Text(tr('修改进度')),
         ),
         const Spacer(),
         FilledButton(
@@ -572,7 +573,7 @@ class _ProgressActions extends StatelessWidget {
                   HapticFeedback.lightImpact();
                   onNextEpisode(next);
                 },
-          child: Text(next == null ? '已看完' : '看完第 $next 集'),
+          child: Text(next == null ? tr('已看完') : tr('看完第 {0} 集', [next])),
         ),
       ]),
       if (hasTotal && entry.totalEpisodes! <= 60)
@@ -622,7 +623,7 @@ class _EpisodePickerState extends State<_EpisodePicker> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '选集打卡',
+                  tr('选集打卡'),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).colorScheme.primary,
@@ -634,7 +635,7 @@ class _EpisodePickerState extends State<_EpisodePicker> {
               GestureDetector(
                 onTap: () => setState(() => expanded = !expanded),
                 child: Text(
-                  expanded ? '收起' : '展开全部 ($total 集)',
+                  expanded ? tr('收起') : tr('展开全部 ({0} 集)', [total]),
                   style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context).colorScheme.primary,

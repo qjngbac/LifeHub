@@ -7,6 +7,7 @@ import 'package:lifehub/features/finance/application/bill_csv_parser.dart';
 import 'package:lifehub/features/finance/application/bill_import_service.dart';
 import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class BillImportPreviewPage extends ConsumerStatefulWidget {
   const BillImportPreviewPage({
@@ -76,7 +77,7 @@ class _BillImportPreviewPageState
     final toImport = _items.where((e) => e.selected && !e.isDuplicate).toList();
     if (toImport.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请至少勾选一笔待导入流水')),
+        SnackBar(content: Text(tr('请至少勾选一笔待导入流水'))),
       );
       return;
     }
@@ -92,17 +93,17 @@ class _BillImportPreviewPageState
         await showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('账单批量导入完成'),
+            title: Text(tr('账单批量导入完成')),
             content: Text(
-              '成功导入 ${result.importedCount} 笔流水！\n'
-              '总支出：¥${(result.totalExpenseMinor / 100).toStringAsFixed(2)}\n'
-              '总收入/提现：¥${(result.totalIncomeMinor / 100).toStringAsFixed(2)}\n'
-              '已自动防重跳过 ${result.skippedCount} 笔流水。',
+              tr('成功导入 {0} 笔流水！\n', [result.importedCount]) +
+              tr('总支出：¥{0}\n', [(result.totalExpenseMinor / 100).toStringAsFixed(2)]) +
+              tr('总收入/提现：¥{0}\n', [(result.totalIncomeMinor / 100).toStringAsFixed(2)]) +
+              tr('已自动防重跳过 {0} 笔流水。', [result.skippedCount]),
             ),
             actions: [
               FilledButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('好的'),
+                child: Text(tr('好的')),
               ),
             ],
           ),
@@ -112,7 +113,7 @@ class _BillImportPreviewPageState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入失败: $e')),
+          SnackBar(content: Text(tr('导入失败: {0}', [e]))),
         );
       }
     } finally {
@@ -150,7 +151,7 @@ class _BillImportPreviewPageState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('账单批量导入预览'),
+        title: Text(tr('账单批量导入预览')),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
@@ -158,9 +159,9 @@ class _BillImportPreviewPageState
               if (val == 'select_all') _selectAll(true);
               if (val == 'unselect_all') _selectAll(false);
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'select_all', child: Text('全选有效条目')),
-              PopupMenuItem(value: 'unselect_all', child: Text('全部取消选择')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'select_all', child: Text(tr('全选有效条目'))),
+              PopupMenuItem(value: 'unselect_all', child: Text(tr('全部取消选择'))),
             ],
           ),
         ],
@@ -184,11 +185,11 @@ class _BillImportPreviewPageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '已勾选 $selectedCount / ${_items.length} 笔',
+                      tr('已勾选 {0} / {1} 笔', [selectedCount, _items.length]),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      '支出: ¥${(selectedExpenseMinor / 100).toStringAsFixed(2)} | 收入: ¥${(selectedIncomeMinor / 100).toStringAsFixed(2)}',
+                      tr('支出: ¥{0} | 收入: ¥{1}', [(selectedExpenseMinor / 100).toStringAsFixed(2), (selectedIncomeMinor / 100).toStringAsFixed(2)]),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.outline,
                       ),
@@ -205,7 +206,7 @@ class _BillImportPreviewPageState
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.download_done),
-                label: const Text('确认批量入账'),
+                label: Text(tr('确认批量入账')),
               ),
             ],
           ),
@@ -235,7 +236,7 @@ class _BillImportPreviewPageState
                           size: 18, color: colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
-                        '识别到 ${_items.length} 笔流水 (已自动防重排查 $duplicateCount 笔)',
+                        tr('识别到 {0} 笔流水 (已自动防重排查 {1} 笔)', [_items.length, duplicateCount]),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
@@ -245,7 +246,7 @@ class _BillImportPreviewPageState
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '系统已根据商户名称智能推断分类与对应扣款账户。可直接点击列表进行调整，未勾选或已重复项将不会导入。',
+                    tr('系统已根据商户名称智能推断分类与对应扣款账户。可直接点击列表进行调整，未勾选或已重复项将不会导入。'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colorScheme.outline,
                     ),
@@ -254,12 +255,12 @@ class _BillImportPreviewPageState
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Text('批量指定账户: ', style: TextStyle(fontSize: 12)),
+                        Text(tr('批量指定账户: '), style: TextStyle(fontSize: 12)),
                         const SizedBox(width: 6),
                         Expanded(
                           child: DropdownButton<String>(
                             isExpanded: true,
-                            hint: const Text('统一设置已选条目的账户',
+                            hint: Text(tr('统一设置已选条目的账户'),
                                 style: TextStyle(fontSize: 12)),
                             items: _accounts
                                 .map((a) => DropdownMenuItem(
@@ -380,7 +381,7 @@ class _BillImportPreviewPageState
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            '已存在/重复',
+                            tr('已存在/重复'),
                             style: TextStyle(
                               fontSize: 10,
                               color: colorScheme.error,
@@ -408,7 +409,7 @@ class _BillImportPreviewPageState
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          isIncome ? '收入' : (isTransfer ? '转账/提现' : '支出'),
+                          isIncome ? tr('收入') : (isTransfer ? tr('转账/提现') : tr('支出')),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,

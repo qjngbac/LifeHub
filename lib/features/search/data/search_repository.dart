@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/first_aid/data/first_aid_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SearchResult {
   const SearchResult({
@@ -253,7 +254,7 @@ class SearchRepository {
         (value) => SearchResult(
           type: 'TRIP',
           id: value.id,
-          title: tripNames[value.projectId] ?? '旅行',
+          title: tripNames[value.projectId] ?? tr('旅行'),
         ),
       ),
       ...household.map(
@@ -268,7 +269,7 @@ class SearchRepository {
         (value) => SearchResult(
           type: 'FINANCE',
           id: value.id,
-          title: value.note ?? '收支记录',
+          title: value.note ?? tr('收支记录'),
         ),
       ),
       ...subscriptions.map(

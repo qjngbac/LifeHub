@@ -7,6 +7,7 @@ import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/attachment/presentation/attachment_panel.dart';
 import 'package:lifehub/features/trip/data/trip_expense_repository.dart';
 import 'package:lifehub/features/trip/data/trip_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class TripExpensePage extends ConsumerWidget {
   const TripExpensePage({required this.tripId, super.key});
@@ -17,11 +18,11 @@ class TripExpensePage extends ConsumerWidget {
     ref.watch(refreshProvider);
     final repository = TripExpenseRepository(ref.read(databaseProvider));
     return Scaffold(
-      appBar: AppBar(title: const Text('旅行账单')),
+      appBar: AppBar(title: Text(tr('旅行账单'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _create(context, ref, repository),
         icon: const Icon(Icons.add),
-        label: const Text('记一笔'),
+        label: Text(tr('记一笔')),
       ),
       body: FutureBuilder<List<TripExpenseEntry>>(
         future: repository.list(tripId),
@@ -39,21 +40,21 @@ class TripExpensePage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('合计',
+                        Text(tr('合计'),
                             style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 8),
                         if ((summary.data?.$1 ?? {}).isEmpty)
-                          const Text('暂无花费')
+                          Text(tr('暂无花费'))
                         else
                           for (final entry in summary.data!.$1.entries)
                             Text(
                               '${entry.key} ${(entry.value / 100).toStringAsFixed(2)}',
                             ),
                         const SizedBox(height: 4),
-                        const Text('不同币种分开统计，不做隐式汇率换算。'),
+                        Text(tr('不同币种分开统计，不做隐式汇率换算。')),
                         if ((summary.data?.$2 ?? {}).isNotEmpty) ...[
                           const Divider(height: 24),
-                          Text('按付款人',
+                          Text(tr('按付款人'),
                               style: Theme.of(context).textTheme.titleSmall),
                           const SizedBox(height: 6),
                           for (final currency in summary.data!.$2.entries)
@@ -67,9 +68,9 @@ class TripExpensePage extends ConsumerWidget {
                   ),
                 ),
                 if (values.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(32),
-                    child: Center(child: Text('还没有记录花费')),
+                    child: Center(child: Text(tr('还没有记录花费'))),
                   ),
                 ...values.map(
                   (expense) => Card(
@@ -151,27 +152,27 @@ class TripExpensePage extends ConsumerWidget {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('记录花费'),
+          title: Text(tr('记录花费')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
                 controller: title,
-                decoration: const InputDecoration(labelText: '项目'),
+                decoration: InputDecoration(labelText: tr('项目')),
               ),
               TextField(
                 controller: amount,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: '金额'),
+                decoration: InputDecoration(labelText: tr('金额')),
               ),
               DropdownButtonFormField<String>(
                 initialValue: currency,
-                decoration: const InputDecoration(labelText: '币种'),
-                items: const {
-                  'CNY': '人民币（CNY）',
-                  'USD': '美元（USD）',
-                  'EUR': '欧元（EUR）',
-                  'JPY': '日元（JPY）',
+                decoration: InputDecoration(labelText: tr('币种')),
+                items: {
+                  'CNY': tr('人民币（CNY）'),
+                  'USD': tr('美元（USD）'),
+                  'EUR': tr('欧元（EUR）'),
+                  'JPY': tr('日元（JPY）'),
                 }
                     .entries
                     .map((entry) => DropdownMenuItem(
@@ -183,7 +184,7 @@ class TripExpensePage extends ConsumerWidget {
               ),
               DropdownButtonFormField<String>(
                 initialValue: category,
-                decoration: const InputDecoration(labelText: '分类'),
+                decoration: InputDecoration(labelText: tr('分类')),
                 items: TripExpenseCategory.values
                     .map((value) => DropdownMenuItem(
                         value: value, child: Text(_category(value))))
@@ -192,11 +193,11 @@ class TripExpensePage extends ConsumerWidget {
               ),
               TextField(
                 controller: payer,
-                decoration: const InputDecoration(labelText: '付款人（可选）'),
+                decoration: InputDecoration(labelText: tr('付款人（可选）')),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('日期'),
+                title: Text(tr('日期')),
                 subtitle: Text(DateFormat('yyyy-MM-dd').format(date)),
                 onTap: () async {
                   final value = await showDatePicker(
@@ -213,11 +214,11 @@ class TripExpensePage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -247,10 +248,10 @@ String _date(int key) =>
     DateFormat('MM-dd').format(DateKeys.fromLocalDateKey(key));
 
 String _category(String value) => switch (value) {
-      TripExpenseCategory.transport => '交通',
-      TripExpenseCategory.lodging => '住宿',
-      TripExpenseCategory.food => '餐饮',
-      TripExpenseCategory.ticket => '门票',
-      TripExpenseCategory.shopping => '购物',
-      _ => '其他',
+      TripExpenseCategory.transport => tr('交通'),
+      TripExpenseCategory.lodging => tr('住宿'),
+      TripExpenseCategory.food => tr('餐饮'),
+      TripExpenseCategory.ticket => tr('门票'),
+      TripExpenseCategory.shopping => tr('购物'),
+      _ => tr('其他'),
     };

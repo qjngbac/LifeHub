@@ -1,4 +1,5 @@
 import 'package:lifehub/features/course/data/course_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum WeekParity { all, odd, even }
 
@@ -14,7 +15,7 @@ Set<int> weeksForRange({
   required WeekParity parity,
 }) {
   if (startWeek < 1 || endWeek < startWeek) {
-    throw ArgumentError('上课周次范围无效');
+    throw ArgumentError(tr('上课周次范围无效'));
   }
 
   return {
@@ -28,7 +29,7 @@ Set<int> weeksForRange({
 
 String formatWeekSet(Set<int> weeks) {
   if (weeks.isEmpty) {
-    throw ArgumentError('至少选择一周');
+    throw ArgumentError(tr('至少选择一周'));
   }
   final sorted = weeks.toList()..sort();
   return sorted.join(',');
@@ -49,7 +50,7 @@ class CoursePeriodSpan {
       (period) => period.endMinutes == endMinutes,
     );
     if (startIndex < 0 || endIndex < startIndex) {
-      throw ArgumentError('课程时间必须与已设置的节次边界一致');
+      throw ArgumentError(tr('课程时间必须与已设置的节次边界一致'));
     }
     return CoursePeriodSpan(startIndex: startIndex, endIndex: endIndex);
   }

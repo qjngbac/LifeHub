@@ -1,6 +1,7 @@
 ﻿import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AccountNetWorthSummary {
   const AccountNetWorthSummary({
@@ -147,47 +148,47 @@ class AccountRepository {
     if (accounts.isNotEmpty) return;
 
     final defaultAccounts = [
-      const AccountDraft(
-        name: '微信钱包',
+      AccountDraft(
+        name: tr('微信钱包'),
         accountType: FinanceAccountType.wallet,
         balanceMinor: 0,
         color: '#07C160',
-        notes: '微信零钱 / 零钱通',
+        notes: tr('微信零钱 / 零钱通'),
       ),
-      const AccountDraft(
-        name: '支付宝',
+      AccountDraft(
+        name: tr('支付宝'),
         accountType: FinanceAccountType.wallet,
         balanceMinor: 0,
         color: '#1677FF',
-        notes: '支付宝余额 / 余额宝',
+        notes: tr('支付宝余额 / 余额宝'),
       ),
-      const AccountDraft(
-        name: '主要银行卡',
+      AccountDraft(
+        name: tr('主要银行卡'),
         accountType: FinanceAccountType.debit,
         balanceMinor: 0,
         color: '#096DD9',
-        notes: '日常工资与储蓄卡',
+        notes: tr('日常工资与储蓄卡'),
       ),
-      const AccountDraft(
-        name: '信用卡 / 花呗',
+      AccountDraft(
+        name: tr('信用卡 / 花呗'),
         accountType: FinanceAccountType.credit,
         balanceMinor: 0,
         color: '#FA8C16',
-        notes: '信用消费与账单分期',
+        notes: tr('信用消费与账单分期'),
       ),
-      const AccountDraft(
-        name: '平台钱包 (快手等)',
+      AccountDraft(
+        name: tr('平台钱包 (快手等)'),
         accountType: FinanceAccountType.platform,
         balanceMinor: 0,
         color: '#FF4D4F',
-        notes: '快手、抖音、电商收益与提现中转',
+        notes: tr('快手、抖音、电商收益与提现中转'),
       ),
-      const AccountDraft(
-        name: '现金钱包',
+      AccountDraft(
+        name: tr('现金钱包'),
         accountType: FinanceAccountType.cash,
         balanceMinor: 0,
         color: '#FAAD14',
-        notes: '钱包与备用现金',
+        notes: tr('钱包与备用现金'),
       ),
     ];
 

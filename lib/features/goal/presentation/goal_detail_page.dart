@@ -5,6 +5,7 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/goal/data/goal_repository.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class GoalDetailPage extends ConsumerWidget {
   const GoalDetailPage({super.key, required this.goalId});
@@ -27,16 +28,16 @@ class GoalDetailPage extends ConsumerWidget {
                 (!snapshot.hasData ||
                     (snapshot.data![0] as GoalEntry).deletedAt != null))) {
           return Scaffold(
-            appBar: AppBar(title: const Text('目标详情')),
+            appBar: AppBar(title: Text(tr('目标详情'))),
             body: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(snapshot.hasError
-                    ? '加载失败，记录可能不存在或已删除'
-                    : '记录不存在或已删除'),
+                    ? tr('加载失败，记录可能不存在或已删除')
+                    : tr('记录不存在或已删除')),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => ref.read(refreshProvider.notifier).state++,
-                  icon: const Icon(Icons.refresh), label: const Text('重试'),
+                  icon: const Icon(Icons.refresh), label: Text(tr('重试')),
                 ),
               ]),
             ),
@@ -68,10 +69,10 @@ class GoalDetailPage extends ConsumerWidget {
                 ? Icons.tune
                 : Icons.add),
             label: Text(switch (goal.progressMode) {
-              GoalProgressMode.manual => '调整进度',
-              GoalProgressMode.task => '关联任务',
-              GoalProgressMode.project => '关联项目',
-              _ => '里程碑',
+              GoalProgressMode.manual => tr('调整进度'),
+              GoalProgressMode.task => tr('关联任务'),
+              GoalProgressMode.project => tr('关联项目'),
+              _ => tr('里程碑'),
             }),
           ),
           body: ListView(
@@ -83,7 +84,7 @@ class GoalDetailPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('总体进度',
+                      Text(tr('总体进度'),
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 12),
                       LinearProgressIndicator(value: progress),
@@ -101,10 +102,10 @@ class GoalDetailPage extends ConsumerWidget {
                 entity: EntityReference(type: 'GOAL', id: goal.id),
               ),
               if (goal.progressMode == GoalProgressMode.milestone) ...[
-                Text('里程碑', style: Theme.of(context).textTheme.titleMedium),
+                Text(tr('里程碑'), style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 if (milestones.isEmpty)
-                  const Card(child: ListTile(title: Text('还没有里程碑')))
+                  Card(child: ListTile(title: Text(tr('还没有里程碑'))))
                 else
                   ...milestones.map((milestone) => Card(
                         child: CheckboxListTile(
@@ -120,21 +121,21 @@ class GoalDetailPage extends ConsumerWidget {
                         ),
                       )),
               ] else if (goal.progressMode == GoalProgressMode.manual) ...[
-                const Card(
+                Card(
                   child: ListTile(
                     leading: Icon(Icons.touch_app_outlined),
-                    title: Text('手工进度'),
-                    subtitle: Text('进度由你直接调整，不需要创建里程碑。'),
+                    title: Text(tr('手工进度')),
+                    subtitle: Text(tr('进度由你直接调整，不需要创建里程碑。')),
                   ),
                 ),
               ] else ...[
                 Text(
-                  goal.progressMode == GoalProgressMode.task ? '关联任务' : '关联项目',
+                  goal.progressMode == GoalProgressMode.task ? tr('关联任务') : tr('关联项目'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
                 if (links.isEmpty)
-                  const Card(child: ListTile(title: Text('还没有关联对象')))
+                  Card(child: ListTile(title: Text(tr('还没有关联对象'))))
                 else
                   ...links.map((link) => Card(
                         child: ListTile(
@@ -144,10 +145,10 @@ class GoalDetailPage extends ConsumerWidget {
                           title: FutureBuilder<String>(
                             future: _linkTitle(ref, link),
                             builder: (context, value) =>
-                                Text(value.data ?? '加载中…'),
+                                Text(value.data ?? tr('加载中…')),
                           ),
                           trailing: IconButton(
-                            tooltip: '取消关联',
+                            tooltip: tr('取消关联'),
                             icon: const Icon(Icons.link_off),
                             onPressed: () async {
                               await repository.unlink(
@@ -180,7 +181,7 @@ class GoalDetailPage extends ConsumerWidget {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('调整手工进度'),
+          title: Text(tr('调整手工进度')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('${(value * 100).round()}%'),
             Slider(
@@ -192,11 +193,11 @@ class GoalDetailPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, value),
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -240,12 +241,12 @@ class GoalDetailPage extends ConsumerWidget {
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: candidates.isEmpty
-            ? const ListTile(title: Text('没有可关联的对象'))
+            ? ListTile(title: Text(tr('没有可关联的对象')))
             : ListView(
                 shrinkWrap: true,
                 children: [
                   ListTile(
-                    title: Text(targetType == 'TASK' ? '选择任务' : '选择项目'),
+                    title: Text(targetType == 'TASK' ? tr('选择任务') : tr('选择项目')),
                     trailing: IconButton(
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
@@ -271,12 +272,12 @@ class GoalDetailPage extends ConsumerWidget {
       final row = await (database.select(database.tasks)
             ..where((value) => value.id.equals(link.targetId)))
           .getSingleOrNull();
-      return row?.title ?? '任务已不存在';
+      return row?.title ?? tr('任务已不存在');
     }
     final row = await (database.select(database.projects)
           ..where((value) => value.id.equals(link.targetId)))
         .getSingleOrNull();
-    return row?.name ?? '项目已不存在';
+    return row?.name ?? tr('项目已不存在');
   }
 
   Future<void> _addMilestone(
@@ -289,18 +290,18 @@ class GoalDetailPage extends ConsumerWidget {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('添加里程碑'),
+        title: Text(tr('添加里程碑')),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '里程碑名称'),
+          decoration: InputDecoration(labelText: tr('里程碑名称')),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('取消')),
+              onPressed: () => Navigator.pop(context), child: Text(tr('取消'))),
           FilledButton(
               onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('添加')),
+              child: Text(tr('添加'))),
         ],
       ),
     );

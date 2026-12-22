@@ -7,6 +7,7 @@ import 'package:lifehub/features/relations/data/relation_repository.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/search/data/search_repository.dart';
 import 'package:lifehub/features/search/presentation/entity_detail_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class EntityRelationsPanel extends ConsumerStatefulWidget {
   const EntityRelationsPanel({
@@ -69,15 +70,15 @@ class _EntityRelationsPanelState extends ConsumerState<EntityRelationsPanel> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '双向关联网络',
+                            tr('双向关联网络'),
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
                             relations.isEmpty
-                                ? '未建立关联'
-                                : '已连接 ${relations.length} 个相关实体',
+                                ? tr('未建立关联')
+                                : tr('已连接 {0} 个相关实体', [relations.length]),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontSize: 11,
@@ -93,7 +94,7 @@ class _EntityRelationsPanelState extends ConsumerState<EntityRelationsPanel> {
                       ),
                       onPressed: () => _add(repository),
                       icon: const Icon(Icons.add_link, size: 16),
-                      label: const Text('添加关联'),
+                      label: Text(tr('添加关联')),
                     ),
                   ],
                 ),
@@ -120,14 +121,14 @@ class _EntityRelationsPanelState extends ConsumerState<EntityRelationsPanel> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '暂无双向关联',
+                          tr('暂无双向关联'),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '点击右上角“添加关联”，可与任务、目标、日程、地点或资料建立网状连接',
+                          tr('点击右上角“添加关联”，可与任务、目标、日程、地点或资料建立网状连接'),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -225,22 +226,22 @@ class _EntityRelationsPanelState extends ConsumerState<EntityRelationsPanel> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              tooltip: '解除关联',
+                              tooltip: tr('解除关联'),
                               icon: const Icon(Icons.link_off, size: 20),
                               onPressed: () async {
                                 final confirmed = await showDialog<bool>(
                                   context: context,
                                   builder: (ctx) => AlertDialog(
-                                    title: const Text('解除关联'),
-                                    content: Text('确定要解除与“${relation.entity.title}”的双向关联吗？'),
+                                    title: Text(tr('解除关联')),
+                                    content: Text(tr('确定要解除与“{0}”的双向关联吗？', [relation.entity.title])),
                                     actions: [
                                       TextButton(
                                         onPressed: () => Navigator.pop(ctx, false),
-                                        child: const Text('取消'),
+                                        child: Text(tr('取消')),
                                       ),
                                       FilledButton(
                                         onPressed: () => Navigator.pop(ctx, true),
-                                        child: const Text('解除'),
+                                        child: Text(tr('解除')),
                                       ),
                                     ],
                                   ),
@@ -409,7 +410,7 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    pickedEntity == null ? '选择要关联的内容' : '配置关联关系',
+                    pickedEntity == null ? tr('选择要关联的内容') : tr('配置关联关系'),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -417,7 +418,7 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                   if (pickedEntity != null)
                     TextButton(
                       onPressed: () => setState(() => pickedEntity = null),
-                      child: const Text('重选实体'),
+                      child: Text(tr('重选实体')),
                     )
                   else
                     IconButton(
@@ -431,7 +432,7 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                 TextField(
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search, size: 20),
-                    hintText: '搜索标题...',
+                    hintText: tr('搜索标题...'),
                     isDense: true,
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -447,20 +448,20 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                   child: Row(
                     children: [
                       for (final (label, val) in [
-                        ('全部', 'ALL'),
-                        ('任务', 'TASK'),
-                        ('目标', 'GOAL'),
-                        ('项目', 'PROJECT'),
-                        ('日程', 'EVENT'),
-                        ('课程', 'COURSE'),
-                        ('地点', 'LOCATION'),
-                        ('资料', 'SAVED_ITEM'),
-                        ('快递', 'PARCEL'),
-                        ('物资', 'HOUSEHOLD'),
-                        ('账目', 'FINANCE'),
-                        ('阅读', 'READING'),
-                        ('维护', 'MAINTENANCE'),
-                        ('订阅', 'SUBSCRIPTION'),
+                        (tr('全部'), 'ALL'),
+                        (tr('任务'), 'TASK'),
+                        (tr('目标'), 'GOAL'),
+                        (tr('项目'), 'PROJECT'),
+                        (tr('日程'), 'EVENT'),
+                        (tr('课程'), 'COURSE'),
+                        (tr('地点'), 'LOCATION'),
+                        (tr('资料'), 'SAVED_ITEM'),
+                        (tr('快递'), 'PARCEL'),
+                        (tr('物资'), 'HOUSEHOLD'),
+                        (tr('账目'), 'FINANCE'),
+                        (tr('阅读'), 'READING'),
+                        (tr('维护'), 'MAINTENANCE'),
+                        (tr('订阅'), 'SUBSCRIPTION'),
                       ])
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
@@ -478,10 +479,10 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                 const SizedBox(height: 8),
                 Expanded(
                   child: filtered.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Padding(
                             padding: EdgeInsets.all(24),
-                            child: Text('没有找到可关联的内容'),
+                            child: Text(tr('没有找到可关联的内容')),
                           ),
                         )
                       : ListView.separated(
@@ -557,7 +558,7 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '关联关系类型',
+                  tr('关联关系类型'),
                   style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
@@ -566,11 +567,11 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                   runSpacing: 6,
                   children: [
                     for (final (label, val) in [
-                      ('相关', 'RELATED'),
-                      ('依赖于', 'DEPENDS_ON'),
-                      ('属于', 'BELONGS_TO'),
-                      ('包含', 'PARENT_OF'),
-                      ('参考依据', 'REFERENCE'),
+                      (tr('相关'), 'RELATED'),
+                      (tr('依赖于'), 'DEPENDS_ON'),
+                      (tr('属于'), 'BELONGS_TO'),
+                      (tr('包含'), 'PARENT_OF'),
+                      (tr('参考依据'), 'REFERENCE'),
                     ])
                       ChoiceChip(
                         showCheckmark: false,
@@ -584,8 +585,8 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                 TextField(
                   controller: noteController,
                   decoration: InputDecoration(
-                    labelText: '关联备注说明（可选）',
-                    hintText: '如：核心前置依据、参考资料等',
+                    labelText: tr('关联备注说明（可选）'),
+                    hintText: tr('如：核心前置依据、参考资料等'),
                     isDense: true,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -609,7 +610,7 @@ class _AddRelationSheetState extends State<_AddRelationSheet> {
                       );
                     },
                     icon: const Icon(Icons.check),
-                    label: const Text('确认建立关联'),
+                    label: Text(tr('确认建立关联')),
                   ),
                 ),
               ],
@@ -660,30 +661,30 @@ IconData entityIcon(String type) => switch (type.toUpperCase()) {
     };
 
 String typeName(String type) => switch (type.toUpperCase()) {
-      'TASK' => '任务',
-      'GOAL' => '目标',
-      'PROJECT' => '项目',
-      'TRIP' => '旅行',
-      'LOCATION' => '地点',
-      'SAVED_ITEM' => '资料',
-      'HOUSEHOLD' => '家庭物品',
-      'FINANCE' => '收支记录',
-      'CREDENTIAL' => '证件',
-      'EVENT' => '日程',
-      'COURSE' => '课程',
-      'SUBSCRIPTION' => '订阅',
-      'MAINTENANCE' => '维护计划',
-      'READING' => '阅读进度',
-      'PARCEL' => '快递',
+      'TASK' => tr('任务'),
+      'GOAL' => tr('目标'),
+      'PROJECT' => tr('项目'),
+      'TRIP' => tr('旅行'),
+      'LOCATION' => tr('地点'),
+      'SAVED_ITEM' => tr('资料'),
+      'HOUSEHOLD' => tr('家庭物品'),
+      'FINANCE' => tr('收支记录'),
+      'CREDENTIAL' => tr('证件'),
+      'EVENT' => tr('日程'),
+      'COURSE' => tr('课程'),
+      'SUBSCRIPTION' => tr('订阅'),
+      'MAINTENANCE' => tr('维护计划'),
+      'READING' => tr('阅读进度'),
+      'PARCEL' => tr('快递'),
       _ => type,
     };
 
 String relationTypeName(String type) => switch (type.toUpperCase()) {
-      'DEPENDS_ON' => '依赖于',
-      'BELONGS_TO' => '属于',
-      'PARENT_OF' => '包含',
-      'REFERENCE' => '参考依据',
-      'BLOCKED_BY' => '阻塞于',
-      'RELATED' => '相关',
+      'DEPENDS_ON' => tr('依赖于'),
+      'BELONGS_TO' => tr('属于'),
+      'PARENT_OF' => tr('包含'),
+      'REFERENCE' => tr('参考依据'),
+      'BLOCKED_BY' => tr('阻塞于'),
+      'RELATED' => tr('相关'),
       _ => type,
     };

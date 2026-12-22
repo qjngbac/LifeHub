@@ -8,6 +8,7 @@ import 'package:lifehub/features/medication/data/medication_repository.dart';
 import 'package:lifehub/features/medication/presentation/emergency_card_page.dart';
 import 'package:lifehub/features/medication/presentation/medication_form_style.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MedicationPage extends ConsumerStatefulWidget {
   const MedicationPage({super.key});
@@ -30,10 +31,10 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('用药提醒与急救卡'),
+        title: Text(tr('用药提醒与急救卡')),
         actions: [
           IconButton(
-            tooltip: '急救卡',
+            tooltip: tr('急救卡'),
             icon: const Icon(Icons.contact_emergency_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -45,14 +46,14 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(repository),
         icon: const Icon(Icons.add_alert_outlined),
-        label: const Text('提醒'),
+        label: Text(tr('提醒')),
       ),
       body: FutureBuilder<_PlansView>(
         key: ValueKey(revision),
         future: _load(repository, today),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('用药计划加载失败，请稍后重试'));
+            return Center(child: Text(tr('用药计划加载失败，请稍后重试')));
           }
           final view = snapshot.data;
           if (view == null) {
@@ -99,15 +100,15 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
 
     // 状态徽章代替原来塞在副标题里的一长串文字
     final (String statusText, int statusTone) = !plan.active
-        ? ('已停用', 2)
+        ? (tr('已停用'), 2)
         : todayKey < plan.startDate
-            ? ('尚未开始', 0)
+            ? (tr('尚未开始'), 0)
             : (plan.endDate != null && todayKey > plan.endDate!)
-                ? ('已结束', 2)
-                : ('进行中', 0);
+                ? (tr('已结束'), 2)
+                : (tr('进行中'), 0);
 
     final schedule = plan.endDate == null
-        ? '从 ${_shortDate(plan.startDate)} 起'
+        ? tr('从 {0} 起', [_shortDate(plan.startDate)])
         : '${_shortDate(plan.startDate)} ~ ${_shortDate(plan.endDate!)}';
 
     return Card(
@@ -188,7 +189,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                           if (activeToday && times.isNotEmpty)
                             MedicationMiniTag(
                               text:
-                                  '今日 ${checkedMinutes.length}/${times.length}',
+                                  tr('今日 {0}/{1}', [checkedMinutes.length, times.length]),
                               icon: Icons.task_alt,
                             ),
                         ],
@@ -199,15 +200,15 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                 PopupMenuButton<String>(
                   onSelected: (value) => _action(repository, plan, value),
                   itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'edit', child: Text('编辑')),
+                    PopupMenuItem(value: 'edit', child: Text(tr('编辑'))),
                     PopupMenuItem(
                       value: 'toggle',
-                      child: Text(plan.active ? '停用提醒' : '启用提醒'),
+                      child: Text(plan.active ? tr('停用提醒') : tr('启用提醒')),
                     ),
                     PopupMenuItem(
                       value: 'delete',
                       child: Text(
-                        '删除',
+                        tr('删除'),
                         style:
                             TextStyle(color: theme.colorScheme.error),
                       ),
@@ -233,7 +234,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                         await repository.checkIn(plan.id, DateTime.now(), minutes);
                         if (!mounted || !context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('$time 已记录')),
+                          SnackBar(content: Text(tr('{0} 已记录', [time]))),
                         );
                         setState(() => revision++);
                       },
@@ -263,16 +264,16 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('删除这个用药提醒？'),
-              content: const Text('数据和已安排的未来系统通知都会取消。'),
+              title: Text(tr('删除这个用药提醒？')),
+              content: Text(tr('数据和已安排的未来系统通知都会取消。')),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('删除'),
+                  child: Text(tr('删除')),
                 ),
               ],
             ),
@@ -326,7 +327,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => KeyboardSafeFormDialog(
-          title: Text(current == null ? '添加提醒计划' : '编辑提醒计划'),
+          title: Text(current == null ? tr('添加提醒计划') : tr('编辑提醒计划')),
           body: Form(
             key: formKey,
             child: Column(
@@ -337,9 +338,9 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                   controller: name,
                   autofocus: true,
                   textInputAction: TextInputAction.next,
-                  decoration: medicationFieldDecoration(context, label: '名称'),
+                  decoration: medicationFieldDecoration(context, label: tr('名称')),
                   validator: (value) =>
-                      (value ?? '').trim().isEmpty ? '请输入名称' : null,
+                      (value ?? '').trim().isEmpty ? tr('请输入名称') : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -349,19 +350,19 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                   maxLines: null,
                   decoration: medicationFieldDecoration(
                     context,
-                    label: '你的说明',
-                    hint: '选填，例如"饭后半小时"',
+                    label: tr('你的说明'),
+                    hint: tr('选填，例如"饭后半小时"'),
                   ),
                 ),
-                const MedicationSectionLabel('提醒时间'),
+                MedicationSectionLabel(tr('提醒时间')),
                 TextFormField(
                   controller: times,
                   decoration: medicationFieldDecoration(
                     context,
-                    label: '时间，用逗号分隔',
-                    hint: '例如 08:00,20:30',
+                    label: tr('时间，用逗号分隔'),
+                    hint: tr('例如 08:00,20:30'),
                     suffixIcon: IconButton(
-                      tooltip: '用时间选择器添加一个时间',
+                      tooltip: tr('用时间选择器添加一个时间'),
                       icon: const Icon(Icons.schedule_outlined),
                       onPressed: () async {
                         final picked = await showTimePicker(
@@ -389,21 +390,21 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                         .split(RegExp('[,，]'))
                         .map((item) => item.trim())
                         .where((item) => item.isNotEmpty);
-                    if (raw.isEmpty) return '至少填写一个提醒时间';
+                    if (raw.isEmpty) return tr('至少填写一个提醒时间');
                     for (final item in raw) {
                       if (parseReminderTime(item) == null) {
-                        return '「$item」格式不对，应为 08:00 这样的 HH:mm';
+                        return tr('「{0}」格式不对，应为 08:00 这样的 HH:mm', [item]);
                       }
                     }
                     return null;
                   },
                 ),
-                const MedicationSectionLabel('生效时间'),
+                MedicationSectionLabel(tr('生效时间')),
                 Row(
                   children: [
                     Expanded(
                       child: MedicationDateField(
-                        label: '开始日期',
+                        label: tr('开始日期'),
                         value: start,
                         onChanged: (value) {
                           if (value == null) return;
@@ -417,7 +418,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: MedicationDateField(
-                        label: '结束日期',
+                        label: tr('结束日期'),
                         value: end,
                         allowClear: true,
                         onChanged: (value) => setDialogState(() {
@@ -431,7 +432,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    '不填结束日期表示长期服用',
+                    tr('不填结束日期表示长期服用'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.outline,
                         ),
@@ -448,22 +449,22 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                       ),
                     ),
                   ),
-                const MedicationSectionLabel('备注'),
+                MedicationSectionLabel(tr('备注')),
                 TextFormField(
                   controller: notes,
                   minLines: 1,
                   maxLines: null,
                   decoration: medicationFieldDecoration(
                     context,
-                    label: '备注',
-                    hint: '选填',
+                    label: tr('备注'),
+                    hint: tr('选填'),
                   ),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('启用系统通知'),
-                  subtitle: const Text('关闭后计划仍会保留，只是不再提醒'),
+                  title: Text(tr('启用系统通知')),
+                  subtitle: Text(tr('关闭后计划仍会保留，只是不再提醒')),
                   value: active,
                   onChanged: (value) => setDialogState(() => active = value),
                 ),
@@ -473,13 +474,13 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
                 if (formKey.currentState?.validate() != true) return;
                 if (end != null && end!.isBefore(start)) {
-                  setDialogState(() => rangeError = '结束日期不能早于开始日期');
+                  setDialogState(() => rangeError = tr('结束日期不能早于开始日期'));
                   return;
                 }
                 Navigator.pop(
@@ -499,7 +500,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                   ),
                 );
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -525,7 +526,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
 
 String _shortDate(int key) {
   final value = DateKeys.fromLocalDateKey(key);
-  return '${value.month}月${value.day}日';
+  return tr('{0}月{1}日', [value.month, value.day]);
 }
 
 /// 打卡按钮：未打卡是主色行动片，已打卡变成打勾的完成态。
@@ -544,13 +545,13 @@ class _CheckInChip extends StatelessWidget {
     if (done) {
       return ActionChip(
         avatar: const Icon(Icons.check_circle, size: 16),
-        label: Text('$time 已打卡'),
+        label: Text(tr('{0} 已打卡', [time])),
         onPressed: onPressed,
       );
     }
     return ActionChip(
       avatar: const Icon(Icons.schedule_outlined, size: 16),
-      label: Text('$time 打卡'),
+      label: Text(tr('{0} 打卡', [time])),
       onPressed: onPressed,
     );
   }
@@ -565,10 +566,10 @@ class _NoticeCard extends StatefulWidget {
 }
 
 class _NoticeCardState extends State<_NoticeCard> {
-  static const _text =
-      '这里使用 Android 系统本地通知：App 不停留在此页时也可提醒，重启 App 后会恢复未来计划。'
-      '它不是系统闹钟，能否响铃取决于通知、精确提醒和电池权限。'
-      '模块不诊断、不推荐药物，也不生成剂量。';
+  static final _text =
+      tr('这里使用 Android 系统本地通知：App 不停留在此页时也可提醒，重启 App 后会恢复未来计划。') +
+      tr('它不是系统闹钟，能否响铃取决于通知、精确提醒和电池权限。') +
+      tr('模块不诊断、不推荐药物，也不生成剂量。');
 
   bool _expanded = false;
 
@@ -632,10 +633,10 @@ class _EmptyPlans extends StatelessWidget {
               color: theme.colorScheme.outlineVariant,
             ),
             const SizedBox(height: 14),
-            Text('还没有提醒计划', style: theme.textTheme.titleMedium),
+            Text(tr('还没有提醒计划'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              '例如「消炎药 08:00、20:30」，\n到点会用系统通知提醒你。',
+              tr('例如「消炎药 08:00、20:30」，\n到点会用系统通知提醒你。'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,

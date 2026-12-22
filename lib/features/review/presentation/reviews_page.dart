@@ -7,6 +7,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/review/data/review_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ReviewsPage extends ConsumerStatefulWidget {
   const ReviewsPage({super.key});
@@ -84,10 +85,10 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
     final (start, end) = _period;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('复盘'),
+        title: Text(tr('复盘')),
         actions: [
           IconButton(
-            tooltip: '历史复盘',
+            tooltip: tr('历史复盘'),
             onPressed: () => _showHistory(context, repository),
             icon: const Icon(Icons.history),
           ),
@@ -98,7 +99,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
         future: _loadSummary(repository, start, end),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('复盘数据加载失败'));
+            return Center(child: Text(tr('复盘数据加载失败')));
           }
           if (snapshot.connectionState != ConnectionState.done || !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -108,9 +109,9 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'WEEK', label: Text('周复盘')),
-                  ButtonSegment(value: 'MONTH', label: Text('月复盘')),
+                segments: [
+                  ButtonSegment(value: 'WEEK', label: Text(tr('周复盘'))),
+                  ButtonSegment(value: 'MONTH', label: Text(tr('月复盘'))),
                 ],
                 selected: {_periodType},
                 onSelectionChanged: (value) => setState(() {
@@ -123,7 +124,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: '上一期',
+                    tooltip: tr('上一期'),
                     onPressed: () => _move(-1),
                     icon: const Icon(Icons.chevron_left),
                   ),
@@ -135,7 +136,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '下一期',
+                    tooltip: tr('下一期'),
                     onPressed: () => _move(1),
                     icon: const Icon(Icons.chevron_right),
                   ),
@@ -165,7 +166,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                           const Icon(Icons.edit_note_outlined, size: 22),
                           const SizedBox(width: 8),
                           Text(
-                            '写下这一期',
+                            tr('写下这一期'),
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
@@ -175,7 +176,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '记录本阶段心得与成长，沉淀在离线本地数据库。',
+                        tr('记录本阶段心得与成长，沉淀在离线本地数据库。'),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
@@ -187,9 +188,9 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                         controller: _wins,
                         minLines: 2,
                         maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: '做得好的事',
-                          hintText: '完成了什么，有哪些收获？',
+                        decoration: InputDecoration(
+                          labelText: tr('做得好的事'),
+                          hintText: tr('完成了什么，有哪些收获？'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -197,9 +198,9 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                         controller: _blockers,
                         minLines: 2,
                         maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: '阻碍与反思',
-                          hintText: '哪些事阻碍了计划？',
+                        decoration: InputDecoration(
+                          labelText: tr('阻碍与反思'),
+                          hintText: tr('哪些事阻碍了计划？'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -207,9 +208,9 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                         controller: _next,
                         minLines: 2,
                         maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: '下一期优先项',
-                          hintText: '最重要的三件事是什么？',
+                        decoration: InputDecoration(
+                          labelText: tr('下一期优先项'),
+                          hintText: tr('最重要的三件事是什么？'),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -219,7 +220,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                           onPressed: () =>
                               _save(repository, summary, start, end),
                           icon: const Icon(Icons.save_outlined),
-                          label: const Text('保存复盘'),
+                          label: Text(tr('保存复盘')),
                         ),
                       ),
                     ],
@@ -239,14 +240,14 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            '最近复盘记录',
+                          Text(
+                            tr('最近复盘记录'),
                             style: TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 14),
                           ),
                           TextButton(
                             onPressed: () => _showHistory(context, repository),
-                            child: const Text('全部历史'),
+                            child: Text(tr('全部历史')),
                           ),
                         ],
                       ),
@@ -271,7 +272,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                               color: Theme.of(context).colorScheme.primary,
                             ),
                             title: Text(
-                                item.periodType == 'MONTH' ? '月复盘' : '周复盘'),
+                                item.periodType == 'MONTH' ? tr('月复盘') : tr('周复盘')),
                             subtitle: Text(
                               '${_dateKey(item.startDate)} — ${_dateKey(item.endDate)}',
                             ),
@@ -284,8 +285,8 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                 },
               ),
               const SizedBox(height: 12),
-              const Text(
-                '统计只描述本地记录到的事实，不代表效率评价、医学判断或因果结论。',
+              Text(
+                tr('统计只描述本地记录到的事实，不代表效率评价、医学判断或因果结论。'),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -296,7 +297,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
   }
 
   String _periodLabel(DateTime start, DateTime end) {
-    if (_periodType == 'MONTH') return DateFormat('yyyy 年 M 月').format(start);
+    if (_periodType == 'MONTH') return DateFormat(tr('yyyy 年 M 月')).format(start);
     return '${DateFormat('yyyy-MM-dd').format(start)} — '
         '${DateFormat('MM-dd').format(end.subtract(const Duration(days: 1)))}';
   }
@@ -319,7 +320,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
     if (!mounted) return;
     setState(() => _revision++);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('复盘已保存，可在右上角历史中查看')),
+      SnackBar(content: Text(tr('复盘已保存，可在右上角历史中查看'))),
     );
   }
 
@@ -337,7 +338,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * .72,
           child: reviews.isEmpty
-              ? const Center(child: Text('还没有保存过复盘'))
+              ? Center(child: Text(tr('还没有保存过复盘')))
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
                   itemCount: reviews.length,
@@ -349,7 +350,7 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
                             ? Icons.calendar_month_outlined
                             : Icons.date_range_outlined),
                         title:
-                            Text(review.periodType == 'MONTH' ? '月复盘' : '周复盘'),
+                            Text(review.periodType == 'MONTH' ? tr('月复盘') : tr('周复盘')),
                         subtitle: Text(
                           '${_dateKey(review.startDate)} — ${_dateKey(review.endDate)}',
                         ),
@@ -370,24 +371,24 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text(review.periodType == 'MONTH' ? '月复盘' : '周复盘'),
+        title: Text(review.periodType == 'MONTH' ? tr('月复盘') : tr('周复盘')),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('完成任务 ${summary['completedTasks'] ?? 0} · '
-                  '习惯 ${summary['habitCheckIns'] ?? 0} · '
-                  '专注 ${summary['focusMinutes'] ?? 0} 分钟'),
-              _Reflection('做得好的事', review.wins),
-              _Reflection('阻碍与反思', review.blockers),
-              _Reflection('下一期优先项', review.nextPriorities),
+              Text(tr('完成任务 {0} · ', [summary['completedTasks'] ?? 0]) +
+                  tr('习惯 {0} · ', [summary['habitCheckIns'] ?? 0]) +
+                  tr('专注 {0} 分钟', [summary['focusMinutes'] ?? 0])),
+              _Reflection(tr('做得好的事'), review.wins),
+              _Reflection(tr('阻碍与反思'), review.blockers),
+              _Reflection(tr('下一期优先项'), review.nextPriorities),
             ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
+            child: Text(tr('关闭')),
           ),
         ],
       ),
@@ -412,17 +413,17 @@ class _SummaryGrid extends StatelessWidget {
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
         children: [
-          _Metric('完成任务', summary.completedTasks.toString(), Icons.task_alt,
+          _Metric(tr('完成任务'), summary.completedTasks.toString(), Icons.task_alt,
               const Color(0xFF1E88E5)),
-          _Metric('习惯打卡', summary.habitCheckIns.toString(), Icons.repeat,
+          _Metric(tr('习惯打卡'), summary.habitCheckIns.toString(), Icons.repeat,
               const Color(0xFF43A047)),
-          _Metric('专注时间', '${summary.focusMinutes} 分钟', Icons.timer_outlined,
+          _Metric(tr('专注时间'), tr('{0} 分钟', [summary.focusMinutes]), Icons.timer_outlined,
               const Color(0xFF7E57C2)),
-          _Metric('进行中目标', summary.activeGoals.toString(), Icons.flag_outlined,
+          _Metric(tr('进行中目标'), summary.activeGoals.toString(), Icons.flag_outlined,
               const Color(0xFFFB8C00)),
-          _Metric('心情记录', summary.moodDays.toString(),
+          _Metric(tr('心情记录'), summary.moodDays.toString(),
               Icons.emoji_emotions_outlined, const Color(0xFFE91E63)),
-          _Metric('每日事件', summary.lifeEvents.toString(),
+          _Metric(tr('每日事件'), summary.lifeEvents.toString(),
               Icons.auto_stories_outlined, const Color(0xFF00897B)),
         ],
       );
@@ -498,7 +499,7 @@ class _Reflection extends StatelessWidget {
           children: [
             Text(title, style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text(value?.trim().isNotEmpty == true ? value! : '未填写'),
+            Text(value?.trim().isNotEmpty == true ? value! : tr('未填写')),
           ],
         ),
       );

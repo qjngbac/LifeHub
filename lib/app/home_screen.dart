@@ -84,7 +84,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             SnackBar(
               content: Text(AppLocalizations.isPtBr
                   ? 'Arquivo de fatura detectado (${billItems.length} lançamentos)'
-                  : '检测到账单文件（共 ${billItems.length} 笔流水）'),
+                  : tr('检测到账单文件（共 {0} 笔流水）', [billItems.length])),
               duration: const Duration(seconds: 10),
               action: SnackBarAction(
                 label: tr('立即导入'),
@@ -116,7 +116,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           SnackBar(
             content: Text(AppLocalizations.isPtBr
                   ? 'Dados de fatura detectados (${items.length} lançamentos)'
-                  : '检测到账单数据（共 ${items.length} 笔）'),
+                  : tr('检测到账单数据（共 {0} 笔）', [items.length])),
             duration: const Duration(seconds: 10),
             action: SnackBarAction(
               label: tr('立即导入'),

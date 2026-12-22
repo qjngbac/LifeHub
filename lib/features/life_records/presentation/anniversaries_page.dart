@@ -7,6 +7,7 @@ import 'package:lifehub/features/life_records/data/anniversary_repository.dart';
 import 'package:lifehub/features/life_records/data/lunar_date_helper.dart';
 import 'package:lifehub/features/life_records/presentation/life_record_dialogs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AnniversariesPage extends ConsumerStatefulWidget {
   const AnniversariesPage({super.key});
@@ -61,19 +62,19 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
     final repository = AnniversaryRepository(ref.read(databaseProvider));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('纪念日与倒数日'),
+        title: Text(tr('纪念日与倒数日')),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(repository, null),
         icon: const Icon(Icons.add),
-        label: const Text('添加'),
+        label: Text(tr('添加')),
       ),
       body: FutureBuilder<List<AnniversaryEntry>>(
         key: ValueKey(revision),
         future: repository.listAll(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('加载失败：${snapshot.error}'));
+            return Center(child: Text(tr('加载失败：{0}', [snapshot.error])));
           }
           if (!snapshot.hasData || !_pinnedLoaded) {
             return const Center(child: CircularProgressIndicator());
@@ -90,12 +91,12 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
                     const Icon(Icons.celebration_outlined, size: 64),
                     const SizedBox(height: 16),
                     Text(
-                      '记录生日、考研、纪念日和重要节点',
+                      tr('记录生日、考研、纪念日和重要节点'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '支持未来目标倒数与珍贵回忆累计',
+                      tr('支持未来目标倒数与珍贵回忆累计'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context)
                                 .colorScheme
@@ -106,7 +107,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
                     FilledButton.icon(
                       onPressed: () => _edit(repository, null),
                       icon: const Icon(Icons.add),
-                      label: const Text('添加第一个纪念日'),
+                      label: Text(tr('添加第一个纪念日')),
                     ),
                   ],
                 ),
@@ -162,7 +163,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
               Row(
                 children: [
                   Text(
-                    '全部事项 (${sortedList.length})',
+                    tr('全部事项 ({0})', [sortedList.length]),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -170,7 +171,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
                   ),
                   const Spacer(),
                   Text(
-                    '轻触编辑 · 长按设为置顶',
+                    tr('轻触编辑 · 长按设为置顶'),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Theme.of(context).colorScheme.outline,
                         ),
@@ -241,7 +242,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
                 isPinned ? Icons.push_pin_outlined : Icons.push_pin,
                 color: isPinned ? null : Theme.of(context).colorScheme.primary,
               ),
-              title: Text(isPinned ? '取消置顶看板' : '设为顶部看板置顶'),
+              title: Text(isPinned ? tr('取消置顶看板') : tr('设为顶部看板置顶')),
               onTap: () {
                 Navigator.pop(bottomSheetContext);
                 _togglePin(entry.id);
@@ -249,7 +250,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
             ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('修改事件'),
+              title: Text(tr('修改事件')),
               onTap: () {
                 Navigator.pop(bottomSheetContext);
                 _edit(repository, entry);
@@ -257,7 +258,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: const Text('删除事件', style: TextStyle(color: Colors.red)),
+              title: Text(tr('删除事件'), style: TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(bottomSheetContext);
                 _delete(repository, entry);
@@ -291,17 +292,17 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: Text('删除“${value.title}”？'),
-            content: const Text('删除后该倒数日/纪念日记录将不再显示。'),
+            title: Text(tr('删除“{0}”？', [value.title])),
+            content: Text(tr('删除后该倒数日/纪念日记录将不再显示。')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.red),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -336,7 +337,7 @@ class _HeroBannerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final targetDate = DateKeys.fromLocalDateKey(item.date);
-    const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+    final weekdays = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
     final weekday = weekdays[targetDate.weekday - 1];
 
     final isFuture = days > 0;
@@ -408,12 +409,12 @@ class _HeroBannerCard extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Text(
                                   isPinned
-                                      ? '置顶看板'
+                                      ? tr('置顶看板')
                                       : isToday
-                                          ? '今日到来'
+                                          ? tr('今日到来')
                                           : isFuture
-                                              ? '焦点倒数'
-                                              : '珍贵累计',
+                                              ? tr('焦点倒数')
+                                              : tr('珍贵累计'),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 11,
@@ -449,8 +450,8 @@ class _HeroBannerCard extends StatelessWidget {
                                 color: Colors.black.withValues(alpha: 0.18),
                                 borderRadius: BorderRadius.circular(4),
                               ),
-                              child: const Text(
-                                '🌙 农历',
+                              child: Text(
+                                tr('🌙 农历'),
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 10,
@@ -475,8 +476,8 @@ class _HeroBannerCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         lunarInfo.isLunar
-                            ? '${lunarInfo.fullLunarString}\n对应公历 ${targetDate.year}年${targetDate.month}月${targetDate.day}日 星期$weekday${item.repeatYearly ? ' · 每年重复' : ''}'
-                            : '${targetDate.year}年${targetDate.month}月${targetDate.day}日 星期$weekday${item.repeatYearly ? ' · 每年' : ''}\n农历 ${LunarDateHelper.getLunarSummary(targetDate)}',
+                            ? tr('{0}\n对应公历 {1}年{2}月{3}日 星期{4}{5}', [lunarInfo.fullLunarString, targetDate.year, targetDate.month, targetDate.day, weekday, item.repeatYearly ? tr(' · 每年重复') : ''])
+                            : tr('{0}年{1}月{2}日 星期{3}{4}\n农历 {5}', [targetDate.year, targetDate.month, targetDate.day, weekday, item.repeatYearly ? tr(' · 每年') : '', LunarDateHelper.getLunarSummary(targetDate)]),
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 12,
@@ -505,7 +506,7 @@ class _HeroBannerCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        isToday ? '今天' : '$displayDays',
+                        isToday ? tr('今天') : '$displayDays',
                         style: TextStyle(
                           fontSize: isToday ? 26 : 38,
                           fontWeight: FontWeight.w900,
@@ -519,8 +520,8 @@ class _HeroBannerCard extends StatelessWidget {
                         isToday
                             ? '🎉 TODAY'
                             : isFuture
-                                ? 'DAYS 天后'
-                                : 'DAYS 已过',
+                                ? tr('DAYS 天后')
+                                : tr('DAYS 已过'),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -561,7 +562,7 @@ class _AnniversaryListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final targetDate = DateKeys.fromLocalDateKey(entry.date);
-    const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final weekdays = [tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六'), tr('周日')];
     final weekday = weekdays[targetDate.weekday - 1];
 
     final isFuture = days > 0;
@@ -655,7 +656,7 @@ class _AnniversaryListCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              '农历',
+                              tr('农历'),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -676,10 +677,10 @@ class _AnniversaryListCard extends StatelessWidget {
                           ),
                           child: Text(
                             isToday
-                                ? '今天'
+                                ? tr('今天')
                                 : isFuture
-                                    ? '还有'
-                                    : '已经',
+                                    ? tr('还有')
+                                    : tr('已经'),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
@@ -705,8 +706,8 @@ class _AnniversaryListCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       lunarInfo.isLunar
-                          ? '公历 ${targetDate.year}-${targetDate.month.toString().padLeft(2, '0')}-${targetDate.day.toString().padLeft(2, '0')} $weekday'
-                          : '农历 ${LunarDateHelper.getLunarSummary(targetDate)}',
+                          ? tr('公历 {0}-{1}-{2} {3}', [targetDate.year, targetDate.month.toString().padLeft(2, '0'), targetDate.day.toString().padLeft(2, '0'), weekday])
+                          : tr('农历 {0}', [LunarDateHelper.getLunarSummary(targetDate)]),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                         fontSize: 11,
@@ -738,7 +739,7 @@ class _AnniversaryListCard extends StatelessWidget {
                       flex: 6,
                       child: Center(
                         child: Text(
-                          isToday ? '今天' : '$displayDays',
+                          isToday ? tr('今天') : '$displayDays',
                           style: TextStyle(
                             fontSize: isToday
                                 ? 16
@@ -766,7 +767,7 @@ class _AnniversaryListCard extends StatelessWidget {
                       flex: 4,
                       child: Center(
                         child: Text(
-                          isToday ? '🎉' : '天',
+                          isToday ? '🎉' : tr('天'),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -826,8 +827,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('约会') ||
       title.contains('情侣') ||
       title.contains('纪念')) {
-    return const _CategoryMeta(
-      label: '恋爱',
+    return _CategoryMeta(
+      label: tr('恋爱'),
       icon: Icons.favorite_rounded,
       iconColor: Color(0xFFE11D48),
       badgeBg: Color(0xFFFFE4E6),
@@ -843,8 +844,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('生日') ||
       title.contains('诞') ||
       title.contains('岁')) {
-    return const _CategoryMeta(
-      label: '生日',
+    return _CategoryMeta(
+      label: tr('生日'),
       icon: Icons.cake_rounded,
       iconColor: Color(0xFFD97706),
       badgeBg: Color(0xFFFEF3C7),
@@ -862,8 +863,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('学位') ||
       title.contains('开学') ||
       title.contains('结业')) {
-    return const _CategoryMeta(
-      label: '答辩',
+    return _CategoryMeta(
+      label: tr('答辩'),
       icon: Icons.school_rounded,
       iconColor: Color(0xFF7C3AED),
       badgeBg: Color(0xFFF3E8FF),
@@ -884,8 +885,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('雅思') ||
       title.contains('托福') ||
       title.contains('软考')) {
-    return const _CategoryMeta(
-      label: '学业',
+    return _CategoryMeta(
+      label: tr('学业'),
       icon: Icons.auto_stories_rounded,
       iconColor: Color(0xFF4F46E5),
       badgeBg: Color(0xFFEEF2FF),
@@ -908,8 +909,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('述职') ||
       title.contains('晋升') ||
       title.contains('面试')) {
-    return const _CategoryMeta(
-      label: '工作',
+    return _CategoryMeta(
+      label: tr('工作'),
       icon: Icons.work_rounded,
       iconColor: Color(0xFF0284C7),
       badgeBg: Color(0xFFE0F2FE),
@@ -929,8 +930,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('机票') ||
       title.contains('自驾') ||
       title.contains('露营')) {
-    return const _CategoryMeta(
-      label: '旅行',
+    return _CategoryMeta(
+      label: tr('旅行'),
       icon: Icons.flight_takeoff_rounded,
       iconColor: Color(0xFF0D9488),
       badgeBg: Color(0xFFCCFBF1),
@@ -951,8 +952,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('国庆') ||
       title.contains('元旦') ||
       title.contains('除夕')) {
-    return const _CategoryMeta(
-      label: '节庆',
+    return _CategoryMeta(
+      label: tr('节庆'),
       icon: Icons.celebration_rounded,
       iconColor: Color(0xFFEA580C),
       badgeBg: Color(0xFFFFEDD5),
@@ -964,8 +965,8 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
   }
 
   // 8. 默认生活日常（自然翡翠绿）
-  return const _CategoryMeta(
-    label: '生活',
+  return _CategoryMeta(
+    label: tr('生活'),
     icon: Icons.event_note_rounded,
     iconColor: Color(0xFF059669),
     badgeBg: Color(0xFFD1FAE5),

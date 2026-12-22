@@ -1,3 +1,4 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 class PrivateNotificationMessage {
   const PrivateNotificationMessage({required this.title, required this.body});
 
@@ -42,8 +43,8 @@ abstract final class V19ReminderRules {
     String? trackingNumber,
     String? pickupCode,
   }) =>
-      const PrivateNotificationMessage(
-        title: '有快递需要处理',
-        body: '请打开 LifeHub 查看待取件信息',
+      PrivateNotificationMessage(
+        title: tr('有快递需要处理'),
+        body: tr('请打开 LifeHub 查看待取件信息'),
       );
 }

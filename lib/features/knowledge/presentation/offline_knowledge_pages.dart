@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lifehub/features/knowledge/data/offline_knowledge_repository.dart';
 import 'package:lifehub/features/knowledge/domain/offline_knowledge_models.dart';
 import 'package:lifehub/features/medication/presentation/medication_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ConsumerGuidePage extends StatefulWidget {
   const ConsumerGuidePage({super.key});
@@ -25,13 +26,13 @@ class _ConsumerGuidePageState extends State<ConsumerGuidePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('日用品选购')),
+        appBar: AppBar(title: Text(tr('日用品选购'))),
         body: _KnowledgeBackground(
           child: FutureBuilder<ConsumerGuideLibrary>(
             future: future,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(child: Text('离线知识库读取失败'));
+                return Center(child: Text(tr('离线知识库读取失败')));
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
@@ -43,7 +44,7 @@ class _ConsumerGuidePageState extends State<ConsumerGuidePage> {
                   SliverToBoxAdapter(
                     child: _SearchBox(
                       controller: search,
-                      hint: '搜索日用品、选购重点或标准关键词',
+                      hint: tr('搜索日用品、选购重点或标准关键词'),
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
@@ -91,13 +92,13 @@ class _DrugInfoPageState extends State<DrugInfoPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('药品信息')),
+        appBar: AppBar(title: Text(tr('药品信息'))),
         body: _KnowledgeBackground(
           child: FutureBuilder<DrugInfoLibrary>(
             future: future,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(child: Text('离线知识库读取失败'));
+                return Center(child: Text(tr('离线知识库读取失败')));
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
@@ -110,7 +111,7 @@ class _DrugInfoPageState extends State<DrugInfoPage> {
                   SliverToBoxAdapter(
                     child: _SearchBox(
                       controller: search,
-                      hint: '搜索药品通用名、类别或用途标签',
+                      hint: tr('搜索药品通用名、类别或用途标签'),
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
@@ -185,10 +186,10 @@ class _ConsumerResults extends StatelessWidget {
   Widget build(BuildContext context) => SliverPadding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
         sliver: items.isEmpty
-            ? const SliverToBoxAdapter(
+            ? SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.all(32),
-                  child: Center(child: Text('没有匹配的日用品')),
+                  child: Center(child: Text(tr('没有匹配的日用品'))),
                 ),
               )
             : SliverList.separated(
@@ -276,10 +277,10 @@ class _DrugResults extends StatelessWidget {
   Widget build(BuildContext context) => SliverPadding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
         sliver: items.isEmpty
-            ? const SliverToBoxAdapter(
+            ? SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.all(32),
-                  child: Center(child: Text('没有匹配的药品通用名')),
+                  child: Center(child: Text(tr('没有匹配的药品通用名'))),
                 ),
               )
             : SliverList.separated(
@@ -373,15 +374,15 @@ class _ConsumerDetailPage extends StatelessWidget {
         title: Text(item.name),
         actions: [
           IconButton(
-            tooltip: '复制选购要点',
+            tooltip: tr('复制选购要点'),
             icon: const Icon(Icons.copy_rounded),
             onPressed: () {
               Clipboard.setData(ClipboardData(
-                text: '【${item.name}选购要点】\n⚡ 选购要点：${item.buyingTip}\n🔍 标准依据：${item.standards}\n⚠️ 避坑提醒：${item.misconception}',
+                text: tr('【{0}选购要点】\n⚡ 选购要点：{1}\n🔍 标准依据：{2}\n⚠️ 避坑提醒：{3}', [item.name, item.buyingTip, item.standards, item.misconception]),
               ));
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('已复制“${item.name}”选购要点到剪贴板'),
+                  content: Text(tr('已复制“{0}”选购要点到剪贴板', [item.name])),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -455,7 +456,7 @@ class _ConsumerDetailPage extends StatelessWidget {
               titleColor: const Color(0xFF15803D),
               bgColor: const Color(0xFFF0FDF4),
               borderColor: const Color(0xFFBBF7D0),
-              title: '30 秒选购要点',
+              title: tr('30 秒选购要点'),
               body: item.buyingTip,
             ),
             _StyledCard(
@@ -464,7 +465,7 @@ class _ConsumerDetailPage extends StatelessWidget {
               titleColor: const Color(0xFF0369A1),
               bgColor: const Color(0xFFF0F9FF),
               borderColor: const Color(0xFFBAE6FD),
-              title: '执行标准与监管关键词',
+              title: tr('执行标准与监管关键词'),
               body: item.standards,
             ),
             _StyledCard(
@@ -473,20 +474,20 @@ class _ConsumerDetailPage extends StatelessWidget {
               titleColor: const Color(0xFFB45309),
               bgColor: const Color(0xFFFFFBEB),
               borderColor: const Color(0xFFFDE68A),
-              title: '避坑指南 · 常见误区',
+              title: tr('避坑指南 · 常见误区'),
               body: item.misconception,
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.copy_rounded, size: 18),
-              label: const Text('复制选购要点（网购下单对照）'),
+              label: Text(tr('复制选购要点（网购下单对照）')),
               onPressed: () {
                 Clipboard.setData(ClipboardData(
-                  text: '【${item.name}选购要点】\n⚡ 选购要点：${item.buyingTip}\n🔍 标准依据：${item.standards}\n⚠️ 避坑提醒：${item.misconception}',
+                  text: tr('【{0}选购要点】\n⚡ 选购要点：{1}\n🔍 标准依据：{2}\n⚠️ 避坑提醒：{3}', [item.name, item.buyingTip, item.standards, item.misconception]),
                 ));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('已复制“${item.name}”选购要点到剪贴板'),
+                    content: Text(tr('已复制“{0}”选购要点到剪贴板', [item.name])),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -511,15 +512,15 @@ class _DrugDetailPage extends StatelessWidget {
         title: Text(item.name),
         actions: [
           IconButton(
-            tooltip: '复制药品信息',
+            tooltip: tr('复制药品信息'),
             icon: const Icon(Icons.copy_rounded),
             onPressed: () {
               Clipboard.setData(ClipboardData(
-                text: '【药品信息】${item.name}（${item.category}）\n⚠️ 重点提醒：${item.riskSummary}\n用途标签：${item.useTags}',
+                text: tr('【药品信息】{0}（{1}）\n⚠️ 重点提醒：{2}\n用途标签：{3}', [item.name, item.category, item.riskSummary, item.useTags]),
               ));
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('已复制“${item.name}”药品信息到剪贴板'),
+                  content: Text(tr('已复制“{0}”药品信息到剪贴板', [item.name])),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -598,7 +599,7 @@ class _DrugDetailPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '用途检索标签：',
+                          tr('用途检索标签：'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -626,17 +627,17 @@ class _DrugDetailPage extends StatelessWidget {
               titleColor: const Color(0xFFBE123C),
               bgColor: const Color(0xFFFFF1F2),
               borderColor: const Color(0xFFFECDD3),
-              title: '重点用药安全提醒',
+              title: tr('重点用药安全提醒'),
               body: item.riskSummary,
             ),
-            const _StyledCard(
+            _StyledCard(
               icon: Icons.fact_check_outlined,
               iconColor: Color(0xFF2563EB),
               titleColor: Color(0xFF1D4ED8),
               bgColor: Color(0xFFEFF6FF),
               borderColor: Color(0xFFBFDBFE),
-              title: '使用前核对标准',
-              body: '具体剂型、规格、处方/OTC 属性、用法用量、禁忌和相互作用，必须以手中实际药品说明书及主治医生或执业药师意见为准。',
+              title: tr('使用前核对标准'),
+              body: tr('具体剂型、规格、处方/OTC 属性、用法用量、禁忌和相互作用，必须以手中实际药品说明书及主治医生或执业药师意见为准。'),
             ),
             const SizedBox(height: 8),
             Row(
@@ -644,7 +645,7 @@ class _DrugDetailPage extends StatelessWidget {
                 Expanded(
                   child: FilledButton.tonalIcon(
                     icon: const Icon(Icons.alarm_add_outlined, size: 18),
-                    label: const Text('打开用药提醒'),
+                    label: Text(tr('打开用药提醒')),
                     onPressed: () {
                       Navigator.push(
                         context,
@@ -655,15 +656,15 @@ class _DrugDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 IconButton.outlined(
-                  tooltip: '复制药品信息',
+                  tooltip: tr('复制药品信息'),
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(
-                      text: '【药品信息】${item.name}（${item.category}）\n⚠️ 重点提醒：${item.riskSummary}\n用途标签：${item.useTags}',
+                      text: tr('【药品信息】{0}（{1}）\n⚠️ 重点提醒：{2}\n用途标签：{3}', [item.name, item.category, item.riskSummary, item.useTags]),
                     ));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('已复制“${item.name}”药品信息到剪贴板'),
+                        content: Text(tr('已复制“{0}”药品信息到剪贴板', [item.name])),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
@@ -733,7 +734,7 @@ class _SearchBox extends StatelessWidget {
           trailing: [
             if (controller.text.isNotEmpty)
               IconButton(
-                tooltip: '清空搜索',
+                tooltip: tr('清空搜索'),
                 onPressed: () {
                   controller.clear();
                   onChanged('');
@@ -825,7 +826,7 @@ class _CategoryGrid extends StatelessWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          '${category.count} 条',
+                          tr('{0} 条', [category.count]),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -862,15 +863,15 @@ class _DrugNotice extends StatelessWidget {
               width: 0.8,
             ),
           ),
-          child: const Row(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(Icons.info_outline, size: 18, color: Color(0xFFE11D48)),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '仅供离线药品信息查阅，不用于诊断、处方推荐或计算剂量。'
-                  '实际用药请以药品实物说明书及医生、药师意见为准。',
+                  tr('仅供离线药品信息查阅，不用于诊断、处方推荐或计算剂量。') +
+                  tr('实际用药请以药品实物说明书及医生、药师意见为准。'),
                   style: TextStyle(
                     fontSize: 12,
                     color: Color(0xFF9F1239),

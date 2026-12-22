@@ -1,5 +1,6 @@
 import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
+import 'package:lifehub/l10n/app_localizations.dart';
 
 abstract final class TimeZoneResolver {
   static bool _initialized = false;
@@ -7,12 +8,12 @@ abstract final class TimeZoneResolver {
   static timezone.Location requireLocation(String timezoneId) {
     _ensureInitialized();
     final id = timezoneId.trim();
-    if (id.isEmpty) throw const FormatException('时区不能为空。');
+    if (id.isEmpty) throw FormatException(tr('时区不能为空。'));
     if (id.toUpperCase() == 'UTC') return timezone.UTC;
     try {
       return timezone.getLocation(id);
     } on timezone.LocationNotFoundException {
-      throw FormatException('不支持的时区：$id');
+      throw FormatException(tr('不支持的时区：{0}', [id]));
     }
   }
 
@@ -43,7 +44,7 @@ abstract final class TimeZoneResolver {
         value.hour != wallClock.hour ||
         value.minute != wallClock.minute ||
         value.second != wallClock.second) {
-      throw FormatException('$timezoneId 中不存在该本地时间。');
+      throw FormatException(tr('{0} 中不存在该本地时间。', [timezoneId]));
     }
     return value.toUtc();
   }

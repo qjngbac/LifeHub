@@ -5,6 +5,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/course/domain/course_projection.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SemesterDraft {
   const SemesterDraft({
@@ -272,7 +273,7 @@ class CourseRepository {
           return weeks.length == normalizedWeeks.length &&
               weeks.containsAll(normalizedWeeks);
         });
-        if (duplicate) throw StateError('相同课程和排课已经存在');
+        if (duplicate) throw StateError(tr('相同课程和排课已经存在'));
       }
 
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;

@@ -4,6 +4,7 @@ import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/life_records/data/anniversary_repository.dart';
 import 'package:lifehub/features/life_records/data/lunar_date_helper.dart';
 import 'package:lifehub/features/life_records/presentation/lunar_date_picker.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 纪念日与倒数日独立创建/编辑页面
 class AnniversaryFormPage extends StatefulWidget {
@@ -35,14 +36,14 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
   late int _lunarDay;
   late bool _isLeapMonth;
 
-  static const _categoryOptions = [
-    ('LIFE', '生活', Icons.event_note_outlined),
-    ('RELATIONSHIP', '恋爱/纪念', Icons.favorite_rounded),
-    ('BIRTHDAY', '生日', Icons.cake_outlined),
-    ('EXAM', '考试/学业', Icons.school_outlined),
-    ('WORK', '工作/事业', Icons.work_outline),
-    ('TRAVEL', '旅行/出游', Icons.flight_takeoff_outlined),
-    ('HOLIDAY', '节庆/假日', Icons.celebration_outlined),
+  static final _categoryOptions = [
+    ('LIFE', tr('生活'), Icons.event_note_outlined),
+    ('RELATIONSHIP', tr('恋爱/纪念'), Icons.favorite_rounded),
+    ('BIRTHDAY', tr('生日'), Icons.cake_outlined),
+    ('EXAM', tr('考试/学业'), Icons.school_outlined),
+    ('WORK', tr('工作/事业'), Icons.work_outline),
+    ('TRAVEL', tr('旅行/出游'), Icons.flight_takeoff_outlined),
+    ('HOLIDAY', tr('节庆/假日'), Icons.celebration_outlined),
   ];
 
   @override
@@ -80,7 +81,7 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
     if (title.isEmpty) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('请输入事项名称')));
+        ..showSnackBar(SnackBar(content: Text(tr('请输入事项名称'))));
       return;
     }
 
@@ -114,7 +115,7 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
     final isNew = widget.current == null;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+    final weekdays = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
 
     final DateTime effectiveSolarTarget;
     final int diffDays;
@@ -152,12 +153,12 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isNew ? '添加纪念日 / 倒数日' : '编辑纪念日 / 倒数日'),
+        title: Text(isNew ? tr('添加纪念日 / 倒数日') : tr('编辑纪念日 / 倒数日')),
         actions: [
           TextButton(
             onPressed: _save,
             child: Text(
-              '保存',
+              tr('保存'),
               style: TextStyle(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.bold,
@@ -178,8 +179,8 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
               controller: _titleController,
               autofocus: isNew,
               decoration: InputDecoration(
-                labelText: '事项名称',
-                hintText: '例如：考研、恋爱一周年、妈妈生日',
+                labelText: tr('事项名称'),
+                hintText: tr('例如：考研、恋爱一周年、妈妈生日'),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -190,7 +191,7 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
 
             // 分类选择
             Text(
-              '事项分类',
+              tr('事项分类'),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -245,7 +246,7 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '历法类型',
+                  tr('历法类型'),
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -257,14 +258,14 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
                     visualDensity: VisualDensity.compact,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  segments: const [
+                  segments: [
                     ButtonSegment<bool>(
                       value: false,
-                      label: Text('公历 (阳历)', style: TextStyle(fontSize: 13)),
+                      label: Text(tr('公历 (阳历)'), style: TextStyle(fontSize: 13)),
                     ),
                     ButtonSegment<bool>(
                       value: true,
-                      label: Text('农历 (阴历)', style: TextStyle(fontSize: 13)),
+                      label: Text(tr('农历 (阴历)'), style: TextStyle(fontSize: 13)),
                     ),
                   ],
                   selected: {_isLunar},
@@ -308,11 +309,11 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
                     color: theme.colorScheme.primary,
                   ),
                   title: Text(
-                    '${_date.year}年${_date.month}月${_date.day}日',
+                    tr('{0}年{1}月{2}日', [_date.year, _date.month, _date.day]),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '对应农历：${LunarDateHelper.getLunarSummary(_date)}',
+                    tr('对应农历：{0}', [LunarDateHelper.getLunarSummary(_date)]),
                     style: TextStyle(
                       color: theme.colorScheme.outline,
                       fontSize: 12,
@@ -376,10 +377,10 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
                       children: [
                         Text(
                           diffDays > 0
-                              ? '未来倒数 · 还有 $diffDays 天'
+                              ? tr('未来倒数 · 还有 {0} 天', [diffDays])
                               : diffDays == 0
-                                  ? '就在今天 · 今日到来 🎉'
-                                  : '珍贵回忆 · 已过 ${-diffDays} 天',
+                                  ? tr('就在今天 · 今日到来 🎉')
+                                  : tr('珍贵回忆 · 已过 {0} 天', [-diffDays]),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.primary,
                             fontWeight: FontWeight.bold,
@@ -388,8 +389,8 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
                         const SizedBox(height: 2),
                         Text(
                           _isLunar
-                              ? '农历 ${_isLeapMonth ? "闰" : ""}${LunarInfo.monthNames[_lunarMonth - 1]}${LunarInfo.dayNames[_lunarDay - 1]} · 对应公历 ${effectiveSolarTarget.year}年${effectiveSolarTarget.month}月${effectiveSolarTarget.day}日 星期$weekday'
-                              : '${effectiveSolarTarget.year}年${effectiveSolarTarget.month}月${effectiveSolarTarget.day}日 星期$weekday',
+                              ? tr('农历 {0}{1}{2} · 对应公历 {3}年{4}月{5}日 星期{6}', [_isLeapMonth ? tr('闰') : "", LunarInfo.monthNames[_lunarMonth - 1], LunarInfo.dayNames[_lunarDay - 1], effectiveSolarTarget.year, effectiveSolarTarget.month, effectiveSolarTarget.day, weekday])
+                              : tr('{0}年{1}月{2}日 星期{3}', [effectiveSolarTarget.year, effectiveSolarTarget.month, effectiveSolarTarget.day, weekday]),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 12,
@@ -423,13 +424,13 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
                       borderRadius:
                           BorderRadius.vertical(top: Radius.circular(12)),
                     ),
-                    title: const Text('每年重复（周年/生日）'),
+                    title: Text(tr('每年重复（周年/生日）')),
                     subtitle: Text(
                       _repeat
                           ? (_isLunar
-                              ? '每年同一农历日循环倒数（对应公历自动顺延）'
-                              : '每年同一公历日循环倒数')
-                          : '单次重要时间节点',
+                              ? tr('每年同一农历日循环倒数（对应公历自动顺延）')
+                              : tr('每年同一公历日循环倒数'))
+                          : tr('单次重要时间节点'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
@@ -443,9 +444,9 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
                       borderRadius:
                           BorderRadius.vertical(bottom: Radius.circular(12)),
                     ),
-                    title: const Text('在今天看板显示'),
+                    title: Text(tr('在今天看板显示')),
                     subtitle: Text(
-                      '临近或当天在首页高亮展示',
+                      tr('临近或当天在首页高亮展示'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
@@ -465,7 +466,7 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
               child: FilledButton.icon(
                 onPressed: _save,
                 icon: const Icon(Icons.check),
-                label: const Text('保存', style: TextStyle(fontSize: 16)),
+                label: Text(tr('保存'), style: TextStyle(fontSize: 16)),
               ),
             ),
           ],

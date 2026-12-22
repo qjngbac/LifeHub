@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/security/app_lock.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 查看私密内容前的统一门禁。
 ///
@@ -12,7 +13,7 @@ import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 Future<bool> ensureAppUnlocked(
   BuildContext context,
   WidgetRef ref, {
-  String title = '查看私密内容',
+  String title = tr('查看私密内容'),
 }) async {
   final lock = ref.read(appLockProvider);
   if (!lock.configured) return true;
@@ -24,7 +25,7 @@ Future<bool> ensureAppUnlocked(
 Future<bool> showPinPrompt(
   BuildContext context,
   WidgetRef ref, {
-  String title = '输入二级密码',
+  String title = tr('输入二级密码'),
 }) async {
   var hint = '';
   for (var attempt = 0; attempt < 3; attempt++) {
@@ -32,14 +33,14 @@ Future<bool> showPinPrompt(
     final pin = await _requestText(
       context,
       title: title,
-      label: '二级密码',
-      helper: '用于查看私密便签等内容',
+      label: tr('二级密码'),
+      helper: tr('用于查看私密便签等内容'),
       errorText: hint.isEmpty ? null : hint,
     );
     if (pin == null) return false;
     final ok = await ref.read(appLockProvider.notifier).verify(pin);
     if (ok) return true;
-    hint = '二级密码不正确，请重试';
+    hint = tr('二级密码不正确，请重试');
   }
   return false;
 }
@@ -55,15 +56,15 @@ Future<bool> changeAppPin(BuildContext context, WidgetRef ref) async {
     if (!context.mounted) return false;
     currentPin = await _requestText(
       context,
-      title: '输入当前二级密码',
-      label: '当前二级密码',
-      helper: '修改前需要先验证身份',
+      title: tr('输入当前二级密码'),
+      label: tr('当前二级密码'),
+      helper: tr('修改前需要先验证身份'),
     );
     if (currentPin == null) return false;
     final ok = await service.verify(currentPin);
     if (!ok) {
       if (context.mounted) {
-        _toast(context, '当前二级密码不正确');
+        _toast(context, tr('当前二级密码不正确'));
       }
       return false;
     }
@@ -72,28 +73,28 @@ Future<bool> changeAppPin(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return false;
   final first = await _requestText(
     context,
-    title: hadPin ? '设置新的二级密码' : '设置二级密码',
-    label: '新二级密码（4-16 位）',
-    helper: '忘记密码只能清除这层锁，私密内容不会丢失',
+    title: hadPin ? tr('设置新的二级密码') : tr('设置二级密码'),
+    label: tr('新二级密码（4-16 位）'),
+    helper: tr('忘记密码只能清除这层锁，私密内容不会丢失'),
   );
   if (first == null) return false;
   if (first.length < AppLockService.minLength ||
       first.length > AppLockService.maxLength) {
     if (context.mounted) {
-      _toast(context, '二级密码需要 4-16 位字符');
+      _toast(context, tr('二级密码需要 4-16 位字符'));
     }
     return false;
   }
   if (!context.mounted) return false;
   final second = await _requestText(
     context,
-    title: '再输入一次确认',
-    label: '再次输入新二级密码',
+    title: tr('再输入一次确认'),
+    label: tr('再次输入新二级密码'),
   );
   if (second == null) return false;
   if (second != first) {
     if (context.mounted) {
-      _toast(context, '两次输入不一致');
+      _toast(context, tr('两次输入不一致'));
     }
     return false;
   }
@@ -101,7 +102,7 @@ Future<bool> changeAppPin(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return false;
   await ref.read(appLockProvider.notifier).setPin(first);
   if (context.mounted) {
-    _toast(context, hadPin ? '二级密码已更新' : '二级密码已开启');
+    _toast(context, hadPin ? tr('二级密码已更新') : tr('二级密码已开启'));
   }
   return true;
 }
@@ -113,21 +114,21 @@ Future<bool> disableAppPin(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return false;
   final pin = await _requestText(
     context,
-    title: '关闭二级密码',
-    label: '当前二级密码',
-    helper: '关闭后私密便签将不再受保护',
+    title: tr('关闭二级密码'),
+    label: tr('当前二级密码'),
+    helper: tr('关闭后私密便签将不再受保护'),
   );
   if (pin == null) return false;
   final ok = await service.verify(pin);
   if (!ok) {
     if (context.mounted) {
-      _toast(context, '二级密码不正确');
+      _toast(context, tr('二级密码不正确'));
     }
     return false;
   }
   await ref.read(appLockProvider.notifier).clearPin();
   if (context.mounted) {
-    _toast(context, '二级密码已关闭');
+    _toast(context, tr('二级密码已关闭'));
   }
   return true;
 }
@@ -169,7 +170,7 @@ Future<String?> _requestText(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: () {
@@ -177,7 +178,7 @@ Future<String?> _requestText(
             if (trimmed.isEmpty) return;
             Navigator.pop(dialogContext, trimmed);
           },
-          child: const Text('确定'),
+          child: Text(tr('确定')),
         ),
       ],
     ),

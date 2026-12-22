@@ -18,6 +18,7 @@ import 'package:lifehub/features/matches/data/match_repository.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/presentation/match_dialogs.dart';
 import 'package:lifehub/features/matches/presentation/match_import_preview_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MatchSchedulePage extends ConsumerStatefulWidget {
   const MatchSchedulePage({
@@ -44,16 +45,16 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: const Text('比赛日程'),
+        title: Text(tr('比赛日程')),
         actions: [
           IconButton(
-            tooltip: '搜索比赛',
+            tooltip: tr('搜索比赛'),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.search),
             onPressed: _search,
           ),
           IconButton(
-            tooltip: '筛选比赛',
+            tooltip: tr('筛选比赛'),
             visualDensity: VisualDensity.compact,
             color:
                 filters.isActive ? Theme.of(context).colorScheme.primary : null,
@@ -61,18 +62,18 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
             onPressed: _filter,
           ),
           PopupMenuButton<String>(
-            tooltip: '导出与更多',
+            tooltip: tr('导出与更多'),
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.more_vert),
             onSelected: _export,
-            itemBuilder: (context) => const [
+            itemBuilder: (context) => [
               PopupMenuItem(
                 value: 'export_ics',
                 child: Row(
                   children: [
                     Icon(Icons.calendar_month_outlined, size: 20),
                     SizedBox(width: 8),
-                    Text('导出赛程 (ICS 日历)'),
+                    Text(tr('导出赛程 (ICS 日历)')),
                   ],
                 ),
               ),
@@ -82,14 +83,14 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
                   children: [
                     Icon(Icons.table_chart_outlined, size: 20),
                     SizedBox(width: 8),
-                    Text('导出赛程 (CSV 表格)'),
+                    Text(tr('导出赛程 (CSV 表格)')),
                   ],
                 ),
               ),
             ],
           ),
           IconButton(
-            tooltip: '添加比赛',
+            tooltip: tr('添加比赛'),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.add),
             onPressed: () => _add(repository),
@@ -100,10 +101,10 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
       body: Column(
         children: [
           SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 0, label: Text('即将开始')),
-              ButtonSegment(value: 1, label: Text('待补结果')),
-              ButtonSegment(value: 2, label: Text('赛事档案')),
+            segments: [
+              ButtonSegment(value: 0, label: Text(tr('即将开始'))),
+              ButtonSegment(value: 1, label: Text(tr('待补结果'))),
+              ButtonSegment(value: 2, label: Text(tr('赛事档案'))),
             ],
             selected: {tab},
             onSelectionChanged: (value) => setState(() => tab = value.single),
@@ -118,7 +119,7 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text('加载比赛失败：${snapshot.error}'),
+                      child: Text(tr('加载比赛失败：{0}', [snapshot.error])),
                     ),
                   );
                 }
@@ -131,7 +132,7 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
                     child: Text(
                       query.isEmpty && !filters.isActive
                           ? _emptyText(tab)
-                          : '没有找到符合条件的比赛',
+                          : tr('没有找到符合条件的比赛'),
                     ),
                   );
                 }
@@ -164,7 +165,7 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
   }
 
   String _emptyText(int currentTab) =>
-      currentTab == 1 ? '暂无待补结果的比赛' : '还没有比赛记录';
+      currentTab == 1 ? tr('暂无待补结果的比赛') : tr('还没有比赛记录');
 
   Future<List<MatchRecordEntry>> _load(MatchRepository repository) {
     return switch (tab) {
@@ -306,7 +307,7 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
     try {
       final file = File(path);
       if (await file.length() > MatchFileCodecs.maxImportBytes) {
-        throw const FormatException('比赛导入文件超过 5 MB 限制。');
+        throw FormatException(tr('比赛导入文件超过 5 MB 限制。'));
       }
       final source = await file.readAsString();
       final preview = path.toLowerCase().endsWith('.ics')
@@ -376,32 +377,32 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
           ListTile(
               leading: const Icon(Icons.edit_outlined),
               title:
-                  Text(row.status == MatchStatuses.postponed ? '确定新时间' : '编辑'),
+                  Text(row.status == MatchStatuses.postponed ? tr('确定新时间') : tr('编辑')),
               onTap: () => Navigator.pop(context, 'edit')),
           if (row.status == MatchStatuses.finished)
             ListTile(
                 leading: const Icon(Icons.description_outlined),
-                title: const Text('查看战报 / 复制'),
+                title: Text(tr('查看战报 / 复制')),
                 onTap: () => Navigator.pop(context, 'report')),
           if (row.status == MatchStatuses.pendingResult)
             ListTile(
                 leading: const Icon(Icons.scoreboard_outlined),
-                title: const Text('补录结果'),
+                title: Text(tr('补录结果')),
                 onTap: () => Navigator.pop(context, 'result')),
           if (row.status == MatchStatuses.scheduled ||
               row.status == MatchStatuses.postponed)
             ListTile(
                 leading: const Icon(Icons.event_busy_outlined),
-                title: const Text('取消比赛'),
+                title: Text(tr('取消比赛')),
                 onTap: () => Navigator.pop(context, 'cancel')),
           if (row.status == MatchStatuses.scheduled)
             ListTile(
                 leading: const Icon(Icons.update_outlined),
-                title: const Text('延期比赛'),
+                title: Text(tr('延期比赛')),
                 onTap: () => Navigator.pop(context, 'postpone')),
           ListTile(
               leading: const Icon(Icons.delete_outline),
-              title: const Text('删除'),
+              title: Text(tr('删除')),
               onTap: () => Navigator.pop(context, 'delete')),
         ]),
       ),
@@ -454,7 +455,7 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
     if (rows.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('当前视图没有可导出的比赛记录')),
+          SnackBar(content: Text(tr('当前视图没有可导出的比赛记录'))),
         );
       }
       return;
@@ -464,7 +465,7 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
         final icsString = MatchFileCodecs.encodeIcs(rows);
         final bytes = Uint8List.fromList(utf8.encode(icsString));
         final path = await FilePicker.platform.saveFile(
-          dialogTitle: '导出比赛日程 (ICS)',
+          dialogTitle: tr('导出比赛日程 (ICS)'),
           fileName: 'matches.ics',
           type: FileType.custom,
           allowedExtensions: const ['ics'],
@@ -472,14 +473,14 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
         );
         if (path != null && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('赛程已导出为 ICS 日历文件')),
+            SnackBar(content: Text(tr('赛程已导出为 ICS 日历文件'))),
           );
         }
       } else if (format == 'export_csv') {
         final csvString = MatchFileCodecs.encodeCsv(rows);
         final bytes = Uint8List.fromList(utf8.encode(csvString));
         final path = await FilePicker.platform.saveFile(
-          dialogTitle: '导出比赛表格 (CSV)',
+          dialogTitle: tr('导出比赛表格 (CSV)'),
           fileName: 'matches.csv',
           type: FileType.custom,
           allowedExtensions: const ['csv'],
@@ -487,14 +488,14 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
         );
         if (path != null && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('赛程已导出为 CSV 表格文件')),
+            SnackBar(content: Text(tr('赛程已导出为 CSV 表格文件'))),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败：$e')),
+          SnackBar(content: Text(tr('导出失败：{0}', [e]))),
         );
       }
     }
@@ -509,7 +510,7 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
     if (a == null &&
         (draft.scoreDetail == null || draft.scoreDetail!.trim().isEmpty)) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请填写比分或结果说明')));
+          .showSnackBar(SnackBar(content: Text(tr('请填写比分或结果说明'))));
       return;
     }
     await MatchRepository(ref.read(databaseProvider)).recordResult(
@@ -571,32 +572,32 @@ Future<_MatchFilters?> _showMatchFilters(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: const Text('筛选比赛'),
+        title: Text(tr('筛选比赛')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: sport,
-                decoration: const InputDecoration(
-                  labelText: '运动类型',
-                  hintText: '例如：足球',
+                decoration: InputDecoration(
+                  labelText: tr('运动类型'),
+                  hintText: tr('例如：足球'),
                 ),
               ),
               TextField(
                 controller: competition,
-                decoration: const InputDecoration(
-                  labelText: '赛事',
-                  hintText: '例如：英超',
+                decoration: InputDecoration(
+                  labelText: tr('赛事'),
+                  hintText: tr('例如：英超'),
                 ),
               ),
               if (!archive)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('日期范围'),
+                  title: Text(tr('日期范围')),
                   subtitle: Text(dateRange == null
-                      ? '全部日期'
-                      : '${DateFormat('yyyy-MM-dd').format(dateRange!.start)} 至 '
+                      ? tr('全部日期')
+                      : tr('{0} 至 ', [DateFormat('yyyy-MM-dd').format(dateRange!.start)]) +
                           '${DateFormat('yyyy-MM-dd').format(dateRange!.end)}'),
                   trailing: const Icon(Icons.date_range_outlined),
                   onTap: () async {
@@ -613,23 +614,23 @@ Future<_MatchFilters?> _showMatchFilters(
                 TextField(
                   controller: year,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: '年份',
-                    hintText: '例如：2026',
+                  decoration: InputDecoration(
+                    labelText: tr('年份'),
+                    hintText: tr('例如：2026'),
                   ),
                 ),
                 DropdownButtonFormField<String?>(
                   initialValue: status,
-                  decoration: const InputDecoration(labelText: '状态'),
-                  items: const [
-                    DropdownMenuItem(value: null, child: Text('全部')),
+                  decoration: InputDecoration(labelText: tr('状态')),
+                  items: [
+                    DropdownMenuItem(value: null, child: Text(tr('全部'))),
                     DropdownMenuItem(
                       value: MatchStatuses.finished,
-                      child: Text('已结束'),
+                      child: Text(tr('已结束')),
                     ),
                     DropdownMenuItem(
                       value: MatchStatuses.cancelled,
-                      child: Text('已取消'),
+                      child: Text(tr('已取消')),
                     ),
                   ],
                   onChanged: (value) => setState(() => status = value),
@@ -651,11 +652,11 @@ Future<_MatchFilters?> _showMatchFilters(
           TextButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, const _MatchFilters()),
-            child: const Text('重置'),
+            child: Text(tr('重置')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () {
@@ -665,7 +666,7 @@ Future<_MatchFilters?> _showMatchFilters(
                   (parsedYear == null ||
                       parsedYear < 2000 ||
                       parsedYear > 2100)) {
-                setState(() => error = '请输入 2000 至 2100 之间的年份。');
+                setState(() => error = tr('请输入 2000 至 2100 之间的年份。'));
                 return;
               }
               String? optional(String value) {
@@ -684,7 +685,7 @@ Future<_MatchFilters?> _showMatchFilters(
                 ),
               );
             },
-            child: const Text('应用'),
+            child: Text(tr('应用')),
           ),
         ],
       ),
@@ -736,8 +737,8 @@ class _MatchCard extends StatelessWidget {
 
     final showYear = date.year != DateTime.now().year;
     final dateStr = showYear
-        ? DateFormat('yyyy年M月d日').format(date)
-        : DateFormat('M月d日').format(date);
+        ? DateFormat(tr('yyyy年M月d日')).format(date)
+        : DateFormat(tr('M月d日')).format(date);
     final timeStr = start == null
         ? ''
         : ' ${DateFormat('HH:mm').format(start)}';
@@ -759,26 +760,26 @@ class _MatchCard extends StatelessWidget {
       if (start != null) {
         final diff = start.difference(now);
         if (diff.isNegative && diff > const Duration(hours: -3)) {
-          relativeTag = '进行中';
+          relativeTag = tr('进行中');
           relativeTagColor = colorScheme.primary;
           matchTimeText = DateFormat('HH:mm').format(start);
         } else if (!diff.isNegative && diff.inMinutes < 60) {
-          relativeTag = '${diff.inMinutes}分钟后';
+          relativeTag = tr('{0}分钟后', [diff.inMinutes]);
           relativeTagColor = colorScheme.tertiary;
           matchTimeText = isToday
-              ? '今天 ${DateFormat('HH:mm').format(start)}'
+              ? tr('今天 {0}', [DateFormat('HH:mm').format(start)])
               : '$dateStr ${DateFormat('HH:mm').format(start)}';
         } else if (isToday) {
-          relativeTag = diff.inHours > 0 ? '${diff.inHours}小时后' : null;
+          relativeTag = diff.inHours > 0 ? tr('{0}小时后', [diff.inHours]) : null;
           relativeTagColor = colorScheme.secondary;
-          matchTimeText = '今天 ${DateFormat('HH:mm').format(start)}';
+          matchTimeText = tr('今天 {0}', [DateFormat('HH:mm').format(start)]);
         } else if (isTomorrow) {
-          matchTimeText = '明天 ${DateFormat('HH:mm').format(start)}';
+          matchTimeText = tr('明天 {0}', [DateFormat('HH:mm').format(start)]);
         } else {
           matchTimeText = '$dateStr$timeStr';
         }
       } else {
-        matchTimeText = isToday ? '今天' : (isTomorrow ? '明天' : dateStr);
+        matchTimeText = isToday ? tr('今天') : (isTomorrow ? tr('明天') : dateStr);
       }
     } else {
       matchTimeText = '$dateStr$timeStr';
@@ -846,9 +847,9 @@ class _MatchCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         if (isPostponed)
-                          _statusTag(context, '已延期', colorScheme.error)
+                          _statusTag(context, tr('已延期'), colorScheme.error)
                         else if (isCancelled)
-                          _statusTag(context, '已取消', colorScheme.outline)
+                          _statusTag(context, tr('已取消'), colorScheme.outline)
                         else ...[
                           if (relativeTag != null) ...[
                             _statusTag(
@@ -980,7 +981,7 @@ class _MatchCard extends StatelessWidget {
                                 textStyle: const TextStyle(fontSize: 12),
                               ),
                               onPressed: onResult,
-                              child: const Text('补录'),
+                              child: Text(tr('补录')),
                             ),
                         ],
                       ),
@@ -1111,7 +1112,7 @@ class _ArchiveList extends StatelessWidget {
                         size: 18, color: colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
-                      '“${query!.trim()}” 战绩看板',
+                      tr('“{0}” 战绩看板', [query!.trim()]),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
@@ -1119,7 +1120,7 @@ class _ArchiveList extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      '胜率 $winRate%',
+                      tr('胜率 {0}%', [winRate]),
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
@@ -1132,17 +1133,17 @@ class _ArchiveList extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '总场次：$matches 场',
+                      tr('总场次：{0} 场', [matches]),
                       style: theme.textTheme.bodySmall,
                     ),
                     Text(
-                      '战绩：$wins 胜 $draws 平 $losses 负',
+                      tr('战绩：{0} 胜 {1} 平 {2} 负', [wins, draws, losses]),
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
-                      '得失球：$goalsFor / $goalsAgainst ($diffStr)',
+                      tr('得失球：{0} / {1} ({2})', [goalsFor, goalsAgainst, diffStr]),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.outline,
                       ),
@@ -1158,7 +1159,7 @@ class _ArchiveList extends StatelessWidget {
       statsBanner = Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 8),
         child: Text(
-          '档案统计：共收录 ${rows.length} 场 · 已完赛 $finishedCount 场 · 已取消 $cancelledCount 场',
+          tr('档案统计：共收录 {0} 场 · 已完赛 {1} 场 · 已取消 {2} 场', [rows.length, finishedCount, cancelledCount]),
           style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.outline,
           ),
@@ -1183,8 +1184,8 @@ class _ArchiveList extends StatelessWidget {
             collapsedShape: const Border(),
             initiallyExpanded: true,
             title: Text(
-              '${entry.key} 年 · '
-              '${entry.value.values.expand((competitions) => competitions.values).fold<int>(0, (sum, rows) => sum + rows.length)} 场',
+              tr('{0} 年 · ', [entry.key]) +
+              tr('{0} 场', [entry.value.values.expand((competitions) => competitions.values).fold<int>(0, (sum, rows) => sum + rows.length)]),
             ),
             children: [
               for (final sport in entry.value.entries)
@@ -1193,7 +1194,7 @@ class _ArchiveList extends StatelessWidget {
                   collapsedShape: const Border(),
                   title: Text(sport.key),
                   subtitle: Text(
-                    '${sport.value.values.fold<int>(0, (sum, rows) => sum + rows.length)} 场',
+                    tr('{0} 场', [sport.value.values.fold<int>(0, (sum, rows) => sum + rows.length)]),
                   ),
                   children: [
                     for (final competition in sport.value.entries)
@@ -1201,7 +1202,7 @@ class _ArchiveList extends StatelessWidget {
                         shape: const Border(),
                         collapsedShape: const Border(),
                         title: Text(competition.key),
-                        subtitle: Text('${competition.value.length} 场'),
+                        subtitle: Text(tr('{0} 场', [competition.value.length])),
                         children: [
                           for (final row in competition.value)
                             _MatchCard(row: row, onTap: () => onTap(row)),
@@ -1242,20 +1243,20 @@ class _SearchMatchDialogState extends State<_SearchMatchDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('搜索比赛'),
+      title: Text(tr('搜索比赛')),
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(hintText: '赛事、球队或选手'),
+        decoration: InputDecoration(hintText: tr('赛事、球队或选手')),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('搜索'),
+          child: Text(tr('搜索')),
         ),
       ],
     );

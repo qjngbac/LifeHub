@@ -74,7 +74,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: '上一$unit',
+                  tooltip: tr('上一{0}', [unit]),
                   icon: const Icon(Icons.chevron_left),
                   onPressed: () => _shiftWindow(-1),
                 ),
@@ -94,7 +94,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                   ),
                 ),
                 IconButton(
-                  tooltip: '下一$unit',
+                  tooltip: tr('下一{0}', [unit]),
                   icon: const Icon(Icons.chevron_right),
                   onPressed: () => _shiftWindow(1),
                 ),
@@ -143,7 +143,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
                             child: Text(
-                              DateFormat(AppLocalizations.isPtBr ? "d 'de' MMM, E" : 'M月d日 E',
+                              DateFormat(AppLocalizations.isPtBr ? "d 'de' MMM, E" : tr('M月d日 E'),
                                       AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN')
                                   .format(item.start),
                               style: Theme.of(context).textTheme.titleSmall
@@ -360,12 +360,12 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
 String _rangeTitle(DateTime start, DateTime end, CalendarRange range) =>
     switch (range) {
       CalendarRange.day => DateFormat(
-          AppLocalizations.isPtBr ? "d 'de' MMMM 'de' yyyy" : 'yyyy年M月d日',
+          AppLocalizations.isPtBr ? "d 'de' MMMM 'de' yyyy" : tr('yyyy年M月d日'),
           AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN').format(start),
       CalendarRange.week =>
         '${DateFormat('M月d日').format(start)} – ${DateFormat('M月d日').format(end.subtract(const Duration(days: 1)))}',
       CalendarRange.month => DateFormat(
-          AppLocalizations.isPtBr ? "MMMM 'de' yyyy" : 'yyyy年M月',
+          AppLocalizations.isPtBr ? "MMMM 'de' yyyy" : tr('yyyy年M月'),
           AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN').format(start),
     };
 
@@ -509,7 +509,7 @@ class _CalendarEventCard extends StatelessWidget {
               ],
               if (departureLabel != null)
                 Padding(padding: const EdgeInsets.only(top: 6),
-                  child: Text('建议 $departureLabel 出发', style: theme.textTheme.bodySmall?.copyWith(color: colors.primary))),
+                  child: Text(tr('建议 {0} 出发', [departureLabel]), style: theme.textTheme.bodySmall?.copyWith(color: colors.primary))),
             ],
           ),
         ),

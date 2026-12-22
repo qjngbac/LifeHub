@@ -91,7 +91,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
               children: [
                 Text(tr('今天')),
                 Text(
-                  DateFormat(AppLocalizations.isPtBr ? "d 'de' MMM, E" : 'M月d日 E',
+                  DateFormat(AppLocalizations.isPtBr ? "d 'de' MMM, E" : tr('M月d日 E'),
                           AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN')
                       .format(now),
                   style: Theme.of(context).textTheme.bodySmall,
@@ -241,7 +241,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
                   ? tr('记录实际投入时长')
                   : AppLocalizations.isPtBr
                       ? 'Planejado: ${focus.plannedMinutes} min'
-                      : '计划 ${focus.plannedMinutes} 分钟'),
+                      : tr('计划 {0} 分钟', [focus.plannedMinutes])),
               trailing: Text(focus.status == 'PAUSED' ? tr('暂停') : tr('进行中')),
             ),
           ));
@@ -269,14 +269,14 @@ class _TodayPageState extends ConsumerState<TodayPage>
                 ),
                 title: Text(value.project.name),
                 subtitle: Text(
-                  '${DateFormat('M月d日').format(DateKeys.fromLocalDateKey(value.trip.startDate))} 出发',
+                  tr('{0} 出发', [DateFormat(tr('M月d日')).format(DateKeys.fromLocalDateKey(value.trip.startDate))]),
                 ),
                 trailing: Text(
                   value.daysUntil == 0
                       ? tr('今天出发')
                       : AppLocalizations.isPtBr
                           ? 'Faltam ${value.daysUntil} dias'
-                          : '还有 ${value.daysUntil} 天',
+                          : tr('还有 {0} 天', [value.daysUntil]),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w600,
@@ -299,7 +299,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
                       ? tr('就是今天')
                       : AppLocalizations.isPtBr
                           ? 'Faltam ${value.daysUntil} dias'
-                          : '还有 ${value.daysUntil} 天',
+                          : tr('还有 {0} 天', [value.daysUntil]),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w600,
@@ -356,7 +356,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
                 value: entry.completed,
                 title: Text(entry.habit.name),
                 subtitle:
-                    Text('目标 ${entry.habit.targetCount}${entry.habit.unit}'),
+                    Text(tr('目标 {0}{1}', [entry.habit.targetCount, tr(entry.habit.unit)])),
                 onChanged: (checked) async {
                   await HabitRepository(ref.read(databaseProvider)).checkIn(
                     entry.habit.id,
@@ -620,7 +620,7 @@ String _taskTimeText(TaskEntry task) {
   if (task.startAt == null) {
     return AppLocalizations.isPtBr
         ? 'Vence hoje às ${DateFormat.Hm().format(end)}'
-        : '今天截止 ${DateFormat.Hm().format(end)}';
+        : tr('今天截止 {0}', [DateFormat.Hm().format(end)]);
   }
   final start =
       DateTime.fromMillisecondsSinceEpoch(task.startAt!, isUtc: true).toLocal();

@@ -68,7 +68,7 @@ class MyPage extends ConsumerWidget {
                 title: Text(tr('语言')),
                 subtitle: Text(settings.locale.languageCode == 'pt'
                     ? 'Português (Brasil)'
-                    : '中文'),
+                    : tr('中文')),
                 onTap: () => _chooseLanguage(context, ref, settings.locale),
               ),
               ListTile(
@@ -199,7 +199,7 @@ class MyPage extends ConsumerWidget {
                     ? tr('未配置')
                     : AppLocalizations.isPtBr
                         ? '${tr(_backupFrequencyLabel(backupFrequency))} · tarefa em segundo plano no Android · mantém ${backupService.retention} backups'
-                        : '${_backupFrequencyLabel(backupFrequency)} · Android 后台任务 · 保留 ${backupService.retention} 份'
+                        : tr('{0} · Android 后台任务 · 保留 {1} 份', [_backupFrequencyLabel(backupFrequency), backupService.retention]) +
                         '${backupService.lastResult == null ? '' : ' · ${backupService.lastResult}'}'),
                 onTap: () => _chooseBackupFrequency(context, ref),
               ),
@@ -255,12 +255,12 @@ class MyPage extends ConsumerWidget {
           RadioGroup<Locale>(
             groupValue: current,
             onChanged: (value) => Navigator.pop(context, value),
-            child: const Column(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 RadioListTile<Locale>(
                   value: Locale('zh', 'CN'),
-                  title: Text('中文'),
+                  title: Text(tr('中文')),
                 ),
                 RadioListTile<Locale>(
                   value: Locale('pt', 'BR'),
@@ -291,7 +291,7 @@ class MyPage extends ConsumerWidget {
             context,
             AppLocalizations.isPtBr
                 ? '$count lembretes futuros recriados'
-                : '已重建 $count 条未来提醒');
+                : tr('已重建 {0} 条未来提醒', [count]));
       }
     } catch (_) {
       if (context.mounted) _message(context, tr('提醒设置失败，请检查系统通知权限'));
@@ -406,7 +406,7 @@ class MyPage extends ConsumerWidget {
         builder: (context) => AlertDialog(
           title: Text(tr('导入备份')),
           content: Text(
-            '数据库版本 ${inspection.schemaVersion}，共 $total 条记录。\n\n合并会保留本机独有数据；替换会先创建安全快照。',
+            tr('数据库版本 {0}，共 {1} 条记录。\n\n合并会保留本机独有数据；替换会先创建安全快照。', [inspection.schemaVersion, total]),
           ),
           actions: [
             TextButton(
@@ -524,7 +524,7 @@ class MyPage extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: Text(tr('恢复最近备份？')),
         content: Text(
-            '将使用 ${files.first.path.split(Platform.pathSeparator).last} 替换当前本地数据。'),
+            tr('将使用 {0} 替换当前本地数据。', [files.first.path.split(Platform.pathSeparator).last])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -592,7 +592,7 @@ class MyPage extends ConsumerWidget {
                 items: const [3, 5, 10, 15, 20, 30]
                     .map((value) => DropdownMenuItem(
                           value: value,
-                          child: Text(AppLocalizations.isPtBr ? '$value backups' : '$value 份'),
+                          child: Text(AppLocalizations.isPtBr ? '$value backups' : tr('{0} 份', [value])),
                         ))
                     .toList(),
                 onChanged: (value) =>

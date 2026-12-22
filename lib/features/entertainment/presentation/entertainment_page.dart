@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:lifehub/features/entertainment/data/entertainment_repository.dart';
 import 'package:lifehub/features/entertainment/domain/entertainment_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 分组中文名：数据里的 group 只有英文标识，直接铺在界面上没人看得懂。
 const List<String> _groupOrder = ['joke', 'story', 'atmosphere'];
 const Map<String, String> _groupLabel = {
-  'joke': '笑话与段子',
-  'story': '故事会',
-  'atmosphere': '睡前 · 治愈 · 悬疑',
+  'joke': tr('笑话与段子'),
+  'story': tr('故事会'),
+  'atmosphere': tr('睡前 · 治愈 · 悬疑'),
 };
 const Map<String, String> _groupEmoji = {
   'joke': '😄',
@@ -15,9 +16,9 @@ const Map<String, String> _groupEmoji = {
   'atmosphere': '🌙',
 };
 const Map<String, String> _groupHint = {
-  'joke': '一句话就能笑',
-  'story': '2 分钟读完一篇',
-  'atmosphere': '睡前、治愈与悬疑短篇',
+  'joke': tr('一句话就能笑'),
+  'story': tr('2 分钟读完一篇'),
+  'atmosphere': tr('睡前、治愈与悬疑短篇'),
 };
 
 /// 分类专属 emoji：32 个分类此前只用 3 套配色 ×3 个图标，
@@ -64,19 +65,19 @@ String _emojiFor(EntertainmentCategory category) =>
 
 /// 长度标签：替换原来几乎恒为"约 8-9 秒"的无信息量徽章。
 String _lengthLabel(EntertainmentItem item) {
-  if (item.contentType == 'riddle') return '考考你';
+  if (item.contentType == 'riddle') return tr('考考你');
   final length = item.body.replaceAll(RegExp(r'\s+'), '').length;
-  if (length <= 40) return '一句话';
-  if (length <= 200) return '1 分钟';
+  if (length <= 40) return tr('一句话');
+  if (length <= 200) return tr('1 分钟');
   final minutes = (length / 260).ceil().clamp(2, 30);
-  return '$minutes 分钟';
+  return tr('{0} 分钟', [minutes]);
 }
 
 /// 脑筋急转弯的正文形如"答案：球门"，抽出来才能做到"先想再揭晓"。
 String? _riddleAnswer(EntertainmentItem item) {
   if (item.contentType != 'riddle') return null;
   final body = item.body.trim();
-  for (final prefix in const ['答案：', '答案:']) {
+  for (final prefix in [tr('答案：'), tr('答案:')]) {
     if (body.startsWith(prefix)) {
       return body.substring(prefix.length).trim();
     }
@@ -105,28 +106,28 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('笑话与故事'),
+        title: Text(tr('笑话与故事')),
         actions: [
           PopupMenuButton<String>(
-            tooltip: '更多',
+            tooltip: tr('更多'),
             onSelected: (value) {
               if (value == 'favorites') {
                 _openList(
-                  title: '我的收藏',
+                  title: tr('我的收藏'),
                   load: () => repository.visibleItems(favoritesOnly: true),
-                  emptyHint: '还没有收藏\n在内容页点「收藏」就会出现在这里',
+                  emptyHint: tr('还没有收藏\n在内容页点「收藏」就会出现在这里'),
                 );
               } else {
                 _openList(
-                  title: '屏蔽管理',
+                  title: tr('屏蔽管理'),
                   load: repository.blockedItems,
-                  emptyHint: '没有被屏蔽的内容\n误触「屏蔽」后可在这里恢复',
+                  emptyHint: tr('没有被屏蔽的内容\n误触「屏蔽」后可在这里恢复'),
                 );
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'favorites', child: Text('我的收藏')),
-              PopupMenuItem(value: 'blocked', child: Text('屏蔽管理')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'favorites', child: Text(tr('我的收藏'))),
+              PopupMenuItem(value: 'blocked', child: Text(tr('屏蔽管理'))),
             ],
           ),
         ],
@@ -137,12 +138,12 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SearchBar(
               controller: _query,
-              hintText: '搜索标题、正文或分类',
+              hintText: tr('搜索标题、正文或分类'),
               leading: const Icon(Icons.search),
               trailing: [
                 if (_query.text.isNotEmpty)
                   IconButton(
-                    tooltip: '清空',
+                    tooltip: tr('清空'),
                     icon: const Icon(Icons.clear),
                     onPressed: () => setState(_query.clear),
                   ),
@@ -155,7 +156,7 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
               future: repository.load(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(child: Text('内容库加载失败'));
+                  return Center(child: Text(tr('内容库加载失败')));
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -167,7 +168,7 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
                         ? EntertainmentItemList(
                             items: results.data!,
                             repository: repository,
-                            emptyHint: '没有找到与「${_query.text.trim()}」相关的内容',
+                            emptyHint: tr('没有找到与「{0}」相关的内容', [_query.text.trim()]),
                           )
                         : const Center(child: CircularProgressIndicator()),
                   );
@@ -295,7 +296,7 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '今天来点什么？',
+            tr('今天来点什么？'),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -316,9 +317,9 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
                       _random(contentTypes: const {'joke', 'riddle'}),
                   icon: const Icon(Icons.sentiment_very_satisfied, size: 18),
                   // 窄屏时优先缩小字号，避免折成两行
-                  label: const FittedBox(
+                  label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('逗我一下'),
+                    child: Text(tr('逗我一下')),
                   ),
                 ),
               ),
@@ -334,9 +335,9 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
                   ),
                   onPressed: () => _random(contentTypes: const {'story'}),
                   icon: const Icon(Icons.auto_stories_outlined, size: 18),
-                  label: const FittedBox(
+                  label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('听个故事'),
+                    child: Text(tr('听个故事')),
                   ),
                 ),
               ),
@@ -436,7 +437,7 @@ class _CategoryCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '$count 条',
+                tr('{0} 条', [count]),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),
@@ -469,7 +470,7 @@ class EntertainmentCategoryPage extends StatelessWidget {
           ? EntertainmentItemList(
               items: snapshot.data!,
               repository: repository,
-              emptyHint: '这个分类暂时没有内容',
+              emptyHint: tr('这个分类暂时没有内容'),
             )
           : const Center(child: CircularProgressIndicator()),
     ),
@@ -521,7 +522,7 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            widget.emptyHint,
+            tr(widget.emptyHint),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.outline,
@@ -539,7 +540,7 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
         final isRead = _history.contains(item.id);
         // 脑筋急转弯正文就是答案，列表里不能直接剧透
         final preview = answer != null
-            ? '点击揭晓答案'
+            ? tr('点击揭晓答案')
             : item.body.replaceAll('\n', ' ').trim();
 
         return Card(
@@ -610,7 +611,7 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
                           children: [
                             _MiniTag(text: _lengthLabel(item)),
                             const SizedBox(width: 6),
-                            if (isRead) const _MiniTag(text: '已读'),
+                            if (isRead) _MiniTag(text: tr('已读')),
                             if (isRead) const SizedBox(width: 6),
                             Flexible(
                               child: Text(
@@ -800,7 +801,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                           child: FilledButton.tonalIcon(
                             onPressed: () => setState(() => revealed = true),
                             icon: const Icon(Icons.lightbulb_outline),
-                            label: const Text('点击揭晓答案'),
+                            label: Text(tr('点击揭晓答案')),
                           ),
                         ),
                       ),
@@ -815,9 +816,9 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                   child: OutlinedButton.icon(
                     onPressed: index == 0 ? null : _previous,
                     icon: const Icon(Icons.arrow_back, size: 18),
-                    label: const Padding(
+                    label: Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('上一条'),
+                      child: Text(tr('上一条')),
                     ),
                   ),
                 ),
@@ -826,9 +827,9 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                   child: FilledButton.icon(
                     onPressed: _next,
                     icon: const Icon(Icons.arrow_forward, size: 18),
-                    label: const Padding(
+                    label: Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('下一条'),
+                      child: Text(tr('下一条')),
                     ),
                   ),
                 ),
@@ -843,7 +844,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                 FilterChip(
                   selected: favorite,
                   avatar: const Icon(Icons.star_outline),
-                  label: const Text('收藏'),
+                  label: Text(tr('收藏')),
                   onSelected: (_) async {
                     final value =
                         await widget.repository.toggleFavorite(item.id);
@@ -853,7 +854,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                 FilterChip(
                   selected: deferred,
                   avatar: const Icon(Icons.vertical_align_bottom),
-                  label: const Text('置为最后'),
+                  label: Text(tr('置为最后')),
                   onSelected: (_) async {
                     final value =
                         await widget.repository.toggleDeferred(item.id);
@@ -863,7 +864,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                 FilterChip(
                   selected: blocked,
                   avatar: const Icon(Icons.block),
-                  label: const Text('屏蔽'),
+                  label: Text(tr('屏蔽')),
                   onSelected: (_) async {
                     final value =
                         await widget.repository.toggleBlocked(item.id);
@@ -874,7 +875,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                       ..showSnackBar(
                         SnackBar(
                           content: Text(
-                            value ? '已屏蔽，可在「屏蔽管理」里恢复' : '已取消屏蔽',
+                            value ? tr('已屏蔽，可在「屏蔽管理」里恢复') : tr('已取消屏蔽'),
                           ),
                         ),
                       );
@@ -885,7 +886,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
             const SizedBox(height: 8),
             Center(
               child: Text(
-                '左右滑动也可以切换上一条 / 下一条',
+                tr('左右滑动也可以切换上一条 / 下一条'),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),
@@ -900,7 +901,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
   Future<void> _previous() async {
     if (index == 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('这已经是第一条了')));
+          .showSnackBar(SnackBar(content: Text(tr('这已经是第一条了'))));
       return;
     }
     setState(() => index--);
@@ -911,7 +912,7 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
   Future<void> _next() async {
     if (index >= items.length - 1) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('这已经是最后一条了')));
+          .showSnackBar(SnackBar(content: Text(tr('这已经是最后一条了'))));
       return;
     }
     setState(() => index++);

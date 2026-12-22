@@ -3,6 +3,7 @@ import 'package:lifehub/features/lifecycle_guide/application/medication_food_int
 import 'package:lifehub/features/lifecycle_guide/domain/lifecycle_models.dart';
 import 'package:lifehub/features/lifecycle_guide/presentation/widgets/lifecycle_detail_sheet.dart';
 import 'package:lifehub/features/lifecycle_guide/presentation/widgets/food_nutrition_comparison_sheet.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FoodGuideView extends StatefulWidget {
   const FoodGuideView({
@@ -25,14 +26,14 @@ class FoodGuideView extends StatefulWidget {
 }
 
 class _FoodGuideViewState extends State<FoodGuideView> {
-  String _selectedCategory = '全部';
+  String _selectedCategory = tr('全部');
 
   @override
   Widget build(BuildContext context) {
     final categories = [
-      '全部',
-      '水果图鉴 (${widget.fruits.length})',
-      '蔬菜图鉴 (${widget.vegetables.length})',
+      tr('全部'),
+      tr('水果图鉴 ({0})', [widget.fruits.length]),
+      tr('蔬菜图鉴 ({0})', [widget.vegetables.length]),
       for (final t in widget.topics) t.category,
     ];
 
@@ -90,8 +91,8 @@ class _FoodGuideViewState extends State<FoodGuideView> {
               if (_selectedCategory == '全部' ||
                   _selectedCategory.startsWith('水果图鉴')) ...[
                 _SectionHeader(
-                  title: '常见水果图鉴 (${widget.fruits.length} 种)',
-                  subtitle: '营养参考、特色成分、应季月份与食用注意事项',
+                  title: tr('常见水果图鉴 ({0} 种)', [widget.fruits.length]),
+                  subtitle: tr('营养参考、特色成分、应季月份与食用注意事项'),
                 ),
                 const SizedBox(height: 8),
                 for (final fruit in widget.fruits) ...[
@@ -109,8 +110,8 @@ class _FoodGuideViewState extends State<FoodGuideView> {
               if (_selectedCategory == '全部' ||
                   _selectedCategory.startsWith('蔬菜图鉴')) ...[
                 _SectionHeader(
-                  title: '常见蔬菜图鉴 (${widget.vegetables.length} 种)',
-                  subtitle: '特色植化素、草酸/嘌呤/钾提示与烹饪建议',
+                  title: tr('常见蔬菜图鉴 ({0} 种)', [widget.vegetables.length]),
+                  subtitle: tr('特色植化素、草酸/嘌呤/钾提示与烹饪建议'),
                 ),
                 const SizedBox(height: 8),
                 for (final veg in widget.vegetables) ...[
@@ -131,12 +132,12 @@ class _FoodGuideViewState extends State<FoodGuideView> {
                   _SectionHeader(
                     title: topic.title,
                     subtitle: topic.category == '主食谷薯'
-                        ? '全谷杂粮、升糖指数GI控制与健康主食搭配'
+                        ? tr('全谷杂粮、升糖指数GI控制与健康主食搭配')
                         : topic.category == '优质蛋白质'
-                            ? '肉蛋奶水产、优质蛋白摄入与痛风嘌呤安全'
+                            ? tr('肉蛋奶水产、优质蛋白摄入与痛风嘌呤安全')
                             : topic.category == '食用油脂'
-                                ? '烹饪用油烟点、脂肪酸比例与健康用油指南'
-                                : '食材安全存储、食品添加剂与膳食指南',
+                                ? tr('烹饪用油烟点、脂肪酸比例与健康用油指南')
+                                : tr('食材安全存储、食品添加剂与膳食指南'),
                   ),
                   const SizedBox(height: 8),
                   _TopicCard(key: ValueKey('food_topic_${topic.id}'), topic: topic),
@@ -195,7 +196,7 @@ class _FoodGuideViewState extends State<FoodGuideView> {
                     const Icon(Icons.calendar_month, color: Colors.teal),
                     const SizedBox(width: 8),
                     Text(
-                      '中国大陆主产区 · 应季水果月历',
+                      tr('中国大陆主产区 · 应季水果月历'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -204,7 +205,7 @@ class _FoodGuideViewState extends State<FoodGuideView> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '自然成熟应季果实风味最佳、价格最实惠、农残关注度更低',
+                  tr('自然成熟应季果实风味最佳、价格最实惠、农残关注度更低'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: Theme.of(ctx).colorScheme.outline,
                   ),
@@ -287,7 +288,7 @@ class _FoodGuideViewState extends State<FoodGuideView> {
                     Icon(Icons.warning_amber_rounded, color: colorScheme.error),
                     const SizedBox(width: 8),
                     Text(
-                      '果蔬用药禁忌与注意事项速查',
+                      tr('果蔬用药禁忌与注意事项速查'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.error,
@@ -297,7 +298,7 @@ class _FoodGuideViewState extends State<FoodGuideView> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '【水果注意事项与药物相互作用】',
+                  tr('【水果注意事项与药物相互作用】'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -320,7 +321,7 @@ class _FoodGuideViewState extends State<FoodGuideView> {
                   ),
                 const SizedBox(height: 14),
                 Text(
-                  '【蔬菜注意事项与草酸焯水提示】',
+                  tr('【蔬菜注意事项与草酸焯水提示】'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -417,32 +418,32 @@ class _FruitCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () {
           final alertPrefix = drugAlert != null
-              ? '【🚨 个人用药安全强提醒】\n您当前正在服用「${drugAlert.userDrugName}」，${drugAlert.riskDescription}\n\n'
+              ? tr('【🚨 个人用药安全强提醒】\n您当前正在服用「{0}」，{1}\n\n', [drugAlert.userDrugName, drugAlert.riskDescription])
               : '';
           showLifecycleDetailSheet(
             context,
             title: fruit.name,
             sourceBadge: drugAlert != null
-                ? '用药强提醒 · ${fruit.category}'
-                : '水果图鉴 · ${fruit.category}',
-            subtitle: '应季：${fruit.season} | 热量：${fruit.calories}',
+                ? tr('用药强提醒 · {0}', [fruit.category])
+                : tr('水果图鉴 · {0}', [fruit.category]),
+            subtitle: tr('应季：{0} | 热量：{1}', [fruit.season, fruit.calories]),
             warningText: drugAlert != null
-                ? '🚨 正在服用「${drugAlert.userDrugName}」：${drugAlert.riskDescription}'
+                ? tr('🚨 正在服用「{0}」：{1}', [drugAlert.userDrugName, drugAlert.riskDescription])
                 : fruit.precautions,
             alertLevel: drugAlert != null ? (drugAlert.isDanger ? 'danger' : 'warning') : fruit.alertLevel,
             tags: [
-              if (drugAlert != null) '🚨服药禁忌: ${drugAlert.userDrugName}',
+              if (drugAlert != null) tr('🚨服药禁忌: {0}', [drugAlert.userDrugName]),
               ...fruit.tags,
             ],
             details: alertPrefix +
                 [
-                  if (fruit.season.isNotEmpty) '【应季时期】${fruit.season}',
-                  if (fruit.calories.isNotEmpty) '【热量参考】${fruit.calories}',
-                  if (fruit.nutrition.isNotEmpty) '【主要营养】${fruit.nutrition}',
+                  if (fruit.season.isNotEmpty) tr('【应季时期】{0}', [fruit.season]),
+                  if (fruit.calories.isNotEmpty) tr('【热量参考】{0}', [fruit.calories]),
+                  if (fruit.nutrition.isNotEmpty) tr('【主要营养】{0}', [fruit.nutrition]),
                   if (fruit.specialComponent.isNotEmpty)
-                    '【特色成分】${fruit.specialComponent}',
-                  if (fruit.tips.isNotEmpty) '【吃法与建议】${fruit.tips}',
-                  if (fruit.precautions.isNotEmpty) '【注意事项】${fruit.precautions}',
+                    tr('【特色成分】{0}', [fruit.specialComponent]),
+                  if (fruit.tips.isNotEmpty) tr('【吃法与建议】{0}', [fruit.tips]),
+                  if (fruit.precautions.isNotEmpty) tr('【注意事项】{0}', [fruit.precautions]),
                 ].join('\n\n'),
           );
         },
@@ -468,7 +469,7 @@ class _FruitCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          '您正在服用「${drugAlert.userDrugName}」，有相互作用禁忌！',
+                          tr('您正在服用「{0}」，有相互作用禁忌！', [drugAlert.userDrugName]),
                           style: TextStyle(
                             color: colorScheme.onErrorContainer,
                             fontWeight: FontWeight.bold,
@@ -536,7 +537,7 @@ class _FruitCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        '应季：${fruit.season}',
+                        tr('应季：{0}', [fruit.season]),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.outline,
                         ),
@@ -547,7 +548,7 @@ class _FruitCard extends StatelessWidget {
                 const SizedBox(height: 4),
               ],
               Text(
-                '营养：${fruit.nutrition}',
+                tr('营养：{0}', [fruit.nutrition]),
                 style: theme.textTheme.bodySmall,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -640,34 +641,34 @@ class _VegetableCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () {
           final alertPrefix = drugAlert != null
-              ? '【🚨 个人用药安全强提醒】\n您当前正在服用「${drugAlert.userDrugName}」，${drugAlert.riskDescription}\n\n'
+              ? tr('【🚨 个人用药安全强提醒】\n您当前正在服用「{0}」，{1}\n\n', [drugAlert.userDrugName, drugAlert.riskDescription])
               : '';
           showLifecycleDetailSheet(
             context,
             title: veg.name,
             sourceBadge: drugAlert != null
-                ? '用药强提醒 · ${veg.category}'
-                : '蔬菜图鉴 · ${veg.category}',
-            subtitle: '主要营养：${veg.nutrition}',
+                ? tr('用药强提醒 · {0}', [veg.category])
+                : tr('蔬菜图鉴 · {0}', [veg.category]),
+            subtitle: tr('主要营养：{0}', [veg.nutrition]),
             warningText: drugAlert != null
-                ? '🚨 正在服用「${drugAlert.userDrugName}」：${drugAlert.riskDescription}'
+                ? tr('🚨 正在服用「{0}」：{1}', [drugAlert.userDrugName, drugAlert.riskDescription])
                 : veg.precautions,
             alertLevel: drugAlert != null ? (drugAlert.isDanger ? 'danger' : 'warning') : veg.alertLevel,
             tags: [
-              if (drugAlert != null) '🚨服药禁忌: ${drugAlert.userDrugName}',
+              if (drugAlert != null) tr('🚨服药禁忌: {0}', [drugAlert.userDrugName]),
               ...veg.tags,
             ],
             details: alertPrefix +
                 [
-                  if (veg.calories.isNotEmpty) '【热量参考】${veg.calories}',
-                  if (veg.nutrition.isNotEmpty) '【主要营养】${veg.nutrition}',
+                  if (veg.calories.isNotEmpty) tr('【热量参考】{0}', [veg.calories]),
+                  if (veg.nutrition.isNotEmpty) tr('【主要营养】{0}', [veg.nutrition]),
                   if (veg.specialPhyto.isNotEmpty)
-                    '【特色植化素】${veg.specialPhyto}',
+                    tr('【特色植化素】{0}', [veg.specialPhyto]),
                   if (veg.oxalatePurinePotassium.isNotEmpty)
-                    '【草酸/嘌呤/钾】${veg.oxalatePurinePotassium}',
+                    tr('【草酸/嘌呤/钾】{0}', [veg.oxalatePurinePotassium]),
                   if (veg.cookingAdvice.isNotEmpty)
-                    '【烹饪建议】${veg.cookingAdvice}',
-                  if (veg.precautions.isNotEmpty) '【注意事项】${veg.precautions}',
+                    tr('【烹饪建议】{0}', [veg.cookingAdvice]),
+                  if (veg.precautions.isNotEmpty) tr('【注意事项】{0}', [veg.precautions]),
                 ].join('\n\n'),
           );
         },
@@ -693,7 +694,7 @@ class _VegetableCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          '您正在服用「${drugAlert.userDrugName}」，有相互作用禁忌！',
+                          tr('您正在服用「{0}」，有相互作用禁忌！', [drugAlert.userDrugName]),
                           style: TextStyle(
                             color: colorScheme.onErrorContainer,
                             fontWeight: FontWeight.bold,
@@ -754,7 +755,7 @@ class _VegetableCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '营养：${veg.nutrition}',
+                tr('营养：{0}', [veg.nutrition]),
                 style: theme.textTheme.bodySmall,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -762,7 +763,7 @@ class _VegetableCard extends StatelessWidget {
               if (veg.cookingAdvice.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
-                  '烹饪：${veg.cookingAdvice}',
+                  tr('烹饪：{0}', [veg.cookingAdvice]),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.outline,
                   ),
@@ -852,8 +853,8 @@ class _QuickToolsBanner extends StatelessWidget {
           _QuickToolButton(
             icon: Icons.calendar_month_rounded,
             iconColor: Colors.teal,
-            title: '应季月历',
-            subtitle: '当季成熟速查',
+            title: tr('应季月历'),
+            subtitle: tr('当季成熟速查'),
             onTap: onOpenCalendar,
           ),
           Container(
@@ -864,8 +865,8 @@ class _QuickToolsBanner extends StatelessWidget {
           _QuickToolButton(
             icon: Icons.medication_liquid_rounded,
             iconColor: Colors.deepOrange,
-            title: '药物禁忌',
-            subtitle: '果蔬冲突警示',
+            title: tr('药物禁忌'),
+            subtitle: tr('果蔬冲突警示'),
             onTap: onOpenInteractions,
           ),
           Container(
@@ -876,8 +877,8 @@ class _QuickToolsBanner extends StatelessWidget {
           _QuickToolButton(
             icon: Icons.compare_arrows_rounded,
             iconColor: Colors.indigo,
-            title: '营养对比',
-            subtitle: '控糖热量PK',
+            title: tr('营养对比'),
+            subtitle: tr('控糖热量PK'),
             onTap: onOpenComparison,
           ),
         ],
@@ -985,7 +986,7 @@ class _TopicCardState extends State<_TopicCard> {
     showLifecycleDetailSheet(
       context,
       title: topic.title,
-      sourceBadge: '食物指南 · ${topic.category}',
+      sourceBadge: tr('食物指南 · {0}', [topic.category]),
       details: details,
     );
   }
@@ -1029,7 +1030,7 @@ class _TopicCardState extends State<_TopicCard> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '查看与复制详情',
+                    tooltip: tr('查看与复制详情'),
                     icon: const Icon(Icons.open_in_new, size: 18),
                     visualDensity: VisualDensity.compact,
                     onPressed: _openDetailSheet,
@@ -1240,13 +1241,13 @@ class _InSeasonHighlightBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '🌿 $currentMonth月正当季 · 最值吃的时令鲜果与蔬菜',
+                      tr('🌿 {0} · 最值吃的时令鲜果与蔬菜', [currentMonth月正当季]),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Text(
-                      '依据《附录 E 时令月历》，当季成熟、营养巅峰、农残最低',
+                      tr('依据《附录 E 时令月历》，当季成熟、营养巅峰、农残最低'),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.outline,
                         fontSize: 10,
@@ -1264,7 +1265,7 @@ class _InSeasonHighlightBanner extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '月历',
+                        tr('月历'),
                         style: TextStyle(
                           fontSize: 11,
                           color: colorScheme.primary,
@@ -1289,25 +1290,25 @@ class _InSeasonHighlightBanner extends StatelessWidget {
                     title: f.name,
                     category: f.category,
                     calories: f.calories,
-                    badge: f.tags.isNotEmpty ? f.tags.first : '当季优选',
+                    badge: f.tags.isNotEmpty ? f.tags.first : tr('当季优选'),
                     isFruit: true,
                     onTap: () {
                       showLifecycleDetailSheet(
                         context,
                         title: f.name,
-                        sourceBadge: '应季优选 · ${f.category}',
-                        subtitle: '应季：${f.season} | 热量：${f.calories}',
+                        sourceBadge: tr('应季优选 · {0}', [f.category]),
+                        subtitle: tr('应季：{0} | 热量：{1}', [f.season, f.calories]),
                         warningText: f.precautions,
                         alertLevel: f.alertLevel,
                         tags: f.tags,
                         details: [
-                          if (f.season.isNotEmpty) '【应季时期】${f.season}',
-                          if (f.calories.isNotEmpty) '【热量参考】${f.calories}',
-                          if (f.nutrition.isNotEmpty) '【主要营养】${f.nutrition}',
+                          if (f.season.isNotEmpty) tr('【应季时期】{0}', [f.season]),
+                          if (f.calories.isNotEmpty) tr('【热量参考】{0}', [f.calories]),
+                          if (f.nutrition.isNotEmpty) tr('【主要营养】{0}', [f.nutrition]),
                           if (f.specialComponent.isNotEmpty)
-                            '【特色成分】${f.specialComponent}',
-                          if (f.tips.isNotEmpty) '【吃法与建议】${f.tips}',
-                          if (f.precautions.isNotEmpty) '【注意事项】${f.precautions}',
+                            tr('【特色成分】{0}', [f.specialComponent]),
+                          if (f.tips.isNotEmpty) tr('【吃法与建议】{0}', [f.tips]),
+                          if (f.precautions.isNotEmpty) tr('【注意事项】{0}', [f.precautions]),
                         ].join('\n\n'),
                       );
                     },
@@ -1319,27 +1320,27 @@ class _InSeasonHighlightBanner extends StatelessWidget {
                     title: v.name,
                     category: v.category,
                     calories: v.calories,
-                    badge: v.tags.isNotEmpty ? v.tags.first : '时令蔬菜',
+                    badge: v.tags.isNotEmpty ? v.tags.first : tr('时令蔬菜'),
                     isFruit: false,
                     onTap: () {
                       showLifecycleDetailSheet(
                         context,
                         title: v.name,
-                        sourceBadge: '时令蔬菜 · ${v.category}',
-                        subtitle: '主要营养：${v.nutrition}',
+                        sourceBadge: tr('时令蔬菜 · {0}', [v.category]),
+                        subtitle: tr('主要营养：{0}', [v.nutrition]),
                         warningText: v.precautions,
                         alertLevel: v.alertLevel,
                         tags: v.tags,
                         details: [
-                          if (v.calories.isNotEmpty) '【热量参考】${v.calories}',
-                          if (v.nutrition.isNotEmpty) '【主要营养】${v.nutrition}',
+                          if (v.calories.isNotEmpty) tr('【热量参考】{0}', [v.calories]),
+                          if (v.nutrition.isNotEmpty) tr('【主要营养】{0}', [v.nutrition]),
                           if (v.specialPhyto.isNotEmpty)
-                            '【特色植化素】${v.specialPhyto}',
+                            tr('【特色植化素】{0}', [v.specialPhyto]),
                           if (v.oxalatePurinePotassium.isNotEmpty)
-                            '【草酸/嘌呤/钾】${v.oxalatePurinePotassium}',
+                            tr('【草酸/嘌呤/钾】{0}', [v.oxalatePurinePotassium]),
                           if (v.cookingAdvice.isNotEmpty)
-                            '【烹饪建议】${v.cookingAdvice}',
-                          if (v.precautions.isNotEmpty) '【注意事项】${v.precautions}',
+                            tr('【烹饪建议】{0}', [v.cookingAdvice]),
+                          if (v.precautions.isNotEmpty) tr('【注意事项】{0}', [v.precautions]),
                         ].join('\n\n'),
                       );
                     },
@@ -1438,7 +1439,7 @@ class _InSeasonMiniCard extends StatelessWidget {
                 ),
               ),
               Text(
-                calories.replaceAll(' (可食部)', ''),
+                calories.replaceAll(tr(' (可食部)'), ''),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: colorScheme.outline,
                   fontSize: 10,

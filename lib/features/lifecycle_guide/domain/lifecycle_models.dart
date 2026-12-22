@@ -1,3 +1,4 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 class LifecycleCatalog {
   const LifecycleCatalog({
     required this.version,
@@ -83,20 +84,20 @@ class LifecycleCatalog {
       if (f.matches(q)) {
         results.add(LifecycleSearchResult(
           id: f.id,
-          sourceBadge: '水果图鉴 · ${f.category}',
+          sourceBadge: tr('水果图鉴 · {0}', [f.category]),
           title: f.name,
-          subtitle: '应季：${f.season} | 热量：${f.calories}',
+          subtitle: tr('应季：{0} | 热量：{1}', [f.season, f.calories]),
           summary: f.tips.isNotEmpty ? f.tips : f.nutrition,
           alertLevel: f.alertLevel,
           warningText: f.precautions,
           tags: f.tags,
           details: [
-            if (f.season.isNotEmpty) '【应季时期】${f.season}',
-            if (f.calories.isNotEmpty) '【热量参考】${f.calories}',
-            if (f.nutrition.isNotEmpty) '【主要营养】${f.nutrition}',
-            if (f.specialComponent.isNotEmpty) '【特色成分】${f.specialComponent}',
-            if (f.tips.isNotEmpty) '【吃法建议】${f.tips}',
-            if (f.precautions.isNotEmpty) '【注意事项】${f.precautions}',
+            if (f.season.isNotEmpty) tr('【应季时期】{0}', [f.season]),
+            if (f.calories.isNotEmpty) tr('【热量参考】{0}', [f.calories]),
+            if (f.nutrition.isNotEmpty) tr('【主要营养】{0}', [f.nutrition]),
+            if (f.specialComponent.isNotEmpty) tr('【特色成分】{0}', [f.specialComponent]),
+            if (f.tips.isNotEmpty) tr('【吃法建议】{0}', [f.tips]),
+            if (f.precautions.isNotEmpty) tr('【注意事项】{0}', [f.precautions]),
           ].join('\n\n'),
         ));
       }
@@ -107,20 +108,20 @@ class LifecycleCatalog {
       if (v.matches(q)) {
         results.add(LifecycleSearchResult(
           id: v.id,
-          sourceBadge: '蔬菜图鉴 · ${v.category}',
+          sourceBadge: tr('蔬菜图鉴 · {0}', [v.category]),
           title: v.name,
-          subtitle: '主要营养：${v.nutrition}',
+          subtitle: tr('主要营养：{0}', [v.nutrition]),
           summary: v.cookingAdvice.isNotEmpty ? v.cookingAdvice : v.specialPhyto,
           alertLevel: v.alertLevel,
           warningText: v.precautions,
           tags: v.tags,
           details: [
-            if (v.nutrition.isNotEmpty) '【主要营养】${v.nutrition}',
-            if (v.specialPhyto.isNotEmpty) '【特色植化素】${v.specialPhyto}',
+            if (v.nutrition.isNotEmpty) tr('【主要营养】{0}', [v.nutrition]),
+            if (v.specialPhyto.isNotEmpty) tr('【特色植化素】{0}', [v.specialPhyto]),
             if (v.oxalatePurinePotassium.isNotEmpty)
-              '【草酸/嘌呤/钾】${v.oxalatePurinePotassium}',
-            if (v.cookingAdvice.isNotEmpty) '【烹饪建议】${v.cookingAdvice}',
-            if (v.precautions.isNotEmpty) '【注意事项】${v.precautions}',
+              tr('【草酸/嘌呤/钾】{0}', [v.oxalatePurinePotassium]),
+            if (v.cookingAdvice.isNotEmpty) tr('【烹饪建议】{0}', [v.cookingAdvice]),
+            if (v.precautions.isNotEmpty) tr('【注意事项】{0}', [v.precautions]),
           ].join('\n\n'),
         ));
       }
@@ -132,17 +133,17 @@ class LifecycleCatalog {
       if (item.matches(q)) {
         results.add(LifecycleSearchResult(
           id: 'drug_inter_$i',
-          sourceBadge: '药物禁忌 · ${item.source}',
+          sourceBadge: tr('药物禁忌 · {0}', [item.source]),
           title: '${item.drugCategory} ✕ ${item.avoidFood}',
-          subtitle: '需避开：${item.avoidFood}',
+          subtitle: tr('需避开：{0}', [item.avoidFood]),
           summary: item.mechanism,
           alertLevel: item.alertLevel,
           warningText: item.mechanism,
-          tags: const ['药物相互作用', '🚨禁忌'],
-          details: '【药物类别】${item.drugCategory}\n\n'
-              '【避开食物/补充剂】${item.avoidFood}\n\n'
-              '【机制与后果】${item.mechanism}\n\n'
-              '【出处与依据】${item.source}',
+          tags: [tr('药物相互作用'), tr('🚨禁忌')],
+          details: tr('【药物类别】{0}\n\n', [item.drugCategory]) +
+              tr('【避开食物/补充剂】{0}\n\n', [item.avoidFood]) +
+              tr('【机制与后果】{0}\n\n', [item.mechanism]) +
+              tr('【出处与依据】{0}', [item.source]),
         ));
       }
     }
@@ -152,7 +153,7 @@ class LifecycleCatalog {
       if (t.matches(q)) {
         results.add(LifecycleSearchResult(
           id: t.id,
-          sourceBadge: '日用环境 · ${t.category}',
+          sourceBadge: tr('日用环境 · {0}', [t.category]),
           title: t.title,
           subtitle: t.category,
           summary: t.bullets.isNotEmpty ? t.bullets.first : '',
@@ -168,7 +169,7 @@ class LifecycleCatalog {
       if (s.matches(q)) {
         results.add(LifecycleSearchResult(
           id: s.id,
-          sourceBadge: '人生阶段 · ${s.codeLabel}',
+          sourceBadge: tr('人生阶段 · {0}', [s.codeLabel]),
           title: s.name,
           subtitle: s.codeLabel,
           summary: s.redlines.isNotEmpty ? s.redlines.first : '',
@@ -176,7 +177,7 @@ class LifecycleCatalog {
           tags: [s.codeLabel],
           details: [
             if (s.redlines.isNotEmpty)
-              '【核心安全红线】\n${s.redlines.map((r) => '• $r').join('\n')}',
+              tr('【核心安全红线】\n{0}', [s.redlines.map((r) => '• $r').join('\n')]),
             for (final sub in s.subsections)
               '【${sub.title}】\n${sub.bullets.map((b) => '• $b').join('\n')}',
           ].join('\n\n'),
@@ -189,13 +190,13 @@ class LifecycleCatalog {
       if (r.matches(q)) {
         results.add(LifecycleSearchResult(
           id: 'rumor_${r.id}',
-          sourceBadge: '辟谣清单 · 科学真相',
+          sourceBadge: tr('辟谣清单 · 科学真相'),
           title: r.claim,
-          subtitle: '科学真相辟谣',
+          subtitle: tr('科学真相辟谣'),
           summary: r.truth,
           alertLevel: 'warning',
-          tags: const ['辟谣', '科学真相'],
-          details: '【流传说法】${r.claim}\n\n【科学真相】${r.truth}',
+          tags: [tr('辟谣'), tr('科学真相')],
+          details: tr('【流传说法】{0}\n\n【科学真相】{1}', [r.claim, r.truth]),
         ));
       }
     }
@@ -205,7 +206,7 @@ class LifecycleCatalog {
       if (t.matches(q)) {
         results.add(LifecycleSearchResult(
           id: t.id,
-          sourceBadge: '食物指南 · ${t.category}',
+          sourceBadge: tr('食物指南 · {0}', [t.category]),
           title: t.title,
           subtitle: t.category,
           summary: t.subsections.isNotEmpty &&
@@ -228,16 +229,16 @@ class LifecycleCatalog {
       if (c.matches(q)) {
         results.add(LifecycleSearchResult(
           id: 'checkup_$i',
-          sourceBadge: '体检筛查时间表',
+          sourceBadge: tr('体检筛查时间表'),
           title: c.item,
-          subtitle: '${c.frequency} | 适用：${c.target}',
+          subtitle: tr('{0} | 适用：{1}', [c.frequency, c.target]),
           summary: c.notes.isNotEmpty ? c.notes : c.frequency,
           alertLevel: 'none',
-          tags: const ['体检', '健康筛查'],
-          details: '【检查项目】${c.item}\n\n'
-              '【建议频率】${c.frequency}\n\n'
-              '【适用人群】${c.target}\n\n'
-              '【注意事项】${c.notes}',
+          tags: [tr('体检'), tr('健康筛查')],
+          details: tr('【检查项目】{0}\n\n', [c.item]) +
+              tr('【建议频率】{0}\n\n', [c.frequency]) +
+              tr('【适用人群】{0}\n\n', [c.target]) +
+              tr('【注意事项】{0}', [c.notes]),
         ));
       }
     }
@@ -247,12 +248,12 @@ class LifecycleCatalog {
       if (ex.matches(q)) {
         results.add(LifecycleSearchResult(
           id: ex.id,
-          sourceBadge: '运动处方 · ${ex.category}',
+          sourceBadge: tr('运动处方 · {0}', [ex.category]),
           title: ex.title,
           subtitle: ex.category,
           summary: ex.bullets.isNotEmpty ? ex.bullets.first : '',
           alertLevel: ex.alertLevel,
-          tags: const ['运动处方', '健身', '健康干预'],
+          tags: [tr('运动处方'), tr('健身'), tr('健康干预')],
           details: [
             for (final b in ex.bullets) '• $b',
             for (final tbl in ex.tables)

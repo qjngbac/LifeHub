@@ -7,6 +7,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/attachment/data/attachment_repository.dart';
 import 'package:lifehub/core/platform/attachment_open_service.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AttachmentPanel extends ConsumerWidget {
   const AttachmentPanel({
@@ -32,22 +33,22 @@ class AttachmentPanel extends ConsumerWidget {
               onPressed: () => _pick(context, ref, repository),
               icon: const Icon(Icons.attach_file),
               label: Text(
-                '附件',
+                tr('附件'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
           ]),
           if (sensitive)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 8),
-              child: Text('敏感内容：仅保存在本机应用目录',
+              child: Text(tr('敏感内容：仅保存在本机应用目录'),
                   style: TextStyle(color: Colors.deepOrange)),
             ),
           FutureBuilder<List<AttachmentEntry>>(
             future: repository.forEntity(entityType, entityId),
             builder: (context, snapshot) {
               final values = snapshot.data ?? const <AttachmentEntry>[];
-              if (values.isEmpty) return const Text('暂无附件');
+              if (values.isEmpty) return Text(tr('暂无附件'));
               return Column(children: [
                 for (final value in values)
                   if (_isImage(value.storedPath))
@@ -85,7 +86,7 @@ class AttachmentPanel extends ConsumerWidget {
                       leading: const Icon(Icons.insert_drive_file_outlined),
                       title: Text(value.displayName),
                       subtitle: Text(
-                        '${(value.byteSize / 1024).toStringAsFixed(1)} KB · 点击打开',
+                        tr('{0} KB · 点击打开', [(value.byteSize / 1024).toStringAsFixed(1)]),
                       ),
                       onTap: () => _open(context, value),
                       onLongPress: () =>
@@ -119,14 +120,14 @@ class AttachmentPanel extends ConsumerWidget {
                   color: Theme.of(context).colorScheme.error,
                 ),
                 title: Text(
-                  '删除附件',
+                  tr('删除附件'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
                 onTap: () => Navigator.pop(context, true),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
             ]),
           ),
@@ -145,9 +146,9 @@ class AttachmentPanel extends ConsumerWidget {
     final result = await AttachmentOpenService.open(value.storedPath);
     if (!context.mounted || result == AttachmentOpenResult.opened) return;
     final message = switch (result) {
-      AttachmentOpenResult.missing => '附件文件已不存在',
-      AttachmentOpenResult.noHandler => '手机上没有可打开此文件的应用',
-      _ => '附件打开失败',
+      AttachmentOpenResult.missing => tr('附件文件已不存在'),
+      AttachmentOpenResult.noHandler => tr('手机上没有可打开此文件的应用'),
+      _ => tr('附件打开失败'),
     };
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -166,7 +167,7 @@ class AttachmentPanel extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('附件导入失败')));
+            .showSnackBar(SnackBar(content: Text(tr('附件导入失败'))));
       }
     }
   }
@@ -199,13 +200,13 @@ class _ImagePreview extends StatelessWidget {
             child: Image.file(
               File(path),
               fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Column(
+              errorBuilder: (_, _, _) => Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.broken_image_outlined,
                       color: Colors.white, size: 48),
                   SizedBox(height: 8),
-                  Text('图片无法显示', style: TextStyle(color: Colors.white)),
+                  Text(tr('图片无法显示'), style: TextStyle(color: Colors.white)),
                 ],
               ),
             ),

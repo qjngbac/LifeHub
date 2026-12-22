@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class TripDraft {
   const TripDraft({
@@ -294,19 +295,19 @@ class TripRepository {
     if (template == 'NONE') return;
     final definitions = switch (template) {
       'OUTDOOR' => (
-          ['背包', '饮用水', '防晒与急救用品'],
-          ['查看天气与路线', '告知紧急联系人行程'],
+          [tr('背包'), tr('饮用水'), tr('防晒与急救用品')],
+          [tr('查看天气与路线'), tr('告知紧急联系人行程')],
         ),
       _ => (
-          ['身份证件', '充电器', '常用药品'],
-          ['确认交通', '确认住宿'],
+          [tr('身份证件'), tr('充电器'), tr('常用药品')],
+          [tr('确认交通'), tr('确认住宿')],
         ),
     };
     final listId = const Uuid().v4();
     await _database.transaction(() async {
       await _database.into(_database.lists).insert(ListsCompanion.insert(
             id: Value(listId),
-            title: '旅行装备',
+            title: tr('旅行装备'),
             listType: const Value('TRAVEL'),
             projectId: Value(trip.projectId),
           ));

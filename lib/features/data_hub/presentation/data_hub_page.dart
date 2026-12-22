@@ -145,11 +145,11 @@ class _DataHubPageState extends State<DataHubPage> {
                 height: MediaQuery.sizeOf(context).height * .82,
                 child: Column(children: [
                   ListTile(
-                      title: const Text('管理数据模块'),
-                      subtitle: const Text('固定模块优先显示；隐藏后数据不会删除'),
+                      title: Text(tr('管理数据模块')),
+                      subtitle: Text(tr('固定模块优先显示；隐藏后数据不会删除')),
                       trailing: TextButton(
                           onPressed: () => Navigator.pop(context, true),
-                          child: const Text('完成'))),
+                          child: Text(tr('完成')))),
                   Expanded(
                       child: ReorderableListView.builder(
                     itemCount: draft.order.length,
@@ -171,18 +171,18 @@ class _DataHubPageState extends State<DataHubPage> {
                         title: Text(module.title),
                         subtitle: Text(
                             hidden
-                                ? '已隐藏'
+                                ? tr('已隐藏')
                                 : pinned
-                                    ? '已固定'
+                                    ? tr('已固定')
                                     : suggested
-                                        ? '低频，可考虑隐藏'
+                                        ? tr('低频，可考虑隐藏')
                                         : module.subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
                         trailing:
                             Row(mainAxisSize: MainAxisSize.min, children: [
                           IconButton(
-                              tooltip: pinned ? '取消固定' : '固定',
+                              tooltip: pinned ? tr('取消固定') : tr('固定'),
                               icon: Icon(pinned
                                   ? Icons.push_pin
                                   : Icons.push_pin_outlined),
@@ -196,7 +196,7 @@ class _DataHubPageState extends State<DataHubPage> {
                                         draft = draft.copyWith(pinned: values);
                                       })),
                           IconButton(
-                              tooltip: hidden ? '显示' : '隐藏',
+                              tooltip: hidden ? tr('显示') : tr('隐藏'),
                               icon: Icon(hidden
                                   ? Icons.visibility_off
                                   : Icons.visibility),
@@ -234,10 +234,10 @@ class _DataHubPageState extends State<DataHubPage> {
                               });
                             },
                             icon: const Icon(Icons.restore),
-                            label: const Text('恢复默认')),
+                            label: Text(tr('恢复默认'))),
                         TextButton(
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('取消')),
+                            child: Text(tr('取消'))),
                       ]),
                 ]),
               ))),
@@ -311,69 +311,69 @@ class _HubModule {
   final Widget page;
 }
 
-const _modules = <_HubModule>[
-  _HubModule('evening', Icons.nightlight_outlined, Color(0xFFE5D9FF), '晚间规划',
-      '集中查看明日任务、日程、课程、天气与准备项', EveningPlanPage()),
-  _HubModule('relations', Icons.hub_outlined, Color(0xFFD8EAF8), '关联中心',
-      '查看任务、目标、项目、旅行、地点与资料的联系', RelationCenterPage()),
-  _HubModule('weather', Icons.cloud_outlined, Color(0xFFD9ECFF), '天气地区',
-      '一个默认地区与多个常用地区', WeatherLocationsPage()),
-  _HubModule('household', Icons.inventory_2_outlined, Color(0xFFFFE5D5), '家庭物品',
-      '购买记录、保修截止和附件', HouseholdPage()),
-  _HubModule('medication', Icons.medication_outlined, Color(0xFFD9F0E7), '用药提醒',
-      '只做用户记录、提醒与本地急救卡', MedicationPage()),
-  _HubModule('finance', Icons.receipt_long_outlined, Color(0xFFFFE8C8), '财务收支',
-      '快速记录收入、支出与月度分类', FinancePage()),
-  _HubModule('credentials', Icons.badge_outlined, Color(0xFFE8DFFF), '证件到期',
-      '保存号码提示与到期提醒', CredentialsPage()),
+final _modules = <_HubModule>[
+  _HubModule('evening', Icons.nightlight_outlined, Color(0xFFE5D9FF), tr('晚间规划'),
+      tr('集中查看明日任务、日程、课程、天气与准备项'), EveningPlanPage()),
+  _HubModule('relations', Icons.hub_outlined, Color(0xFFD8EAF8), tr('关联中心'),
+      tr('查看任务、目标、项目、旅行、地点与资料的联系'), RelationCenterPage()),
+  _HubModule('weather', Icons.cloud_outlined, Color(0xFFD9ECFF), tr('天气地区'),
+      tr('一个默认地区与多个常用地区'), WeatherLocationsPage()),
+  _HubModule('household', Icons.inventory_2_outlined, Color(0xFFFFE5D5), tr('家庭物品'),
+      tr('购买记录、保修截止和附件'), HouseholdPage()),
+  _HubModule('medication', Icons.medication_outlined, Color(0xFFD9F0E7), tr('用药提醒'),
+      tr('只做用户记录、提醒与本地急救卡'), MedicationPage()),
+  _HubModule('finance', Icons.receipt_long_outlined, Color(0xFFFFE8C8), tr('财务收支'),
+      tr('快速记录收入、支出与月度分类'), FinancePage()),
+  _HubModule('credentials', Icons.badge_outlined, Color(0xFFE8DFFF), tr('证件到期'),
+      tr('保存号码提示与到期提醒'), CredentialsPage()),
   _HubModule('first_aid', Icons.medical_services_outlined, Color(0xFFF2D7E1),
-      '急救知识', '按区域查找离线急救与野外求生步骤', FirstAidPage()),
+      tr('急救知识'), tr('按区域查找离线急救与野外求生步骤'), FirstAidPage()),
   _HubModule('consumer_guide', Icons.shopping_basket_outlined,
-      Color(0xFFFFE6D5), '日用品选购', '431 种常见用品的离线选购重点', ConsumerGuidePage()),
+      Color(0xFFFFE6D5), tr('日用品选购'), tr('431 种常见用品的离线选购重点'), ConsumerGuidePage()),
   _HubModule('drug_info', Icons.medication_liquid_outlined, Color(0xFFD9F0E7),
-      '药品信息', '728 种药品通用名与安全提醒', DrugInfoPage()),
+      tr('药品信息'), tr('728 种药品通用名与安全提醒'), DrugInfoPage()),
   _HubModule('entertainment', Icons.auto_stories_outlined, Color(0xFFE3DFFF),
-      '笑话与故事', '随机浏览、收藏、屏蔽与睡前阅读', EntertainmentPage()),
-  _HubModule('media', Icons.movie_filter_outlined, Color(0xFFDCE7FF), '影视进度',
-      '记录看到哪里、下一集与下一部', MediaHomePage()),
-  _HubModule('matches', Icons.emoji_events_outlined, Color(0xFFFFE4B8), '比赛日程',
-      '导入未来比赛、固定提醒并保留赛事档案', MatchSchedulePage()),
-  _HubModule('reading', Icons.menu_book_outlined, Color(0xFFE2EBD8), '阅读进度',
-      '记录图书、小说、漫画和论文看到哪里', ReadingPage()),
+      tr('笑话与故事'), tr('随机浏览、收藏、屏蔽与睡前阅读'), EntertainmentPage()),
+  _HubModule('media', Icons.movie_filter_outlined, Color(0xFFDCE7FF), tr('影视进度'),
+      tr('记录看到哪里、下一集与下一部'), MediaHomePage()),
+  _HubModule('matches', Icons.emoji_events_outlined, Color(0xFFFFE4B8), tr('比赛日程'),
+      tr('导入未来比赛、固定提醒并保留赛事档案'), MatchSchedulePage()),
+  _HubModule('reading', Icons.menu_book_outlined, Color(0xFFE2EBD8), tr('阅读进度'),
+      tr('记录图书、小说、漫画和论文看到哪里'), ReadingPage()),
   _HubModule('parcels', Icons.local_shipping_outlined, Color(0xFFFFE1CC),
-      '快递取件', '集中查看运输中和待领取的快递', ParcelsPage()),
-  _HubModule('inbox', Icons.lightbulb_outline, Color(0xFFE7DFFF), '灵感库',
-      '收集灵感、速记并稍后转为行动', InboxPage()),
-  _HubModule('library', Icons.note_alt_outlined, Color(0xFFFFE2D3), '便签',
-      '随手备忘、想法与便签速记', LibraryPage()),
-  _HubModule('tasks', Icons.check_circle_outline, Color(0xFFDCD3FF), '任务',
-      '管理所有待办与完成状态', TasksPage()),
-  _HubModule('projects', Icons.folder_outlined, Color(0xFFD8E5FF), '项目',
-      '把任务组织成长期项目', ProjectsPage()),
-  _HubModule('lists', Icons.checklist, Color(0xFFD9F0E7), '清单', '购物、旅行装备和检查清单',
+      tr('快递取件'), tr('集中查看运输中和待领取的快递'), ParcelsPage()),
+  _HubModule('inbox', Icons.lightbulb_outline, Color(0xFFE7DFFF), tr('灵感库'),
+      tr('收集灵感、速记并稍后转为行动'), InboxPage()),
+  _HubModule('library', Icons.note_alt_outlined, Color(0xFFFFE2D3), tr('便签'),
+      tr('随手备忘、想法与便签速记'), LibraryPage()),
+  _HubModule('tasks', Icons.check_circle_outline, Color(0xFFDCD3FF), tr('任务'),
+      tr('管理所有待办与完成状态'), TasksPage()),
+  _HubModule('projects', Icons.folder_outlined, Color(0xFFD8E5FF), tr('项目'),
+      tr('把任务组织成长期项目'), ProjectsPage()),
+  _HubModule('lists', Icons.checklist, Color(0xFFD9F0E7), tr('清单'), tr('购物、旅行装备和检查清单'),
       ListsPage()),
-  _HubModule('habits', Icons.repeat, Color(0xFFFFE6C9), '习惯', '每日打卡与周期目标',
+  _HubModule('habits', Icons.repeat, Color(0xFFFFE6C9), tr('习惯'), tr('每日打卡与周期目标'),
       HabitsPage()),
-  _HubModule('courses', Icons.school_outlined, Color(0xFFD8E8FA), '课程表',
-      '学期、课程和每周时间', CoursesPage()),
-  _HubModule('goals', Icons.flag_outlined, Color(0xFFE6DBFF), '目标',
-      '长期方向、里程碑和关联进度', GoalsPage()),
-  _HubModule('focus', Icons.timer_outlined, Color(0xFFD5F0EE), '专注与计时',
-      '倒计时专注或正向记录实际投入', FocusPage()),
-  _HubModule('reviews', Icons.insights_outlined, Color(0xFFFFE5D6), '复盘',
-      '查看周月事实并整理下一步', ReviewsPage()),
-  _HubModule('locations', Icons.place_outlined, Color(0xFFD7F0E7), '地点',
-      '手动保存位置，无需后台定位', LocationsPage()),
-  _HubModule('trips', Icons.luggage_outlined, Color(0xFFFFE0E8), '旅行',
-      '聚合计划、行程、地点与花费', TripsPage()),
-  _HubModule('moods', Icons.emoji_emotions_outlined, Color(0xFFFFE3B8), '心情日历',
-      '用表情记录每天的感受', MoodCalendarPage()),
-  _HubModule('relationship', Icons.favorite_outline, Color(0xFFFFDCE9), '关系空间',
-      '共同心情、事件和生理期记录', RelationshipSpacePage()),
+  _HubModule('courses', Icons.school_outlined, Color(0xFFD8E8FA), tr('课程表'),
+      tr('学期、课程和每周时间'), CoursesPage()),
+  _HubModule('goals', Icons.flag_outlined, Color(0xFFE6DBFF), tr('目标'),
+      tr('长期方向、里程碑和关联进度'), GoalsPage()),
+  _HubModule('focus', Icons.timer_outlined, Color(0xFFD5F0EE), tr('专注与计时'),
+      tr('倒计时专注或正向记录实际投入'), FocusPage()),
+  _HubModule('reviews', Icons.insights_outlined, Color(0xFFFFE5D6), tr('复盘'),
+      tr('查看周月事实并整理下一步'), ReviewsPage()),
+  _HubModule('locations', Icons.place_outlined, Color(0xFFD7F0E7), tr('地点'),
+      tr('手动保存位置，无需后台定位'), LocationsPage()),
+  _HubModule('trips', Icons.luggage_outlined, Color(0xFFFFE0E8), tr('旅行'),
+      tr('聚合计划、行程、地点与花费'), TripsPage()),
+  _HubModule('moods', Icons.emoji_emotions_outlined, Color(0xFFFFE3B8), tr('心情日历'),
+      tr('用表情记录每天的感受'), MoodCalendarPage()),
+  _HubModule('relationship', Icons.favorite_outline, Color(0xFFFFDCE9), tr('关系空间'),
+      tr('共同心情、事件和生理期记录'), RelationshipSpacePage()),
   _HubModule('anniversaries', Icons.celebration_outlined, Color(0xFFFFEDBF),
-      '纪念日', '生日、周年与重要日期倒数', AnniversariesPage()),
+      tr('纪念日'), tr('生日、周年与重要日期倒数'), AnniversariesPage()),
   _HubModule('lifecycle_guide', Icons.spa_outlined, Color(0xFFD7EEDF),
-      '生命选品', '人生各阶段日用品、食品、水果与居家环境全景指南', LifecycleGuidePage()),
-  _HubModule('archive', Icons.archive_outlined, Color(0xFFE2DEE9), '归档',
-      '查找、恢复或删除归档内容', ArchivePage()),
+      tr('生命选品'), tr('人生各阶段日用品、食品、水果与居家环境全景指南'), LifecycleGuidePage()),
+  _HubModule('archive', Icons.archive_outlined, Color(0xFFE2DEE9), tr('归档'),
+      tr('查找、恢复或删除归档内容'), ArchivePage()),
 ];

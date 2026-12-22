@@ -4,6 +4,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/list/data/list_repository.dart';
 import 'package:lifehub/shared/ui/create_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ListsPage extends ConsumerWidget {
   const ListsPage({super.key});
@@ -13,10 +14,10 @@ class ListsPage extends ConsumerWidget {
     final repository = ListRepository(ref.read(databaseProvider));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('清单'),
+        title: Text(tr('清单')),
         actions: [
           PopupMenuButton<String>(
-            tooltip: '从模板创建',
+            tooltip: tr('从模板创建'),
             icon: const Icon(Icons.auto_awesome_outlined),
             onSelected: (value) async {
               await repository.createFromTemplate(value);
@@ -44,7 +45,7 @@ class ListsPage extends ConsumerWidget {
             child: FutureBuilder<List<ListWithStats>>(
               future: repository.listsWithStats(),
               builder: (context, snapshot) {
-                if (snapshot.hasError) return const Center(child: Text('清单加载失败'));
+                if (snapshot.hasError) return Center(child: Text(tr('清单加载失败')));
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
@@ -62,8 +63,8 @@ class ListsPage extends ConsumerWidget {
                             color: Theme.of(context).colorScheme.outlineVariant,
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            '还没有清单',
+                          Text(
+                            tr('还没有清单'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -71,7 +72,7 @@ class ListsPage extends ConsumerWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            '点击上方快捷模板一键生成，或点右下角加号新建',
+                            tr('点击上方快捷模板一键生成，或点右下角加号新建'),
                             style: TextStyle(
                               fontSize: 13,
                               color: Theme.of(context).colorScheme.outline,
@@ -138,10 +139,10 @@ class ListsPage extends ConsumerWidget {
                                           children: [
                                             Text(
                                               item.total == 0
-                                                  ? '空清单'
+                                                  ? tr('空清单')
                                                   : isDone
-                                                      ? '已全部完成 (${item.total}项)'
-                                                      : '已完成 ${item.checked}/${item.total} 项',
+                                                      ? tr('已全部完成 ({0}项)', [item.total])
+                                                      : tr('已完成 {0}/{1} 项', [item.checked, item.total]),
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: isDone
@@ -185,13 +186,13 @@ class ListsPage extends ConsumerWidget {
                                     ),
                                   ),
                                   PopupMenuButton<String>(
-                                    tooltip: '清单操作',
-                                    itemBuilder: (context) => const [
-                                      PopupMenuItem(value: 'rename', child: Text('重命名')),
-                                      PopupMenuItem(value: 'archive', child: Text('归档')),
+                                    tooltip: tr('清单操作'),
+                                    itemBuilder: (context) => [
+                                      PopupMenuItem(value: 'rename', child: Text(tr('重命名'))),
+                                      PopupMenuItem(value: 'archive', child: Text(tr('归档'))),
                                       PopupMenuItem(
                                         value: 'delete',
-                                        child: Text('删除',
+                                        child: Text(tr('删除'),
                                             style: TextStyle(color: Colors.red)),
                                       ),
                                     ],
@@ -199,8 +200,8 @@ class ListsPage extends ConsumerWidget {
                                       if (action == 'rename') {
                                         final title = await promptText(
                                           context,
-                                          title: '重命名清单',
-                                          label: '清单名称',
+                                          title: tr('重命名清单'),
+                                          label: tr('清单名称'),
                                           initial: list.title,
                                         );
                                         if (title != null) {
@@ -211,17 +212,17 @@ class ListsPage extends ConsumerWidget {
                                               context: context,
                                               barrierDismissible: false,
                                               builder: (context) => AlertDialog(
-                                                title: const Text('归档清单？'),
+                                                title: Text(tr('归档清单？')),
                                                 content: Text(list.title),
                                                 actions: [
                                                   TextButton(
                                                       onPressed: () =>
                                                           Navigator.pop(context, false),
-                                                      child: const Text('取消')),
+                                                      child: Text(tr('取消'))),
                                                   FilledButton(
                                                       onPressed: () =>
                                                           Navigator.pop(context, true),
-                                                      child: const Text('归档')),
+                                                      child: Text(tr('归档'))),
                                                 ],
                                               ),
                                             ) ??
@@ -234,13 +235,13 @@ class ListsPage extends ConsumerWidget {
                                               context: context,
                                               barrierDismissible: false,
                                               builder: (context) => AlertDialog(
-                                                title: const Text('删除清单？'),
-                                                content: const Text('清单删除后不会出现在搜索或归档中。'),
+                                                title: Text(tr('删除清单？')),
+                                                content: Text(tr('清单删除后不会出现在搜索或归档中。')),
                                                 actions: [
                                                   TextButton(
                                                       onPressed: () =>
                                                           Navigator.pop(context, false),
-                                                      child: const Text('取消')),
+                                                      child: Text(tr('取消'))),
                                                   FilledButton(
                                                       style: FilledButton.styleFrom(
                                                           backgroundColor:
@@ -249,7 +250,7 @@ class ListsPage extends ConsumerWidget {
                                                                   .error),
                                                       onPressed: () =>
                                                           Navigator.pop(context, true),
-                                                      child: const Text('删除')),
+                                                      child: Text(tr('删除'))),
                                                 ],
                                               ),
                                             ) ??
@@ -282,17 +283,17 @@ class ListsPage extends ConsumerWidget {
     WidgetRef ref,
     ListRepository repository,
   ) {
-    const templates = [
-      (name: '购物', icon: Icons.shopping_cart_outlined),
-      (name: '逛街', icon: Icons.storefront_outlined),
-      (name: '每周采购', icon: Icons.local_grocery_store_outlined),
-      (name: '旅行', icon: Icons.flight_takeoff_outlined),
-      (name: '健身包', icon: Icons.fitness_center_outlined),
-      (name: '面试准备', icon: Icons.work_outline),
-      (name: '新生开学', icon: Icons.school_outlined),
-      (name: '看病准备', icon: Icons.local_hospital_outlined),
-      (name: '露营装备', icon: Icons.terrain_outlined),
-      (name: '搬家', icon: Icons.inventory_2_outlined),
+    final templates = [
+      (name: tr('购物'), icon: Icons.shopping_cart_outlined),
+      (name: tr('逛街'), icon: Icons.storefront_outlined),
+      (name: tr('每周采购'), icon: Icons.local_grocery_store_outlined),
+      (name: tr('旅行'), icon: Icons.flight_takeoff_outlined),
+      (name: tr('健身包'), icon: Icons.fitness_center_outlined),
+      (name: tr('面试准备'), icon: Icons.work_outline),
+      (name: tr('新生开学'), icon: Icons.school_outlined),
+      (name: tr('看病准备'), icon: Icons.local_hospital_outlined),
+      (name: tr('露营装备'), icon: Icons.terrain_outlined),
+      (name: tr('搬家'), icon: Icons.inventory_2_outlined),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
@@ -308,7 +309,7 @@ class ListsPage extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                '快捷模板建单',
+                tr('快捷模板建单'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -357,22 +358,22 @@ class ListDetailPage extends ConsumerWidget {
         title: Text(list.title),
         actions: [
           IconButton(
-            tooltip: '全部重置为未勾选',
+            tooltip: tr('全部重置为未勾选'),
             icon: const Icon(Icons.restart_alt),
             onPressed: () async {
               final confirmed = await showDialog<bool>(
                     context: context,
                     barrierDismissible: false,
                     builder: (context) => AlertDialog(
-                      title: const Text('重置清单？'),
-                      content: const Text('将所有项目重置为未勾选状态，方便再次循环使用。'),
+                      title: Text(tr('重置清单？')),
+                      content: Text(tr('将所有项目重置为未勾选状态，方便再次循环使用。')),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('取消')),
+                            child: Text(tr('取消'))),
                         FilledButton(
                             onPressed: () => Navigator.pop(context, true),
-                            child: const Text('重置')),
+                            child: Text(tr('重置'))),
                       ],
                     ),
                   ) ??
@@ -382,17 +383,17 @@ class ListDetailPage extends ConsumerWidget {
               ref.read(refreshProvider.notifier).state++;
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已重置所有项目为未勾选')),
+                  SnackBar(content: Text(tr('已重置所有项目为未勾选'))),
                 );
               }
             },
           ),
           PopupMenuButton<String>(
-            tooltip: '更多操作',
-            itemBuilder: (context) => const [
+            tooltip: tr('更多操作'),
+            itemBuilder: (context) => [
               PopupMenuItem(
                 value: 'clear_checked',
-                child: Text('清除已勾选项'),
+                child: Text(tr('清除已勾选项')),
               ),
             ],
             onSelected: (action) async {
@@ -401,15 +402,15 @@ class ListDetailPage extends ConsumerWidget {
                       context: context,
                       barrierDismissible: false,
                       builder: (context) => AlertDialog(
-                        title: const Text('清空已勾选项？'),
-                        content: const Text('已勾选的项目将从当前清单移除。'),
+                        title: Text(tr('清空已勾选项？')),
+                        content: Text(tr('已勾选的项目将从当前清单移除。')),
                         actions: [
                           TextButton(
                               onPressed: () => Navigator.pop(context, false),
-                              child: const Text('取消')),
+                              child: Text(tr('取消'))),
                           FilledButton(
                               onPressed: () => Navigator.pop(context, true),
-                              child: const Text('清空')),
+                              child: Text(tr('清空'))),
                         ],
                       ),
                     ) ??
@@ -427,9 +428,9 @@ class ListDetailPage extends ConsumerWidget {
         onPressed: () async {
           final text = await promptText(
             context,
-            title: '添加项目',
-            label: '内容',
-            hintText: '支持多行粘贴，将自动拆分为多项',
+            title: tr('添加项目'),
+            label: tr('内容'),
+            hintText: tr('支持多行粘贴，将自动拆分为多项'),
             maxLines: 5,
           );
           if (text != null) {
@@ -442,7 +443,7 @@ class ListDetailPage extends ConsumerWidget {
               await repository.addItems(list.id, lines);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('已批量添加 ${lines.length} 个清单项')),
+                  SnackBar(content: Text(tr('已批量添加 {0} 个清单项', [lines.length]))),
                 );
               }
             } else if (lines.length == 1) {
@@ -456,12 +457,12 @@ class ListDetailPage extends ConsumerWidget {
       body: FutureBuilder<List<ListItemEntry>>(
         future: repository.items(list.id),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return const Center(child: Text('清单内容加载失败'));
+          if (snapshot.hasError) return Center(child: Text(tr('清单内容加载失败')));
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.data!.isEmpty) {
-            return const Center(child: Text('清单还是空的'));
+            return Center(child: Text(tr('清单还是空的')));
           }
           final items = snapshot.data!;
           return ReorderableListView.builder(
@@ -492,7 +493,7 @@ class ListDetailPage extends ConsumerWidget {
                     ref.read(refreshProvider.notifier).state++;
                   },
                   secondary: IconButton(
-                    tooltip: '转为任务',
+                    tooltip: tr('转为任务'),
                     icon: const Icon(Icons.add_task),
                     onPressed: item.checked
                         ? null
@@ -501,7 +502,7 @@ class ListDetailPage extends ConsumerWidget {
                             ref.read(refreshProvider.notifier).state++;
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('已转为任务')),
+                                SnackBar(content: Text(tr('已转为任务'))),
                               );
                             }
                           },

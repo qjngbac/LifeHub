@@ -8,6 +8,7 @@ import 'package:lifehub/features/matches/data/match_repository.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/domain/match_rules.dart';
 import 'package:lifehub/features/matches/domain/match_text_parser.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MatchImportService {
   MatchImportService({this._ocrService});
@@ -23,16 +24,16 @@ class MatchImportService {
   }) async {
     if (images.isEmpty) return const MatchImportPreview(rows: [], warnings: []);
     if (images.length > maxImages) {
-      throw const FormatException('一次最多识别 20 张截图。');
+      throw FormatException(tr('一次最多识别 20 张截图。'));
     }
     final ocr = _ocrService;
-    if (ocr == null) throw StateError('OCR 服务未配置。');
+    if (ocr == null) throw StateError(tr('OCR 服务未配置。'));
     final drafts = <MatchDraft>[];
     final warnings = <String>[];
     for (final image in images) {
       try {
         if (await image.length() > MatchFileCodecs.maxImportBytes) {
-          warnings.add('${image.path} 超过 5 MB，已跳过。');
+          warnings.add(tr('{0} 超过 5 MB，已跳过。', [image.path]));
           continue;
         }
         final text = await ocr.recognize(image);
@@ -41,15 +42,15 @@ class MatchImportService {
           referenceDate: referenceDate,
           defaultTimezoneId: defaultTimezoneId,
           sourceType: MatchSources.screenshot,
-          sourceLabel: '截图识别',
+          sourceLabel: tr('截图识别'),
         );
         drafts.addAll(parsed.drafts);
         warnings.addAll(parsed.warnings);
       } on Object catch (error) {
         final message = error is FormatException
             ? error.message
-            : '请检查图片是否完整，或裁剪后重试';
-        warnings.add('${path.basename(image.path)} 识别失败：$message');
+            : tr('请检查图片是否完整，或裁剪后重试');
+        warnings.add(tr('{0} 识别失败：{1}', [path.basename(image.path), message]));
       }
     }
     final preview = _toPreview(drafts, warnings);
@@ -117,7 +118,7 @@ class MatchImportService {
     final invalid = preview.rows
         .where((row) => row.selected && row.state == MatchPreviewState.invalid);
     if (invalid.isNotEmpty) {
-      throw const FormatException('请先修正导入预览中的错误记录。');
+      throw FormatException(tr('请先修正导入预览中的错误记录。'));
     }
     final selected = preview.rows
         .where((row) => row.selected)
