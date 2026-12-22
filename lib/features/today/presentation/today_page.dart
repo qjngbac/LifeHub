@@ -14,6 +14,7 @@ import 'package:lifehub/features/today/application/today_service.dart';
 import 'package:lifehub/features/today/application/today_mode.dart';
 import 'package:lifehub/features/today/application/today_preferences.dart';
 import 'package:lifehub/shared/ui/create_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class TodayPage extends ConsumerStatefulWidget {
   const TodayPage({super.key});
@@ -88,9 +89,11 @@ class _TodayPageState extends ConsumerState<TodayPage>
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('今天'),
+                Text(tr('今天')),
                 Text(
-                  DateFormat('M月d日 E', 'zh_CN').format(now),
+                  DateFormat(AppLocalizations.isPtBr ? "d 'de' MMM, E" : 'M月d日 E',
+                          AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN')
+                      .format(now),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -109,12 +112,12 @@ class _TodayPageState extends ConsumerState<TodayPage>
         actions: [
           if (todayPreferences != null && motto == null)
             IconButton(
-              tooltip: '添加首页标语',
+              tooltip: tr('添加首页标语'),
               icon: const Icon(Icons.campaign_outlined),
               onPressed: () => _editMotto(context, todayPreferences),
             ),
           IconButton(
-            tooltip: '自定义今天',
+            tooltip: tr('自定义今天'),
             icon: const Icon(Icons.tune),
             onPressed: todayPreferences == null
                 ? null
@@ -125,7 +128,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
       floatingActionButton: FloatingActionButton.small(
         heroTag: 'today_add',
         onPressed: () => createTaskDialog(context, ref, dueOn: now),
-        tooltip: '新建任务',
+        tooltip: tr('新建任务'),
         child: const Icon(Icons.add_task),
       ),
       body: Column(
@@ -137,7 +140,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
                 if (snapshot.hasError) {
                   return _Message(
                     icon: Icons.error_outline,
-                    text: '今天的数据暂时无法加载',
+                    text: tr('今天的数据暂时无法加载'),
                     action: () => ref.read(refreshProvider.notifier).state++,
                   );
                 }
@@ -158,9 +161,9 @@ class _TodayPageState extends ConsumerState<TodayPage>
                     data.focus == null) {
                   return _Message(
                     icon: Icons.wb_sunny_outlined,
-                    text: '今天还没有安排\n从一个简单任务开始吧',
+                    text: tr('今天还没有安排\n从一个简单任务开始吧'),
                     action: () => createTaskDialog(context, ref, dueOn: now),
-                    actionText: '添加任务',
+                    actionText: tr('添加任务'),
                   );
                 }
                 return RefreshIndicator(
@@ -224,7 +227,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
     var title = '';
     switch (id) {
       case 'focus':
-        title = '当前专注与计时';
+        title = tr('当前专注与计时');
         final focus = data.focus;
         if (focus != null) {
           content.add(Card(
@@ -232,17 +235,19 @@ class _TodayPageState extends ConsumerState<TodayPage>
             child: ListTile(
               leading: const CircleAvatar(child: Icon(Icons.timer_outlined)),
               title: Text(focus.mode == 'STOPWATCH'
-                  ? (focus.status == 'PAUSED' ? '计时已暂停' : '正向计时中')
-                  : (focus.status == 'PAUSED' ? '专注已暂停' : '专注进行中')),
+                  ? (focus.status == 'PAUSED' ? tr('计时已暂停') : tr('正向计时中'))
+                  : (focus.status == 'PAUSED' ? tr('专注已暂停') : tr('专注进行中'))),
               subtitle: Text(focus.mode == 'STOPWATCH'
-                  ? '记录实际投入时长'
-                  : '计划 ${focus.plannedMinutes} 分钟'),
-              trailing: Text(focus.status == 'PAUSED' ? '暂停' : '进行中'),
+                  ? tr('记录实际投入时长')
+                  : AppLocalizations.isPtBr
+                      ? 'Planejado: ${focus.plannedMinutes} min'
+                      : '计划 ${focus.plannedMinutes} 分钟'),
+              trailing: Text(focus.status == 'PAUSED' ? tr('暂停') : tr('进行中')),
             ),
           ));
         }
       case 'goals':
-        title = '当前目标';
+        title = tr('当前目标');
         content.addAll(data.goals.map((value) => Card(
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.flag_outlined)),
@@ -255,7 +260,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
               ),
             )));
       case 'trips':
-        title = '即将出发';
+        title = tr('即将出发');
         content.addAll(data.trips.map((value) => Card(
               child: ListTile(
                 leading: const CircleAvatar(
@@ -267,7 +272,11 @@ class _TodayPageState extends ConsumerState<TodayPage>
                   '${DateFormat('M月d日').format(DateKeys.fromLocalDateKey(value.trip.startDate))} 出发',
                 ),
                 trailing: Text(
-                  value.daysUntil == 0 ? '今天出发' : '还有 ${value.daysUntil} 天',
+                  value.daysUntil == 0
+                      ? tr('今天出发')
+                      : AppLocalizations.isPtBr
+                          ? 'Faltam ${value.daysUntil} dias'
+                          : '还有 ${value.daysUntil} 天',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w600,
@@ -276,7 +285,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
               ),
             )));
       case 'anniversaries':
-        title = '即将到来的日子';
+        title = tr('即将到来的日子');
         content.addAll(data.anniversaries.map((value) => Card(
               child: ListTile(
                 leading: const CircleAvatar(
@@ -284,9 +293,13 @@ class _TodayPageState extends ConsumerState<TodayPage>
                   child: Icon(Icons.celebration_outlined),
                 ),
                 title: Text(value.entry.title),
-                subtitle: Text(value.entry.repeatYearly ? '每年重复' : '重要日期'),
+                subtitle: Text(value.entry.repeatYearly ? tr('每年重复') : tr('重要日期')),
                 trailing: Text(
-                  value.daysUntil == 0 ? '就是今天' : '还有 ${value.daysUntil} 天',
+                  value.daysUntil == 0
+                      ? tr('就是今天')
+                      : AppLocalizations.isPtBr
+                          ? 'Faltam ${value.daysUntil} dias'
+                          : '还有 ${value.daysUntil} 天',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w600,
@@ -297,7 +310,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
       case 'events':
       case 'courses':
         final courses = id == 'courses';
-        title = courses ? '今日课程' : '时间安排';
+        title = courses ? tr('今日课程') : tr('时间安排');
         content.addAll(events.where((event) => event.isCourse == courses).map(
               (event) => Card(
                 color: TodayModeRanking.eventScore(event, settings.modes) > 0
@@ -314,7 +327,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
               ),
             ));
       case 'tasks':
-        title = '待办任务';
+        title = tr('待办任务');
         content.addAll(tasks.map((task) => Card(
               color: TodayModeRanking.taskScore(task, settings.modes) > 0
                   ? Theme.of(context).colorScheme.secondaryContainer
@@ -337,7 +350,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
               ),
             )));
       case 'habits':
-        title = '今日习惯';
+        title = tr('今日习惯');
         content.addAll(data.habits.map((entry) => Card(
               child: CheckboxListTile(
                 value: entry.completed,
@@ -389,10 +402,10 @@ class _TodayPageState extends ConsumerState<TodayPage>
             height: MediaQuery.sizeOf(context).height * .72,
             child: Column(children: [
               ListTile(
-                title: const Text('自定义今天'),
-                subtitle: const Text('拖动排序，开关控制默认展开'),
+                title: Text(tr('自定义今天')),
+                subtitle: Text(tr('拖动排序，开关控制默认展开')),
                 trailing: IconButton(
-                  tooltip: '完成',
+                  tooltip: tr('完成'),
                   icon: const Icon(Icons.close),
                   onPressed: () async {
                     await preferences.saveOrder(order);
@@ -462,26 +475,26 @@ class _MottoDialogState extends State<_MottoDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(
-          widget.initialValue == null ? '设置首页标语' : '编辑首页标语',
+          widget.initialValue == null ? tr('设置首页标语') : tr('编辑首页标语'),
         ),
         content: TextField(
           controller: _controller,
           autofocus: true,
           maxLength: 80,
-          decoration: const InputDecoration(
-            labelText: '标语',
-            hintText: '例如：今天也要稳稳向前',
+          decoration: InputDecoration(
+            labelText: tr('标语'),
+            hintText: tr('例如：今天也要稳稳向前'),
           ),
           onSubmitted: (value) => Navigator.pop(context, value),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, _controller.text),
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       );
@@ -589,22 +602,26 @@ class _MottoTickerState extends State<_MottoTicker>
 }
 
 String _todayModuleLabel(String id) => switch (id) {
-      'focus' => '专注',
-      'goals' => '目标',
-      'tasks' => '任务',
-      'events' => '日程',
-      'courses' => '课程',
-      'habits' => '习惯',
-      'anniversaries' => '纪念日',
-      'trips' => '旅行',
+      'focus' => tr('专注'),
+      'goals' => tr('目标'),
+      'tasks' => tr('任务'),
+      'events' => tr('日程'),
+      'courses' => tr('课程'),
+      'habits' => tr('习惯'),
+      'anniversaries' => tr('纪念日'),
+      'trips' => tr('旅行'),
       _ => id,
     };
 
 String _taskTimeText(TaskEntry task) {
-  if (task.dueAt == null) return '今天';
+  if (task.dueAt == null) return tr('今天');
   final end =
       DateTime.fromMillisecondsSinceEpoch(task.dueAt!, isUtc: true).toLocal();
-  if (task.startAt == null) return '今天截止 ${DateFormat.Hm().format(end)}';
+  if (task.startAt == null) {
+    return AppLocalizations.isPtBr
+        ? 'Vence hoje às ${DateFormat.Hm().format(end)}'
+        : '今天截止 ${DateFormat.Hm().format(end)}';
+  }
   final start =
       DateTime.fromMillisecondsSinceEpoch(task.startAt!, isUtc: true).toLocal();
   return '${DateFormat.Hm().format(start)}–${DateFormat.Hm().format(end)}';
@@ -617,10 +634,10 @@ class _ModeHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final messages = <(String, String)>[
-      if (modes.contains(LifeMode.student)) ('学生模式', '课程与学习任务优先'),
-      if (modes.contains(LifeMode.work)) ('工作模式', '项目与会议优先'),
-      if (modes.contains(LifeMode.daily)) ('日常模式', '生活任务与习惯优先'),
-      if (modes.contains(LifeMode.outdoor)) ('户外模式', '行程与装备清单优先'),
+      if (modes.contains(LifeMode.student)) (tr('学生模式'), tr('课程与学习任务优先')),
+      if (modes.contains(LifeMode.work)) (tr('工作模式'), tr('项目与会议优先')),
+      if (modes.contains(LifeMode.daily)) (tr('日常模式'), tr('生活任务与习惯优先')),
+      if (modes.contains(LifeMode.outdoor)) (tr('户外模式'), tr('行程与装备清单优先')),
     ];
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -650,12 +667,12 @@ class _SummaryCard extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _Count(value: data.events.length, label: '安排'),
-              _Count(value: data.tasks.length, label: '任务'),
+              _Count(value: data.events.length, label: tr('安排')),
+              _Count(value: data.tasks.length, label: tr('任务')),
               _Count(
                   value: data.habits.where((value) => value.completed).length,
                   total: data.habits.length,
-                  label: '已打卡'),
+                  label: tr('已打卡')),
             ],
           ),
         ),
@@ -697,11 +714,11 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _Message extends StatelessWidget {
-  const _Message(
+  _Message(
       {required this.icon,
       required this.text,
       required this.action,
-      this.actionText = '重试'});
+      this.actionText = tr('重试')});
   final IconData icon;
   final String text;
   final VoidCallback action;
