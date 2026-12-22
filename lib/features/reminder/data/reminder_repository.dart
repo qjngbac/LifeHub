@@ -5,7 +5,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/notifications/reminder_operation_queue.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
-const reminderTypeLabels = <String, String>{
+final reminderTypeLabels = <String, String>{
   'TASK': tr('任务'),
   'EVENT': tr('日程'),
   'COURSE': tr('课程'),

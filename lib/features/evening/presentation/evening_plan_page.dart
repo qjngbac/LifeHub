@@ -326,7 +326,7 @@ class _WeatherHeroCard extends StatelessWidget {
           if (isRainy)
             _SuggestionChip(
               icon: Icons.umbrella_outlined,
-              label: tr('{0} · 雨伞', [dateTitle有雨]),
+              label: tr('{0}有雨 · 雨伞', [dateTitle]),
               color: Colors.blue,
               onTap: () => onAddSuggestion(tr('雨伞')),
             ),
@@ -718,7 +718,7 @@ class _TomorrowTimelineCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        tr('{0}，全天节奏从容自由', [dateTitle暂无日程与课程安排]),
+                        tr('{0}暂无日程与课程安排，全天节奏从容自由', [dateTitle]),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontSize: 12,
@@ -1155,7 +1155,7 @@ class _PrepChecklistCard extends StatelessWidget {
                       controller: inputController,
                       style: const TextStyle(fontSize: 13),
                       decoration: InputDecoration(
-                        hintText: tr('输入{0}、材料、证件...', [dateTitle要带的物品]),
+                        hintText: tr('输入{0}要带的物品、材料、证件...', [dateTitle]),
                         hintStyle: TextStyle(
                           fontSize: 12.5,
                           color: theme.colorScheme.outlineVariant,

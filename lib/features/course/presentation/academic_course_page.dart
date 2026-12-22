@@ -208,7 +208,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
   Future<String?> _textDialog(
     String title,
     String label, {
-    String confirmLabel = tr('保存'),
+    String? confirmLabel,
   }) async {
     final value = await showDialog<String>(
       context: context,
@@ -216,7 +216,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
       builder: (context) => _TextInputDialog(
         title: title,
         label: label,
-        confirmLabel: confirmLabel,
+        confirmLabel: confirmLabel ?? tr('保存'),
       ),
     );
     return value?.isEmpty == true ? null : value;

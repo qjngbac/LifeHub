@@ -23,7 +23,7 @@ class ListRepository {
 
   final AppDatabase _database;
 
-  static const templates = <String, List<String>>{
+  static final templates = <String, List<String>>{
     '购物': [tr('蔬菜'), tr('水果'), tr('日用品')],
     '逛街': [tr('购物预算'), tr('优惠券'), tr('想买清单'), tr('环保袋')],
     '每周采购': [tr('主食'), tr('蔬果'), tr('乳制品'), tr('清洁用品')],

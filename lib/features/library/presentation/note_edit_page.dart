@@ -16,7 +16,7 @@ import 'package:lifehub/l10n/app_localizations.dart';
 // 这里保持再导出，便于既有引用方与测试直接 import 本文件。
 export 'package:lifehub/features/library/domain/markdown_editing.dart';
 
-const List<({String name, String hex, Color color})> noteColors = [
+final List<({String name, String hex, Color color})> noteColors = [
   (name: tr('默认白'), hex: '#FFFFFF', color: Colors.white),
   (name: tr('温润鹅黄'), hex: '#FFF9C4', color: Color(0xFFFFF9C4)),
   (name: tr('清新薄荷'), hex: '#E8F5E9', color: Color(0xFFE8F5E9)),
@@ -26,7 +26,7 @@ const List<({String name, String hex, Color color})> noteColors = [
   (name: tr('暖杏柔橙'), hex: '#FFF3E0', color: Color(0xFFFFF3E0)),
 ];
 
-const List<({String name, double size})> noteFontSizes = [
+final List<({String name, double size})> noteFontSizes = [
   (name: tr('紧凑 (小)'), size: 15.0),
   (name: tr('标准 (默认)'), size: 17.0),
   (name: tr('稍大 (舒服)'), size: 19.5),

@@ -1241,7 +1241,7 @@ class _InSeasonHighlightBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      tr('🌿 {0} · 最值吃的时令鲜果与蔬菜', [currentMonth月正当季]),
+                      tr('🌿 {0}月正当季 · 最值吃的时令鲜果与蔬菜', [currentMonth]),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),

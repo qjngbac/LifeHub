@@ -384,7 +384,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          tr('旅途中 ({0}/{1}) 🧳', [currentDay, totalDays天]),
+          tr('旅途中 ({0}/{1}) 🧳', [currentDay, totalDays]),
           style: const TextStyle(
               fontSize: 11, color: Colors.teal, fontWeight: FontWeight.bold),
         ),

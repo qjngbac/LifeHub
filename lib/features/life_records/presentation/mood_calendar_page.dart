@@ -323,7 +323,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
         topCode = code;
       }
     });
-    return tr('本月已记录 {0} 天 · 最常感受：{1} {2} ({3})', [count, MoodCatalog.emoji(topCode), MoodCatalog.label(topCode), maxCount次]);
+    return tr('本月已记录 {0} 天 · 最常感受：{1} {2} ({3})', [count, MoodCatalog.emoji(topCode), MoodCatalog.label(topCode), maxCount]);
   }
 
   Future<_MoodCalendarData> _load(AppDatabase database) async {

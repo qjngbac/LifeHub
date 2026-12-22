@@ -3092,4 +3092,10 @@ const Map<String, String> ptBrStrings = {
   '已达全书总数': 'Já atingiu o total de páginas',
   '{0}模式': 'Modo {0}',
   '离线显示 · ': 'Exibição offline · ',
+  '{0}有雨 · 雨伞': '{0} com chuva · guarda-chuva',
+  '{0}暂无日程与课程安排，全天节奏从容自由': '{0}: sem compromissos nem aulas, dia livre e tranquilo',
+  '输入{0}要带的物品、材料、证件...': 'Digite os itens para levar em {0}, materiais, documentos...',
+  '选择{0}日期': 'Escolher a data de {0}',
+  '选择{0}时间': 'Escolher o horário de {0}',
+  '🌿 {0}月正当季 · 最值吃的时令鲜果与蔬菜': '🌿 {0} é época: frutas e verduras da estação que mais valem a pena',
 };

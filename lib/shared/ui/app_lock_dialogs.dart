@@ -13,26 +13,26 @@ import 'package:lifehub/l10n/app_localizations.dart';
 Future<bool> ensureAppUnlocked(
   BuildContext context,
   WidgetRef ref, {
-  String title = tr('查看私密内容'),
+  String? title,
 }) async {
   final lock = ref.read(appLockProvider);
   if (!lock.configured) return true;
   if (lock.isUnlocked) return true;
-  return showPinPrompt(context, ref, title: title);
+  return showPinPrompt(context, ref, title: title ?? tr('查看私密内容'));
 }
 
 /// 弹出二级密码输入框；验证通过返回 true，并刷新解锁窗口。
 Future<bool> showPinPrompt(
   BuildContext context,
   WidgetRef ref, {
-  String title = tr('输入二级密码'),
+  String? title,
 }) async {
   var hint = '';
   for (var attempt = 0; attempt < 3; attempt++) {
     if (!context.mounted) return false;
     final pin = await _requestText(
       context,
-      title: title,
+      title: title ?? tr('输入二级密码'),
       label: tr('二级密码'),
       helper: tr('用于查看私密便签等内容'),
       errorText: hint.isEmpty ? null : hint,

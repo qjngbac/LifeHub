@@ -432,7 +432,7 @@ class _EventDateTimeRow extends StatelessWidget {
           Expanded(
             flex: 3,
             child: Tooltip(
-              message: tr('选择{0}', [label日期]),
+              message: tr('选择{0}日期', [label]),
               child: InkWell(
                 onTap: onDate,
                 borderRadius: BorderRadius.circular(8),
@@ -469,7 +469,7 @@ class _EventDateTimeRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Tooltip(
-              message: onTime == null ? tr('当天时间范围') : tr('选择{0}', [label时间]),
+              message: onTime == null ? tr('当天时间范围') : tr('选择{0}时间', [label]),
               child: InkWell(
                 onTap: onTime,
                 borderRadius: BorderRadius.circular(8),

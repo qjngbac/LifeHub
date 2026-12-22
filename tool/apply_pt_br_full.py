@@ -75,7 +75,7 @@ def scan_strings(src):
                         segs.append(('expr',src[i+2:j])); i=j+1
                     else:
                         j=i+1
-                        while j<n and (src[j].isalnum() or src[j]=='_'): j+=1
+                        while j<n and (src[j].isascii() and (src[j].isalnum() or src[j]=='_')): j+=1
                         segs.append(('expr',src[i+1:j])); i=j
                     continue
                 buf.append(ch); i+=1
@@ -194,8 +194,6 @@ def fix_const(src):
                     k += 1
                     break
             elif ch == ';' and depth == 0:
-                break
-            elif ch == ',' and depth == 0 and not seen_open:
                 break
             k += 1
         span = src[end:k]

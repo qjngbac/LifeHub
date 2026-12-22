@@ -11,7 +11,7 @@ abstract final class HabitRules {
       if (days.length == 2 && days[0] == 6 && days[1] == 7) {
         return tr('休息日（周六、周日）');
       }
-      const names = <int, String>{
+      final names = <int, String>{
         1: tr('一'),
         2: tr('二'),
         3: tr('三'),
