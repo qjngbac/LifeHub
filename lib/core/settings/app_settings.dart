@@ -15,25 +15,30 @@ extension LifeModeLabel on LifeMode {
 
 class AppSettings {
   static const privacyModeKey = 'privacy_mode';
+  static const localeKey = 'app_locale';
 
   const AppSettings({
     this.themeMode = ThemeMode.system,
     this.modes = const {LifeMode.daily},
     this.privacyMode = false,
+    this.locale = const Locale('zh', 'CN'),
   });
   final ThemeMode themeMode;
   final Set<LifeMode> modes;
   final bool privacyMode;
+  final Locale locale;
 
   AppSettings copyWith({
     ThemeMode? themeMode,
     Set<LifeMode>? modes,
     bool? privacyMode,
+    Locale? locale,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
         modes: modes ?? this.modes,
         privacyMode: privacyMode ?? this.privacyMode,
+        locale: locale ?? this.locale,
       );
 }
 
@@ -52,10 +57,14 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
             LifeMode.values.where((value) => value.name == name).firstOrNull)
         .whereType<LifeMode>()
         .toSet();
+    final savedLocale = preferences?.getString(AppSettings.localeKey);
     return AppSettings(
       themeMode: theme ?? ThemeMode.system,
       modes: modes == null || modes.isEmpty ? {LifeMode.daily} : modes,
       privacyMode: preferences?.getBool(AppSettings.privacyModeKey) ?? false,
+      locale: savedLocale == 'pt_BR'
+          ? const Locale('pt', 'BR')
+          : const Locale('zh', 'CN'),
     );
   }
 
@@ -76,6 +85,12 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     state = state.copyWith(modes: modes);
     await ref.read(sharedPreferencesProvider)?.setStringList(
         'life_modes', modes.map((value) => value.name).toList());
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    state = state.copyWith(locale: locale);
+    await ref.read(sharedPreferencesProvider)?.setString(
+        AppSettings.localeKey, '${locale.languageCode}_${locale.countryCode}');
   }
 
   Future<void> setPrivacyMode(bool enabled) async {
