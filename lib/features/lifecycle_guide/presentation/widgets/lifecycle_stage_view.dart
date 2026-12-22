@@ -8,6 +8,7 @@ import 'package:lifehub/features/lifecycle_guide/domain/lifecycle_models.dart';
 import 'package:lifehub/features/lifecycle_guide/presentation/widgets/lifecycle_detail_sheet.dart';
 import 'package:lifehub/features/lifecycle_guide/presentation/widgets/safety_checklist_export_sheet.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class LifecycleStageView extends ConsumerStatefulWidget {
   const LifecycleStageView({
@@ -128,7 +129,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '「$targetName」专属体检与筛查路线图',
+                        tr('「{0}」专属体检与筛查路线图', [targetName]),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -138,17 +139,17 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '结合国家指南匹配该人生阶段的核心癌症、慢病及器官功能必查项目',
+                  tr('结合国家指南匹配该人生阶段的核心癌症、慢病及器官功能必查项目'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.outline,
                   ),
                 ),
                 const SizedBox(height: 16),
                 if (checkups.isEmpty)
-                  const Center(
+                  Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
-                      child: Text('暂无推荐项目'),
+                      child: Text(tr('暂无推荐项目')),
                     ),
                   )
                 else
@@ -206,7 +207,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    '建议频率：${c.frequency}',
+                                    tr('建议频率：{0}', [c.frequency]),
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: colorScheme.primary,
@@ -232,7 +233,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                               child: FilledButton.tonalIcon(
                                 icon: const Icon(Icons.add_alert_outlined,
                                     size: 14),
-                                label: const Text('一键加入待办提醒'),
+                                label: Text(tr('一键加入待办提醒')),
                                 onPressed: () {
                                   Navigator.pop(ctx);
                                   _scheduleCheckupTask(
@@ -264,9 +265,9 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
       initialDate: selectedDate,
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 730)),
-      helpText: '选择体检提醒日期',
-      cancelText: '取消',
-      confirmText: '确定创建',
+      helpText: tr('选择体检提醒日期'),
+      cancelText: tr('取消'),
+      confirmText: tr('确定创建'),
     );
     if (picked != null) selectedDate = picked;
 
@@ -283,7 +284,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                '已为「$memberName」成功添加待办提醒：「${checkup.item}」！'),
+                tr('已为「{0}」成功添加待办提醒：「{1}」！', [memberName, checkup.item])),
             duration: const Duration(seconds: 3),
           ),
         );
@@ -291,7 +292,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('创建待办失败：$e')),
+          SnackBar(content: Text(tr('创建待办失败：{0}', [e]))),
         );
       }
     }
@@ -321,7 +322,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
   @override
   Widget build(BuildContext context) {
     if (widget.stages.isEmpty) {
-      return const Center(child: Text('暂无阶段数据'));
+      return Center(child: Text(tr('暂无阶段数据')));
     }
 
     final theme = Theme.of(context);
@@ -399,7 +400,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '已定位至家庭成员：${matchingMembers.map((m) => m.name).join(' / ')}',
+                                    tr('已定位至家庭成员：{0}', [matchingMembers.map((m) => m.name).join(' / ')]),
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: colorScheme.onSurface,
@@ -407,7 +408,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '已为您呈现 ${currentStage.codeLabel} 核心生理特征、专属选品与避坑红线',
+                                    tr('已为您呈现 {0} 核心生理特征、专属选品与避坑红线', [currentStage.codeLabel]),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: colorScheme.outline,
                                       fontSize: 11,
@@ -425,7 +426,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                               child: FilledButton.tonalIcon(
                                 icon: const Icon(Icons.medical_services_outlined,
                                     size: 15),
-                                label: const Text('体检路线与待办'),
+                                label: Text(tr('体检路线与待办')),
                                 onPressed: () => _showCheckupRoutes(
                                     context, activeMember, currentStage),
                               ),
@@ -434,7 +435,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                             Expanded(
                               child: FilledButton.tonalIcon(
                                 icon: const Icon(Icons.share_outlined, size: 15),
-                                label: const Text('导出避坑清单'),
+                                label: Text(tr('导出避坑清单')),
                                 onPressed: () => _exportChecklist(
                                     context, activeMember, currentStage),
                               ),
@@ -483,7 +484,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '生命周期专属选品、生理特点与避坑红线',
+                                    tr('生命周期专属选品、生理特点与避坑红线'),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: colorScheme.outline,
                                     ),
@@ -500,7 +501,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.medical_services_outlined,
                                     size: 14),
-                                label: const Text('推荐体检项目'),
+                                label: Text(tr('推荐体检项目')),
                                 onPressed: () => _showCheckupRoutes(
                                     context, null, currentStage),
                               ),
@@ -509,7 +510,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.share_outlined, size: 14),
-                                label: const Text('导出避坑清单'),
+                                label: Text(tr('导出避坑清单')),
                                 onPressed: () => _exportChecklist(
                                     context, null, currentStage),
                               ),
@@ -544,7 +545,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                                 color: colorScheme.error, size: 20),
                             const SizedBox(width: 6),
                             Text(
-                              '该阶段核心安全红线',
+                              tr('该阶段核心安全红线'),
                               style: theme.textTheme.titleSmall?.copyWith(
                                 color: colorScheme.error,
                                 fontWeight: FontWeight.bold,
@@ -564,7 +565,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                                         size: 14, color: colorScheme.error),
                                     const SizedBox(width: 2),
                                     Text(
-                                      '导出',
+                                      tr('导出'),
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: colorScheme.error,
@@ -647,7 +648,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                   size: 17, color: colorScheme.primary),
               const SizedBox(width: 6),
               Text(
-                '家庭成员画像',
+                tr('家庭成员画像'),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurface,
@@ -661,7 +662,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '一键直达',
+                  tr('一键直达'),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -671,7 +672,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
               ),
               const Spacer(),
               Text(
-                '点击快速定位阶段',
+                tr('点击快速定位阶段'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.outline,
                   fontSize: 11,
@@ -811,7 +812,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
             ),
             const SizedBox(width: 6),
             Text(
-              '添加成员',
+              tr('添加成员'),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.primary,
                 fontWeight: FontWeight.w600,
@@ -835,11 +836,11 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
           builder: (ctx, setDialogState) {
             final theme = Theme.of(ctx);
             return AlertDialog(
-              title: const Row(
+              title: Row(
                 children: [
                   Icon(Icons.person_add_rounded),
                   SizedBox(width: 8),
-                  Text('添加家庭成员画像'),
+                  Text(tr('添加家庭成员画像')),
                 ],
               ),
               content: SingleChildScrollView(
@@ -849,24 +850,24 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                   children: [
                     TextField(
                       controller: nameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: '成员称呼',
-                        hintText: '如：妈妈、妻子、二宝、外公',
+                      decoration: InputDecoration(
+                        labelText: tr('成员称呼'),
+                        hintText: tr('如：妈妈、妻子、二宝、外公'),
                         isDense: true,
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: roleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: '角色 / 备注 (选填)',
-                        hintText: '如：备孕中、高血压老人、学龄儿童',
+                      decoration: InputDecoration(
+                        labelText: tr('角色 / 备注 (选填)'),
+                        hintText: tr('如：备孕中、高血压老人、学龄儿童'),
                         isDense: true,
                       ),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      '对应人生阶段',
+                      tr('对应人生阶段'),
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -903,7 +904,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogCtx),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   onPressed: () {
@@ -926,7 +927,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                     });
                     Navigator.pop(dialogCtx);
                   },
-                  child: const Text('添加'),
+                  child: Text(tr('添加')),
                 ),
               ],
             );
@@ -973,7 +974,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                 const SizedBox(height: 16),
                 ListTile(
                   leading: const Icon(Icons.arrow_forward),
-                  title: const Text('立即定位到该阶段'),
+                  title: Text(tr('立即定位到该阶段')),
                   onTap: () {
                     Navigator.pop(ctx);
                     _selectMember(member);
@@ -983,7 +984,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                   ListTile(
                     leading:
                         const Icon(Icons.delete_outline, color: Colors.red),
-                    title: const Text('删除此成员画像',
+                    title: Text(tr('删除此成员画像'),
                         style: TextStyle(color: Colors.red)),
                     onTap: () {
                       setState(() {
@@ -1031,7 +1032,7 @@ class _StageSectionCardState extends State<_StageSectionCard> {
     showLifecycleDetailSheet(
       context,
       title: subsection.title,
-      sourceBadge: '人生阶段 · ${widget.stageLabel}',
+      sourceBadge: tr('人生阶段 · {0}', [widget.stageLabel]),
       details: details,
     );
   }
@@ -1070,7 +1071,7 @@ class _StageSectionCardState extends State<_StageSectionCard> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '查看与复制详情',
+                    tooltip: tr('查看与复制详情'),
                     icon: const Icon(Icons.open_in_new, size: 18),
                     visualDensity: VisualDensity.compact,
                     onPressed: _openDetailSheet,

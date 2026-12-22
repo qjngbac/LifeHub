@@ -8,6 +8,7 @@ import 'package:lifehub/features/attachment/presentation/attachment_panel.dart';
 import 'package:lifehub/features/location/data/location_repository.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class LocationsPage extends ConsumerStatefulWidget {
   const LocationsPage({super.key});
@@ -24,11 +25,11 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
     ref.watch(refreshProvider);
     final repository = LocationRepository(ref.read(databaseProvider));
     return Scaffold(
-      appBar: AppBar(title: const Text('地点')),
+      appBar: AppBar(title: Text(tr('地点'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _create(context, ref, repository),
         icon: const Icon(Icons.add_location_alt_outlined),
-        label: const Text('添加地点'),
+        label: Text(tr('添加地点')),
       ),
       body: Column(
         children: [
@@ -40,7 +41,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                 for (final type in ['ALL', ...LocationType.values]) ...[
                   ChoiceChip(
                     showCheckmark: false,
-                    label: Text(type == 'ALL' ? '全部' : _typeLabel(type)),
+                    label: Text(type == 'ALL' ? tr('全部') : _typeLabel(type)),
                     selected: _filterType == type,
                     onSelected: (selected) {
                       if (selected) setState(() => _filterType = type);
@@ -79,12 +80,12 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            _filterType == 'ALL' ? '暂无地点' : '该分类下暂无地点',
+                            _filterType == 'ALL' ? tr('暂无地点') : tr('该分类下暂无地点'),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            '点击右下角按钮添加，支持剪贴板智能识别',
+                            tr('点击右下角按钮添加，支持剪贴板智能识别'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Theme.of(context)
@@ -212,25 +213,25 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                                   padding: const EdgeInsets.all(16),
                                   children: [
                                     ListTile(
-                                      title: const Text('类型'),
+                                      title: Text(tr('类型')),
                                       subtitle: Text(
                                           _typeLabel(location.locationType)),
                                     ),
                                     if (location.address != null)
                                       ListTile(
-                                        title: const Text('地址'),
+                                        title: Text(tr('地址')),
                                         subtitle: SelectableText(
                                             location.address!),
                                       ),
                                     if (location.latitude != null)
                                       ListTile(
-                                        title: const Text('坐标'),
+                                        title: Text(tr('坐标')),
                                         subtitle: SelectableText(
                                             '${location.latitude}, ${location.longitude}'),
                                       ),
                                     if (location.notes != null)
                                       ListTile(
-                                        title: const Text('备注'),
+                                        title: Text(tr('备注')),
                                         subtitle: Text(location.notes!),
                                       ),
                                     EntityRelationsPanel(
@@ -256,14 +257,14 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                                 IconButton(
                                   icon: const Icon(Icons.copy_outlined,
                                       size: 18),
-                                  tooltip: '复制地址',
+                                  tooltip: tr('复制地址'),
                                   onPressed: () {
                                     Clipboard.setData(
                                       ClipboardData(text: location.address!),
                                     );
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                          content: Text('地址已复制到剪贴板')),
+                                      SnackBar(
+                                          content: Text(tr('地址已复制到剪贴板'))),
                                     );
                                   },
                                 ),
@@ -279,14 +280,14 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                                   }
                                   ref.read(refreshProvider.notifier).state++;
                                 },
-                                itemBuilder: (_) => const [
+                                itemBuilder: (_) => [
                                   PopupMenuItem(
-                                      value: 'edit', child: Text('编辑')),
+                                      value: 'edit', child: Text(tr('编辑'))),
                                   PopupMenuItem(
-                                      value: 'archive', child: Text('归档')),
+                                      value: 'archive', child: Text(tr('归档'))),
                                   PopupMenuItem(
                                     value: 'delete',
-                                    child: Text('删除',
+                                    child: Text(tr('删除'),
                                         style: TextStyle(color: Colors.red)),
                                   ),
                                 ],
@@ -318,7 +319,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
           builder: (context, setLocal) => KeyboardSafeFormDialog(
-                title: const Text('添加地点'),
+                title: Text(tr('添加地点')),
                 body: Column(mainAxisSize: MainAxisSize.min, children: [
                   Container(
                     margin: const EdgeInsets.only(bottom: 12),
@@ -346,7 +347,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                                 color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 6),
                             Text(
-                              '智能文本识别',
+                              tr('智能文本识别'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -389,7 +390,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                               icon: const Icon(
                                   Icons.content_paste_go_outlined,
                                   size: 16),
-                              label: const Text('从文本填充',
+                              label: Text(tr('从文本填充'),
                                   style: TextStyle(fontSize: 12)),
                             ),
                           ],
@@ -398,10 +399,10 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                           controller: sharedText,
                           minLines: 1,
                           maxLines: 3,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             isDense: true,
-                            labelText: '粘贴分享文本（可选）',
-                            hintText: '例如地图或聊天中复制的地点名称和地址',
+                            labelText: tr('粘贴分享文本（可选）'),
+                            hintText: tr('例如地图或聊天中复制的地点名称和地址'),
                           ),
                         ),
                       ],
@@ -409,10 +410,10 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                   ),
                   TextField(
                       controller: name,
-                      decoration: const InputDecoration(labelText: '名称')),
+                      decoration: InputDecoration(labelText: tr('名称'))),
                   DropdownButtonFormField<String>(
                     initialValue: type,
-                    decoration: const InputDecoration(labelText: '类型'),
+                    decoration: InputDecoration(labelText: tr('类型')),
                     items: LocationType.values
                         .map((value) => DropdownMenuItem(
                             value: value, child: Text(_typeLabel(value))))
@@ -421,18 +422,18 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                   ),
                   TextField(
                       controller: address,
-                      decoration: const InputDecoration(labelText: '地址')),
+                      decoration: InputDecoration(labelText: tr('地址'))),
                   TextField(
                       controller: notes,
-                      decoration: const InputDecoration(labelText: '备注')),
+                      decoration: InputDecoration(labelText: tr('备注'))),
                 ]),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('取消')),
+                      child: Text(tr('取消'))),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('保存')),
+                      child: Text(tr('保存'))),
                 ],
               )),
     );
@@ -468,17 +469,17 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => KeyboardSafeFormDialog(
-          title: const Text('编辑地点'),
+          title: Text(tr('编辑地点')),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: name,
-                decoration: const InputDecoration(labelText: '名称'),
+                decoration: InputDecoration(labelText: tr('名称')),
               ),
               DropdownButtonFormField<String>(
                 initialValue: type,
-                decoration: const InputDecoration(labelText: '类型'),
+                decoration: InputDecoration(labelText: tr('类型')),
                 items: LocationType.values
                     .map((value) => DropdownMenuItem(
                           value: value,
@@ -489,22 +490,22 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
               ),
               TextField(
                 controller: address,
-                decoration: const InputDecoration(labelText: '地址'),
+                decoration: InputDecoration(labelText: tr('地址')),
               ),
               TextField(
                 controller: notes,
-                decoration: const InputDecoration(labelText: '备注'),
+                decoration: InputDecoration(labelText: tr('备注')),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -525,13 +526,13 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
 }
 
 String _typeLabel(String value) => switch (value) {
-      LocationType.home => '住所',
-      LocationType.school => '学校',
-      LocationType.work => '工作地',
-      LocationType.scenic => '景点',
-      LocationType.restaurant => '餐厅',
-      LocationType.transport => '交通',
-      _ => '地点',
+      LocationType.home => tr('住所'),
+      LocationType.school => tr('学校'),
+      LocationType.work => tr('工作地'),
+      LocationType.scenic => tr('景点'),
+      LocationType.restaurant => tr('餐厅'),
+      LocationType.transport => tr('交通'),
+      _ => tr('地点'),
     };
 
 IconData _typeIcon(String value) => switch (value) {

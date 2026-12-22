@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/weather/data/china_cities_data.dart';
 import 'package:lifehub/features/weather/domain/weather_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 export 'package:lifehub/features/weather/domain/weather_models.dart';
 
@@ -44,7 +45,7 @@ class WeatherRepository {
     return WeatherLocationDraft(
       name: name?.trim().isNotEmpty == true
           ? name!.trim()
-          : '当前位置 ${latitude.toStringAsFixed(2)}, ${longitude.toStringAsFixed(2)}',
+          : tr('当前位置 {0}, {1}', [latitude.toStringAsFixed(2), longitude.toStringAsFixed(2)]),
       country: country,
       admin1: admin1,
       admin2: admin2,
@@ -74,7 +75,7 @@ class WeatherRepository {
           await _client.get(uri).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
         if (localMatches.isEmpty) {
-          throw StateError('天气地区查询失败（${response.statusCode}）');
+          throw StateError(tr('天气地区查询失败（{0}）', [response.statusCode]));
         }
       } else {
         final root = jsonDecode(response.body) as Map<String, dynamic>;

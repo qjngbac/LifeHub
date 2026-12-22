@@ -9,6 +9,7 @@ import 'package:lifehub/features/parcel/domain/parcel_text_parser.dart';
 import 'package:lifehub/features/parcel/presentation/parcel_detail_page.dart';
 import 'package:lifehub/features/parcel/presentation/parcel_form_style.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ParcelsPage extends ConsumerStatefulWidget {
   const ParcelsPage({super.key});
@@ -28,7 +29,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('快递与取件'),
+        title: Text(tr('快递与取件')),
         actions: [
           FutureBuilder<List<ParcelEntry>>(
             key: ValueKey('actions-$revision'),
@@ -38,7 +39,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
               if (pending.isEmpty) return const SizedBox.shrink();
               return TextButton.icon(
                 icon: const Icon(Icons.done_all, size: 18),
-                label: Text('全部已取(${pending.length})'),
+                label: Text(tr('全部已取({0})', [pending.length])),
                 onPressed: () => _markAllCollected(repository, pending.length),
               );
             },
@@ -48,14 +49,14 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(repository),
         icon: const Icon(Icons.add),
-        label: const Text('快递'),
+        label: Text(tr('快递')),
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: SearchBar(
-              hintText: '搜索物品、单号或取件码',
+              hintText: tr('搜索物品、单号或取件码'),
               leading: const Icon(Icons.search),
               onChanged: (value) => setState(() => query = value),
             ),
@@ -121,7 +122,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                '有 $readyCount 个包裹等待取件',
+                                tr('有 {0} 个包裹等待取件', [readyCount]),
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: theme.colorScheme.primary,
@@ -136,7 +137,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                               ),
                               onPressed: () =>
                                   _markAllCollected(repository, readyCount),
-                              child: const Text('全部已取'),
+                              child: Text(tr('全部已取')),
                             ),
                           ],
                         ),
@@ -184,12 +185,12 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
           .length,
     };
 
-    final filters = const [
-      ('ALL', '全部'),
-      ('READY', '待取件'),
-      ('IN_TRANSIT', '运输中'),
-      ('COLLECTED', '已完成'),
-      ('RETURNED', '已退回'),
+    final filters = [
+      ('ALL', tr('全部')),
+      ('READY', tr('待取件')),
+      ('IN_TRANSIT', tr('运输中')),
+      ('COLLECTED', tr('已完成')),
+      ('RETURNED', tr('已退回')),
     ];
 
     return SingleChildScrollView(
@@ -348,7 +349,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                                         ..hideCurrentSnackBar()
                                         ..showSnackBar(
                                           SnackBar(
-                                            content: Text('已复制单号: $tracking'),
+                                            content: Text(tr('已复制单号: {0}', [tracking])),
                                             duration:
                                                 const Duration(seconds: 1),
                                           ),
@@ -398,8 +399,8 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                         if (mounted) setState(() => revision++);
                       },
                       child: Text(row.status == ParcelStatus.inTransit.dbValue
-                          ? '到达取件点'
-                          : '取件'),
+                          ? tr('到达取件点')
+                          : tr('取件')),
                     )
                   else
                     Padding(
@@ -457,7 +458,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
-              content: Text('已复制取件码: $code'),
+              content: Text(tr('已复制取件码: {0}', [code])),
               duration: const Duration(seconds: 1),
             ),
           );
@@ -491,7 +492,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
             ),
             const SizedBox(width: 6),
             Text(
-              '取件码',
+              tr('取件码'),
               style: TextStyle(
                 fontSize: isReady ? 12 : 11,
                 fontWeight: FontWeight.w600,
@@ -534,16 +535,16 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('全部标记已取'),
-        content: Text('确定将当前全部 $count 个待取件包裹标记为“已取件”吗？'),
+        title: Text(tr('全部标记已取')),
+        content: Text(tr('确定将当前全部 {0} 个待取件包裹标记为“已取件”吗？', [count])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('确定'),
+            child: Text(tr('确定')),
           ),
         ],
       ),
@@ -565,7 +566,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
     setState(() => revision++);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('已添加「${draft.title}」')));
+      ..showSnackBar(SnackBar(content: Text(tr('已添加「{0}」', [draft.title]))));
   }
 }
 
@@ -598,10 +599,10 @@ class _EmptyState extends StatelessWidget {
                 color: theme.colorScheme.outlineVariant,
               ),
               const SizedBox(height: 14),
-              Text('还没有快递记录', style: theme.textTheme.titleMedium),
+              Text(tr('还没有快递记录'), style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               Text(
-                '添加后可按“运输中 → 待取件 → 已取件”更新状态',
+                tr('添加后可按“运输中 → 待取件 → 已取件”更新状态'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.outline,
@@ -612,7 +613,7 @@ class _EmptyState extends StatelessWidget {
               FilledButton.tonalIcon(
                 onPressed: onAdd,
                 icon: const Icon(Icons.add),
-                label: const Text('立即添加'),
+                label: Text(tr('立即添加')),
               ),
             ],
           ),
@@ -631,10 +632,10 @@ class _EmptyState extends StatelessWidget {
               color: theme.colorScheme.outlineVariant,
             ),
             const SizedBox(height: 14),
-            Text('没有相关的快递记录', style: theme.textTheme.titleMedium),
+            Text(tr('没有相关的快递记录'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              filter == 'READY' ? '当前没有待取件的包裹' : '换个筛选条件看看',
+              filter == 'READY' ? tr('当前没有待取件的包裹') : tr('换个筛选条件看看'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
@@ -644,7 +645,7 @@ class _EmptyState extends StatelessWidget {
             FilledButton.tonalIcon(
               onPressed: onClearFilter,
               icon: const Icon(Icons.visibility_outlined),
-              label: const Text('查看全部'),
+              label: Text(tr('查看全部')),
             ),
           ],
         ),
@@ -678,7 +679,7 @@ Future<ParcelDraft?> showParcelForm(
     barrierDismissible: false,
     builder: (context) => StatefulBuilder(
       builder: (context, setDialogState) => KeyboardSafeFormDialog(
-        title: Text(current == null ? '添加快递' : '编辑快递'),
+        title: Text(current == null ? tr('添加快递') : tr('编辑快递')),
         body: Form(
           key: formKey,
           child: Column(
@@ -694,7 +695,7 @@ Future<ParcelDraft?> showParcelForm(
                       ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()
                         ..showSnackBar(
-                          const SnackBar(content: Text('剪贴板中没有内容')),
+                          SnackBar(content: Text(tr('剪贴板中没有内容'))),
                         );
                     }
                     return;
@@ -715,7 +716,7 @@ Future<ParcelDraft?> showParcelForm(
                       carrier.text = parsed.carrier!;
                     }
                     if (title.text.trim().isEmpty) {
-                      title.text = '${parsed.carrier ?? '包裹'}快递';
+                      title.text = tr('{0}快递', [parsed.carrier ?? tr('包裹')]);
                     }
                     if (parsed.station != null && info.text.trim().isEmpty) {
                       info.text = parsed.station!;
@@ -729,23 +730,23 @@ Future<ParcelDraft?> showParcelForm(
                       ..showSnackBar(
                         SnackBar(
                           content: Text(hasFound
-                              ? '已自动识别：${parsed.carrier ?? '快递'}${parsed.pickupCode != null ? ' · 取件码 ${parsed.pickupCode}' : ''}'
-                              : '已将剪贴板内容填入备注'),
+                              ? tr('已自动识别：{0}{1}', [parsed.carrier ?? tr('快递'), parsed.pickupCode != null ? tr(' · 取件码 {0}', [parsed.pickupCode]) : ''])
+                              : tr('已将剪贴板内容填入备注')),
                           duration: const Duration(seconds: 2),
                         ),
                       );
                   }
                 },
                 icon: const Icon(Icons.content_paste),
-                label: const Text('从剪贴板智能识别取件码 / 单号'),
+                label: Text(tr('从剪贴板智能识别取件码 / 单号')),
               ),
-              const ParcelSectionLabel('物品'),
+              ParcelSectionLabel(tr('物品')),
               TextFormField(
                 controller: title,
                 autofocus: true,
-                decoration: parcelFieldDecoration(context, label: '物品名称'),
+                decoration: parcelFieldDecoration(context, label: tr('物品名称')),
                 validator: (value) =>
-                    (value ?? '').trim().isEmpty ? '请输入物品名称' : null,
+                    (value ?? '').trim().isEmpty ? tr('请输入物品名称') : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -754,17 +755,17 @@ Future<ParcelDraft?> showParcelForm(
                 maxLines: null,
                 decoration: parcelFieldDecoration(
                   context,
-                  label: '物品信息 / 驿站地址',
-                  hint: '选填，例如“顺丰到付”或“北门菜鸟驿站”',
+                  label: tr('物品信息 / 驿站地址'),
+                  hint: tr('选填，例如“顺丰到付”或“北门菜鸟驿站”'),
                 ),
               ),
-              const ParcelSectionLabel('物流'),
+              ParcelSectionLabel(tr('物流')),
               TextFormField(
                 controller: carrier,
                 decoration: parcelFieldDecoration(
                   context,
-                  label: '快递公司 / 驿站',
-                  hint: '选填，例如 顺丰 / 菜鸟驿站 / 丰巢',
+                  label: tr('快递公司 / 驿站'),
+                  hint: tr('选填，例如 顺丰 / 菜鸟驿站 / 丰巢'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -772,8 +773,8 @@ Future<ParcelDraft?> showParcelForm(
                 controller: tracking,
                 decoration: parcelFieldDecoration(
                   context,
-                  label: '快递单号',
-                  hint: '选填，查件投诉会用到',
+                  label: tr('快递单号'),
+                  hint: tr('选填，查件投诉会用到'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -781,30 +782,30 @@ Future<ParcelDraft?> showParcelForm(
                 controller: code,
                 decoration: parcelFieldDecoration(
                   context,
-                  label: '取件码',
-                  hint: '选填，例如 3-2-104 或 882910',
+                  label: tr('取件码'),
+                  hint: tr('选填，例如 3-2-104 或 882910'),
                 ),
               ),
-              const ParcelSectionLabel('状态与期限'),
+              ParcelSectionLabel(tr('状态与期限')),
               DropdownButtonFormField<ParcelStatus>(
                 initialValue: status,
-                decoration: parcelFieldDecoration(context, label: '状态'),
-                items: const [
+                decoration: parcelFieldDecoration(context, label: tr('状态')),
+                items: [
                   DropdownMenuItem(
                     value: ParcelStatus.inTransit,
-                    child: Text('运输中'),
+                    child: Text(tr('运输中')),
                   ),
                   DropdownMenuItem(
                     value: ParcelStatus.ready,
-                    child: Text('待取件'),
+                    child: Text(tr('待取件')),
                   ),
                   DropdownMenuItem(
                     value: ParcelStatus.collected,
-                    child: Text('已取件'),
+                    child: Text(tr('已取件')),
                   ),
                   DropdownMenuItem(
                     value: ParcelStatus.returned,
-                    child: Text('已退回'),
+                    child: Text(tr('已退回')),
                   ),
                 ],
                 onChanged: (value) =>
@@ -812,7 +813,7 @@ Future<ParcelDraft?> showParcelForm(
               ),
               const SizedBox(height: 12),
               ParcelDeadlineField(
-                label: '取件截止（可选）',
+                label: tr('取件截止（可选）'),
                 value: deadline,
                 onChanged: (value) => setDialogState(() => deadline = value),
               ),
@@ -822,7 +823,7 @@ Future<ParcelDraft?> showParcelForm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () {
@@ -840,7 +841,7 @@ Future<ParcelDraft?> showParcelForm(
                 ),
               );
             },
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -856,9 +857,9 @@ Future<ParcelDraft?> showParcelForm(
 
 String parcelStatusLabel(String value) => _status(value);
 String _status(String value) => switch (value) {
-      'IN_TRANSIT' => '运输中',
-      'READY' => '待取件',
-      'COLLECTED' => '已取件',
-      'RETURNED' => '已退回',
-      _ => '已归档'
+      'IN_TRANSIT' => tr('运输中'),
+      'READY' => tr('待取件'),
+      'COLLECTED' => tr('已取件'),
+      'RETURNED' => tr('已退回'),
+      _ => tr('已归档')
     };

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 void showLifecycleDetailSheet(
   BuildContext context, {
@@ -76,7 +77,7 @@ void showLifecycleDetailSheet(
                     ),
                   ),
                   IconButton.filledTonal(
-                    tooltip: '复制内容',
+                    tooltip: tr('复制内容'),
                     icon: const Icon(Icons.copy, size: 18),
                     onPressed: () async {
                       final textToCopy =
@@ -84,8 +85,8 @@ void showLifecycleDetailSheet(
                       await Clipboard.setData(ClipboardData(text: textToCopy));
                       if (ctx.mounted) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text('已复制要点至剪贴板'),
+                          SnackBar(
+                            content: Text(tr('已复制要点至剪贴板')),
                             duration: Duration(seconds: 2),
                           ),
                         );

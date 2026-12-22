@@ -10,6 +10,7 @@ import 'package:lifehub/features/media/presentation/media_editors.dart';
 import 'package:lifehub/features/media/presentation/media_entry_page.dart';
 import 'package:lifehub/features/media/presentation/media_series_page.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MediaHomePage extends ConsumerStatefulWidget {
   const MediaHomePage({super.key});
@@ -25,17 +26,17 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('影视进度')),
+        appBar: AppBar(title: Text(tr('影视进度'))),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _add,
           icon: const Icon(Icons.add),
-          label: const Text('添加影视'),
+          label: Text(tr('添加影视')),
         ),
         body: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SearchBar(
-              hintText: '只搜索本模块的系列、作品和备注',
+              hintText: tr('只搜索本模块的系列、作品和备注'),
               leading: const Icon(Icons.search),
               onChanged: (value) => setState(() => query = value),
             ),
@@ -66,19 +67,19 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                 const Icon(Icons.movie_creation_outlined,
                                     size: 64),
                                 const SizedBox(height: 16),
-                                Text('还没有影视记录',
+                                Text(tr('还没有影视记录'),
                                     style: Theme.of(context)
                                         .textTheme
                                         .headlineSmall),
                                 const SizedBox(height: 8),
-                                const Text(
-                                  '添加正在看的电视剧、动漫或电影，\n下次就不会忘记看到哪里。',
+                                Text(
+                                  tr('添加正在看的电视剧、动漫或电影，\n下次就不会忘记看到哪里。'),
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: 16),
                                 FilledButton(
                                   onPressed: _add,
-                                  child: const Text('添加第一项'),
+                                  child: Text(tr('添加第一项')),
                                 ),
                               ],
                             ),
@@ -90,13 +91,13 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                         children: [
                           if (data.continuing.isNotEmpty) ...[
                             _SectionTitle(
-                              '继续观看',
+                              tr('继续观看'),
                               action: data.continuing.length > 5
                                   ? TextButton(
                                       onPressed: () => _openLibrary(
                                         status: MediaWatchStatus.watching,
                                       ),
-                                      child: const Text('全部 >'),
+                                      child: Text(tr('全部 >')),
                                     )
                                   : null,
                             ),
@@ -108,7 +109,7 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                 onChanged: _refresh,
                               ),
                           ],
-                          const _SectionTitle('按状态查看'),
+                          _SectionTitle(tr('按状态查看')),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -130,7 +131,7 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                     ))
                                 .toList(),
                           ),
-                          const _SectionTitle('分类'),
+                          _SectionTitle(tr('分类')),
                           GridView.count(
                             crossAxisCount: 3,
                             crossAxisSpacing: 10,
@@ -157,7 +158,7 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                 .toList(),
                           ),
                           if (data.recent.isNotEmpty) ...[
-                            const _SectionTitle('最近观看'),
+                            _SectionTitle(tr('最近观看')),
                             for (final entry in data.recent.take(10))
                               Card(
                                 elevation: 0,
@@ -327,18 +328,18 @@ class _SearchResults extends StatelessWidget {
           }
           final results = snapshot.data!;
           if (results.isEmpty) {
-            return const Center(child: Text('没有找到相关影视记录'));
+            return Center(child: Text(tr('没有找到相关影视记录')));
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
             children: [
-              const _SectionTitle('模块内搜索结果'),
+              _SectionTitle(tr('模块内搜索结果')),
               for (final result in results)
                 Card(
                   child: ListTile(
                     leading: Icon(_categoryIcon(result.category)),
                     title: Text(result.title),
-                    subtitle: Text(result.isSeries ? '系列' : '作品'),
+                    subtitle: Text(result.isSeries ? tr('系列') : tr('作品')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () async {
                       final entry = result.isSeries
@@ -590,7 +591,7 @@ class _ContinueCard extends StatelessWidget {
                               const SizedBox(width: 3),
                               Flexible(
                                 child: Text(
-                                  '下一集：第 $next 集',
+                                  tr('下一集：第 {0} 集', [next]),
                                   style: TextStyle(
                                     color:
                                         Theme.of(context).colorScheme.primary,
@@ -645,7 +646,7 @@ class _ContinueCard extends StatelessWidget {
                                 entry.id, value);
                             onChanged();
                           },
-                          child: const Text('修改进度'),
+                          child: Text(tr('修改进度')),
                         ),
                         const Spacer(),
                         FilledButton(
@@ -666,13 +667,13 @@ class _ContinueCard extends StatelessWidget {
                                       ..hideCurrentSnackBar()
                                       ..showSnackBar(SnackBar(
                                         content: Text(
-                                          '已完成《${entry.title}》；下一项：${following.title}',
+                                          tr('已完成《{0}》；下一项：{1}', [entry.title, following.title]),
                                         ),
                                       ));
                                   }
                                   onChanged();
                                 },
-                          child: Text(next == null ? '已看完' : '看完第 $next 集'),
+                          child: Text(next == null ? tr('已看完') : tr('看完第 {0} 集', [next])),
                         ),
                       ],
                     ),
@@ -769,7 +770,7 @@ class _CategoryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$seriesCount 个系列 · $entryCount 项',
+                      tr('{0} 个系列 · {1} 项', [seriesCount, entryCount]),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context)
                                 .colorScheme

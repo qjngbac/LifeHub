@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 class ListWithStats {
   const ListWithStats({
     required this.list,
@@ -22,17 +23,17 @@ class ListRepository {
 
   final AppDatabase _database;
 
-  static const templates = <String, List<String>>{
-    '购物': ['蔬菜', '水果', '日用品'],
-    '逛街': ['购物预算', '优惠券', '想买清单', '环保袋'],
-    '每周采购': ['主食', '蔬果', '乳制品', '清洁用品'],
-    '旅行': ['证件', '充电器', '换洗衣物'],
-    '露营装备': ['帐篷', '睡袋', '照明', '饮用水'],
-    '搬家': ['打包箱', '胶带', '地址变更'],
-    '面试准备': ['简历', '作品集', '路线确认'],
-    '新生开学': ['录取材料', '宿舍用品', '校园卡', '课程安排'],
-    '健身包': ['运动鞋', '毛巾', '水杯', '替换衣物'],
-    '看病准备': ['身份证', '医保卡', '既往病历', '用药记录'],
+  static final templates = <String, List<String>>{
+    '购物': [tr('蔬菜'), tr('水果'), tr('日用品')],
+    '逛街': [tr('购物预算'), tr('优惠券'), tr('想买清单'), tr('环保袋')],
+    '每周采购': [tr('主食'), tr('蔬果'), tr('乳制品'), tr('清洁用品')],
+    '旅行': [tr('证件'), tr('充电器'), tr('换洗衣物')],
+    '露营装备': [tr('帐篷'), tr('睡袋'), tr('照明'), tr('饮用水')],
+    '搬家': [tr('打包箱'), tr('胶带'), tr('地址变更')],
+    '面试准备': [tr('简历'), tr('作品集'), tr('路线确认')],
+    '新生开学': [tr('录取材料'), tr('宿舍用品'), tr('校园卡'), tr('课程安排')],
+    '健身包': [tr('运动鞋'), tr('毛巾'), tr('水杯'), tr('替换衣物')],
+    '看病准备': [tr('身份证'), tr('医保卡'), tr('既往病历'), tr('用药记录')],
   };
 
   Future<ListEntry> createList(String title, {String? projectId}) async {

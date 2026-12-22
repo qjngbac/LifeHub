@@ -1,5 +1,6 @@
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/core/time/time_zone_resolver.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 abstract final class MatchStatuses {
   static const scheduled = 'SCHEDULED';
@@ -111,20 +112,20 @@ class MatchDraft {
       }
     }
 
-    requiredText(sportType, 'MISSING_SPORT', '运动类型');
-    requiredText(competition, 'MISSING_COMPETITION', '赛事');
-    requiredText(participantA, 'MISSING_PARTICIPANT_A', '参赛方A');
-    requiredText(participantB, 'MISSING_PARTICIPANT_B', '参赛方B');
+    requiredText(sportType, 'MISSING_SPORT', tr('运动类型'));
+    requiredText(competition, 'MISSING_COMPETITION', tr('赛事'));
+    requiredText(participantA, 'MISSING_PARTICIPANT_A', tr('参赛方A'));
+    requiredText(participantB, 'MISSING_PARTICIPANT_B', tr('参赛方B'));
     if (!MatchStatuses.values.contains(status)) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'INVALID_STATUS',
-        message: '比赛状态无效。',
+        message: tr('比赛状态无效。'),
       ));
     }
     if (matchDate == null) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'MISSING_DATE',
-        message: '比赛日期不能为空。',
+        message: tr('比赛日期不能为空。'),
       ));
     }
 
@@ -133,65 +134,65 @@ class MatchDraft {
         status == MatchStatuses.pendingResult;
     if (needsSchedule) {
       if (startAt == null) {
-        issues.add(const MatchImportIssue(
+        issues.add(MatchImportIssue(
           code: 'MISSING_START',
-          message: '未来比赛需要开始时间。',
+          message: tr('未来比赛需要开始时间。'),
         ));
       }
       if (timezoneId == null || timezoneId!.trim().isEmpty) {
-        issues.add(const MatchImportIssue(
+        issues.add(MatchImportIssue(
           code: 'MISSING_TIMEZONE',
-          message: '未来比赛需要时区。',
+          message: tr('未来比赛需要时区。'),
         ));
       }
     }
     if (timezoneId != null &&
         timezoneId!.trim().isNotEmpty &&
         !TimeZoneResolver.isValid(timezoneId!)) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'INVALID_TIMEZONE',
-        message: '比赛时区无效。',
+        message: tr('比赛时区无效。'),
       ));
     }
     if (scoreA == null && scoreB != null || scoreA != null && scoreB == null) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'INCOMPLETE_SCORE',
-        message: '比分必须同时填写双方。',
+        message: tr('比分必须同时填写双方。'),
       ));
     }
     if (scoreA != null && scoreA! < 0 || scoreB != null && scoreB! < 0) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'INVALID_SCORE',
-        message: '比分不能为负数。',
+        message: tr('比分不能为负数。'),
       ));
     }
     if (isHistorical &&
         scoreA == null &&
         scoreB == null &&
         (scoreDetail == null || scoreDetail!.trim().isEmpty)) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'MISSING_RESULT',
-        message: '已结束比赛需要比分或结果说明。',
+        message: tr('已结束比赛需要比分或结果说明。'),
       ));
     }
     if (startAt != null && timezoneId != null && timezoneId!.trim().isEmpty) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'MISSING_TIMEZONE',
-        message: '开始时间对应的时区不能为空。',
+        message: tr('开始时间对应的时区不能为空。'),
       ));
     }
     if (matchDate != null && DateKeys.toLocalDateKey(matchDate!) < 10000101) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'INVALID_DATE',
-        message: '比赛日期无效。',
+        message: tr('比赛日期无效。'),
       ));
     }
     // Keep this check deliberately informational: imported historical data may
     // legitimately be older than the current clock.
     if (startAt != null && !isHistorical && startAt!.isBefore(now)) {
-      issues.add(const MatchImportIssue(
+      issues.add(MatchImportIssue(
         code: 'PAST_SCHEDULED',
-        message: '开始时间已经过去，请确认比赛是否需要补录结果。',
+        message: tr('开始时间已经过去，请确认比赛是否需要补录结果。'),
         severity: MatchIssueSeverity.warning,
       ));
     }

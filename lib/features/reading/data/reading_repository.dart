@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/reading/domain/reading_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ReadingDraft {
   const ReadingDraft({
@@ -40,7 +41,7 @@ class ReadingRepository {
       total: draft.totalProgress,
     );
     if (draft.rating != null && (draft.rating! < 0 || draft.rating! > 10)) {
-      throw RangeError('评分必须在 0 到 10 之间');
+      throw RangeError(tr('评分必须在 0 到 10 之间'));
     }
     return _database
         .into(_database.readingItems)
@@ -76,7 +77,7 @@ class ReadingRepository {
       total: draft.totalProgress,
     );
     if (draft.rating != null && (draft.rating! < 0 || draft.rating! > 10)) {
-      throw RangeError('评分必须在 0 到 10 之间');
+      throw RangeError(tr('评分必须在 0 到 10 之间'));
     }
     final current = await get(id);
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;

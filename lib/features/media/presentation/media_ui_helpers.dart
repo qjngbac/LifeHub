@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/media/data/media_repository.dart';
 import 'package:lifehub/features/media/domain/media_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Color mediaCategoryColor(MediaCategory category) => switch (category) {
       MediaCategory.tv => const Color(0xFF2563EB),
@@ -50,15 +51,15 @@ String formatRelativeDate(DateTime? dateTime) {
   final difference = now.difference(dateTime);
 
   if (difference.inSeconds < 60) {
-    return '刚刚';
+    return tr('刚刚');
   } else if (difference.inMinutes < 60) {
-    return '${difference.inMinutes}分钟前';
+    return tr('{0}分钟前', [difference.inMinutes]);
   } else if (difference.inHours < 24) {
-    return '${difference.inHours}小时前';
+    return tr('{0}小时前', [difference.inHours]);
   } else if (difference.inDays == 1) {
-    return '昨天 ${DateFormat('HH:mm').format(dateTime)}';
+    return tr('昨天 {0}', [DateFormat('HH:mm').format(dateTime)]);
   } else if (difference.inDays < 7) {
-    return '${difference.inDays}天前';
+    return tr('{0}天前', [difference.inDays]);
   } else if (dateTime.year == now.year) {
     return DateFormat('MM-dd HH:mm').format(dateTime);
   } else {
@@ -97,7 +98,7 @@ Future<int?> showEpisodeProgressDialog(
         }
 
         return AlertDialog(
-          title: Text('修改《${entry.title}》进度'),
+          title: Text(tr('修改《{0}》进度', [entry.title])),
           content: Form(
             key: formKey,
             child: Column(
@@ -106,7 +107,7 @@ Future<int?> showEpisodeProgressDialog(
                 Row(
                   children: [
                     IconButton.filledTonal(
-                      tooltip: '后退 1 集',
+                      tooltip: tr('后退 1 集'),
                       icon: const Icon(Icons.remove),
                       onPressed: () => adjust(-1),
                     ),
@@ -120,19 +121,19 @@ Future<int?> showEpisodeProgressDialog(
                             fontSize: 22, fontWeight: FontWeight.bold),
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText: '已看集数',
+                          labelText: tr('已看集数'),
                           helperText: entry.totalEpisodes == null
                               ? null
-                              : '共 ${entry.totalEpisodes} 集',
+                              : tr('共 {0} 集', [entry.totalEpisodes]),
                         ),
                         validator: (value) {
                           final parsed = int.tryParse(value?.trim() ?? '');
                           if (parsed == null || parsed < 0) {
-                            return '请输入不小于 0 的整数';
+                            return tr('请输入不小于 0 的整数');
                           }
                           if (entry.totalEpisodes != null &&
                               parsed > entry.totalEpisodes!) {
-                            return '不能超过总集数';
+                            return tr('不能超过总集数');
                           }
                           return null;
                         },
@@ -140,7 +141,7 @@ Future<int?> showEpisodeProgressDialog(
                     ),
                     const SizedBox(width: 8),
                     IconButton.filledTonal(
-                      tooltip: '前进 1 集',
+                      tooltip: tr('前进 1 集'),
                       icon: const Icon(Icons.add),
                       onPressed: () => adjust(1),
                     ),
@@ -153,12 +154,12 @@ Future<int?> showEpisodeProgressDialog(
                     children: [
                       ActionChip(
                         avatar: const Icon(Icons.first_page, size: 16),
-                        label: const Text('从头开始 (0)'),
+                        label: Text(tr('从头开始 (0)')),
                         onPressed: () => setFixed(0),
                       ),
                       ActionChip(
                         avatar: const Icon(Icons.last_page, size: 16),
-                        label: Text('全部看完 (${entry.totalEpisodes})'),
+                        label: Text(tr('全部看完 ({0})', [entry.totalEpisodes])),
                         onPressed: () => setFixed(entry.totalEpisodes!),
                       ),
                     ],
@@ -170,7 +171,7 @@ Future<int?> showEpisodeProgressDialog(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -179,7 +180,7 @@ Future<int?> showEpisodeProgressDialog(
                       dialogContext, int.parse(controller.text.trim()));
                 }
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         );
@@ -199,9 +200,9 @@ void showDeletedEntryUndo(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text('已删除《${entry.title}》'),
+        content: Text(tr('已删除《{0}》', [entry.title])),
         action: SnackBarAction(
-          label: '撤销',
+          label: tr('撤销'),
           onPressed: () async {
             await repository.restoreEntry(entry.id);
             onRestored();

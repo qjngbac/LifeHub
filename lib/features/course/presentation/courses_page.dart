@@ -12,6 +12,7 @@ import 'package:lifehub/features/course/data/course_repository.dart';
 import 'package:lifehub/features/course/domain/course_selection.dart';
 import 'package:lifehub/features/course/presentation/academic_center_page.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class CoursesPage extends ConsumerStatefulWidget {
   const CoursesPage({super.key});
@@ -31,10 +32,10 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
     final repository = CourseRepository(ref.read(databaseProvider));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('课程表'),
+        title: Text(tr('课程表')),
         actions: [
           IconButton(
-            tooltip: '学业中心',
+            tooltip: tr('学业中心'),
             icon: const Icon(Icons.school_outlined),
             onPressed: () async {
               await Navigator.push(
@@ -50,11 +51,11 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
           ),
           TextButton(
             onPressed: () => setState(() => editing = !editing),
-            child: Text(editing ? '完成' : '编辑'),
+            child: Text(editing ? tr('完成') : tr('编辑')),
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            tooltip: '更多操作',
+            tooltip: tr('更多操作'),
             onSelected: (val) async {
               if (val == 'settings') {
                 final semesters = await repository.semesters();
@@ -66,23 +67,23 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'settings',
                 child: Row(
                   children: [
                     Icon(Icons.tune, size: 20),
                     SizedBox(width: 12),
-                    Text('课程表设置'),
+                    Text(tr('课程表设置')),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'desktop',
                 child: Row(
                   children: [
                     Icon(Icons.add_to_home_screen_outlined, size: 20),
                     SizedBox(width: 12),
-                    Text('添加到手机桌面'),
+                    Text(tr('添加到手机桌面')),
                   ],
                 ),
               ),
@@ -215,8 +216,8 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                     Expanded(
                       child: Text(
                         isHappeningNow
-                            ? '正在上课：${upcomingClass.course.name}${upcomingClass.course.room != null && upcomingClass.course.room!.isNotEmpty ? ' · ${upcomingClass.course.room}' : ''}（还有 $upcomingDiffMinutes 分钟下课）'
-                            : '即将上课：${upcomingClass.course.name}${upcomingClass.course.room != null && upcomingClass.course.room!.isNotEmpty ? ' · ${upcomingClass.course.room}' : ''}（$upcomingDiffMinutes 分钟后）',
+                            ? tr('正在上课：{0}{1}（还有 {2} 分钟下课）', [upcomingClass.course.name, upcomingClass.course.room != null && upcomingClass.course.room!.isNotEmpty ? ' · ${upcomingClass.course.room}' : '', upcomingDiffMinutes])
+                            : tr('即将上课：{0}{1}（{2} 分钟后）', [upcomingClass.course.name, upcomingClass.course.room != null && upcomingClass.course.room!.isNotEmpty ? ' · ${upcomingClass.course.room}' : '', upcomingDiffMinutes]),
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
@@ -234,12 +235,12 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               ),
             if (editing)
               MaterialBanner(
-                content: const Text('编辑模式：点空白格添加课程，点已有课程进行修改或删除。'),
+                content: Text(tr('编辑模式：点空白格添加课程，点已有课程进行修改或删除。')),
                 leading: const Icon(Icons.edit_calendar_outlined),
                 actions: [
                   TextButton(
                     onPressed: () => setState(() => editing = false),
-                    child: const Text('完成'),
+                    child: Text(tr('完成')),
                   ),
                 ],
               ),
@@ -250,14 +251,14 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   if (unmatchedCourses.isNotEmpty)
                     Card(
                       child: Column(children: [
-                        const ListTile(
-                          title: Text('未匹配节次的排课'),
-                          subtitle: Text('原上课时间已保留，可在编辑模式调整节次。'),
+                        ListTile(
+                          title: Text(tr('未匹配节次的排课')),
+                          subtitle: Text(tr('原上课时间已保留，可在编辑模式调整节次。')),
                         ),
                         for (final value in unmatchedCourses)
                           ListTile(
                             title: Text(value.course.name),
-                            subtitle: Text('周${_weekday(value.schedule.weekday)} · '
+                            subtitle: Text(tr('周{0} · ', [_weekday(value.schedule.weekday)]) +
                                 '${_minutes(value.schedule.startMinutes)}–'
                                 '${_minutes(value.schedule.endMinutes)}'),
                             trailing: editing ? const Icon(Icons.edit_outlined) : null,
@@ -328,24 +329,24 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(
-            title: Text('添加到手机桌面'),
-            subtitle: Text('动态组件可直接显示下一节课程；快捷入口只负责打开课程表。'),
+          ListTile(
+            title: Text(tr('添加到手机桌面')),
+            subtitle: Text(tr('动态组件可直接显示下一节课程；快捷入口只负责打开课程表。')),
           ),
           ListTile(
             leading: const Icon(Icons.widgets_outlined),
-            title: const Text('动态课程组件'),
-            subtitle: const Text('推荐：显示课程、教师、教室和时间'),
+            title: Text(tr('动态课程组件')),
+            subtitle: Text(tr('推荐：显示课程、教师、教室和时间')),
             onTap: () => Navigator.pop(context, 'widget'),
           ),
           ListTile(
             leading: const Icon(Icons.launch_outlined),
-            title: const Text('课程表快捷入口'),
+            title: Text(tr('课程表快捷入口')),
             onTap: () => Navigator.pop(context, 'shortcut'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           const SizedBox(height: 8),
         ]),
@@ -366,11 +367,11 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
         : await CourseShortcutService.requestCourseShortcut();
     if (!context.mounted) return;
     final message = switch (result) {
-      CourseShortcutRequest.requested => '已向系统发送添加请求，请在桌面确认',
+      CourseShortcutRequest.requested => tr('已向系统发送添加请求，请在桌面确认'),
       CourseShortcutRequest.unsupported => action == 'widget'
-          ? '当前桌面不支持自动固定组件，请长按桌面后手动添加 LifeHub 课程组件'
-          : '当前桌面不支持固定快捷入口',
-      CourseShortcutRequest.failed => '未能添加到桌面，请稍后重试',
+          ? tr('当前桌面不支持自动固定组件，请长按桌面后手动添加 LifeHub 课程组件')
+          : tr('当前桌面不支持固定快捷入口'),
+      CourseShortcutRequest.failed => tr('未能添加到桌面，请稍后重试'),
     };
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -383,7 +384,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
   ) async {
     final now = DateTime.now();
     final name = TextEditingController(
-      text: current?.name ?? '${now.year} 学年课程表',
+      text: current?.name ?? tr('{0} 学年课程表', [now.year]),
     );
     final weeks = TextEditingController(
       text: current == null ? '' : '${current.totalWeeks}',
@@ -401,20 +402,20 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => KeyboardSafeFormDialog(
-          title: Text(current == null ? '设置课程表' : '课程表设置'),
+          title: Text(current == null ? tr('设置课程表') : tr('课程表设置')),
           body: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: '学期名称'),
+              decoration: InputDecoration(labelText: tr('学期名称')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: startDate,
               readOnly: true,
               decoration: InputDecoration(
-                labelText: '学期开始日期',
+                labelText: tr('学期开始日期'),
                 suffixIcon: IconButton(
-                  tooltip: '选择日期',
+                  tooltip: tr('选择日期'),
                   icon: const Icon(Icons.calendar_month_outlined),
                   onPressed: () async {
                     final value = await showDatePicker(
@@ -438,17 +439,17 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             TextField(
               controller: weeks,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: '学期总周数',
-                hintText: '例如 16、18 或 20 周',
+              decoration: InputDecoration(
+                labelText: tr('学期总周数'),
+                hintText: tr('例如 16、18 或 20 周'),
               ),
             ),
             const SizedBox(height: 16),
             Row(children: [
-              Text('每天节数', style: Theme.of(context).textTheme.titleMedium),
+              Text(tr('每天节数'), style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
               IconButton(
-                tooltip: '减少一节',
+                tooltip: tr('减少一节'),
                 onPressed: periods.length <= 1
                     ? null
                     : () => setDialogState(() => periods.removeLast()),
@@ -456,7 +457,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               ),
               Text('${periods.length}'),
               IconButton(
-                tooltip: '增加一节',
+                tooltip: tr('增加一节'),
                 onPressed: periods.length >= 15
                     ? null
                     : () {
@@ -475,7 +476,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               final period = entry.$2;
               return Card(
                 child: ListTile(
-                  title: Text('第 ${index + 1} 节'),
+                  title: Text(tr('第 {0} 节', [index + 1])),
                   subtitle: Text(
                       '${_minutes(period.startMinutes)}–${_minutes(period.endMinutes)}'),
                   trailing: const Icon(Icons.schedule),
@@ -492,7 +493,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -503,7 +504,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                     totalWeeks > 52 ||
                     !_periodsValid(periods)) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('请检查学期周数和每节课时间')),
+                    SnackBar(content: Text(tr('请检查学期周数和每节课时间'))),
                   );
                   return;
                 }
@@ -517,7 +518,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   ),
                 );
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -553,7 +554,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
       BuildContext context, CoursePeriod current) async {
     final start = await showTimePicker(
       context: context,
-      helpText: '开始时间',
+      helpText: tr('开始时间'),
       initialTime: TimeOfDay(
         hour: current.startMinutes ~/ 60,
         minute: current.startMinutes % 60,
@@ -563,7 +564,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
     if (start == null || !context.mounted) return null;
     final end = await showTimePicker(
       context: context,
-      helpText: '结束时间',
+      helpText: tr('结束时间'),
       initialTime: TimeOfDay(
         hour: current.endMinutes ~/ 60,
         minute: current.endMinutes % 60,
@@ -577,7 +578,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
     );
     if (value.endMinutes <= value.startMinutes && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('结束时间必须晚于开始时间')),
+        SnackBar(content: Text(tr('结束时间必须晚于开始时间'))),
       );
       return null;
     }
@@ -631,29 +632,29 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => KeyboardSafeFormDialog(
           title:
-              Text(existing == null ? '添加课程 · 周${_weekday(weekday)}' : '修改课程'),
+              Text(existing == null ? tr('添加课程 · 周{0}', [_weekday(weekday)]) : tr('修改课程')),
           body: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
               controller: name,
               maxLength: 200,
-              decoration: const InputDecoration(
-                labelText: '课程名称',
+              decoration: InputDecoration(
+                labelText: tr('课程名称'),
                 counterText: '',
               ),
             ),
             TextField(
               controller: teacher,
-              decoration: const InputDecoration(labelText: '老师（可选）'),
+              decoration: InputDecoration(labelText: tr('老师（可选）')),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: room,
-              decoration: const InputDecoration(labelText: '教室（可选）'),
+              decoration: InputDecoration(labelText: tr('教室（可选）')),
             ),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               initialValue: color,
-              decoration: const InputDecoration(labelText: '课程颜色'),
+              decoration: InputDecoration(labelText: tr('课程颜色')),
               items: _courseColors
                   .map((value) => DropdownMenuItem(
                         value: value,
@@ -674,7 +675,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               runSpacing: 6,
               children: [
                 ActionChip(
-                  label: const Text('全学期'),
+                  label: Text(tr('全学期')),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setDialogState(() {
                     weeksChanged = true;
@@ -684,7 +685,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   }),
                 ),
                 ActionChip(
-                  label: const Text('前半学期'),
+                  label: Text(tr('前半学期')),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setDialogState(() {
                     weeksChanged = true;
@@ -694,7 +695,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   }),
                 ),
                 ActionChip(
-                  label: const Text('后半学期'),
+                  label: Text(tr('后半学期')),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setDialogState(() {
                     weeksChanged = true;
@@ -704,7 +705,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   }),
                 ),
                 ActionChip(
-                  label: const Text('单周'),
+                  label: Text(tr('单周')),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setDialogState(() {
                     weeksChanged = true;
@@ -712,7 +713,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   }),
                 ),
                 ActionChip(
-                  label: const Text('双周'),
+                  label: Text(tr('双周')),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setDialogState(() {
                     weeksChanged = true;
@@ -727,10 +728,10 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                 child: DropdownButtonFormField<int>(
                   key: ValueKey('start_week_$startWeek'),
                   initialValue: startWeek,
-                  decoration: const InputDecoration(labelText: '开始周'),
+                  decoration: InputDecoration(labelText: tr('开始周')),
                   items: [
                     for (var week = 1; week <= semester.totalWeeks; week++)
-                      DropdownMenuItem(value: week, child: Text('$week 周')),
+                      DropdownMenuItem(value: week, child: Text(tr('{0} 周', [week]))),
                   ],
                   onChanged: (value) => setDialogState(() {
                     weeksChanged = true;
@@ -744,10 +745,10 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                 child: DropdownButtonFormField<int>(
                   key: ValueKey('end_week_$endWeek'),
                   initialValue: endWeek,
-                  decoration: const InputDecoration(labelText: '结束周'),
+                  decoration: InputDecoration(labelText: tr('结束周')),
                   items: [
                     for (var week = 1; week <= semester.totalWeeks; week++)
-                      DropdownMenuItem(value: week, child: Text('$week 周')),
+                      DropdownMenuItem(value: week, child: Text(tr('{0} 周', [week]))),
                   ],
                   onChanged: (value) => setDialogState(() {
                     weeksChanged = true;
@@ -759,10 +760,10 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             ]),
             const SizedBox(height: 10),
             SegmentedButton<WeekParity>(
-              segments: const [
-                ButtonSegment(value: WeekParity.all, label: Text('全部')),
-                ButtonSegment(value: WeekParity.odd, label: Text('单周')),
-                ButtonSegment(value: WeekParity.even, label: Text('双周')),
+              segments: [
+                ButtonSegment(value: WeekParity.all, label: Text(tr('全部'))),
+                ButtonSegment(value: WeekParity.odd, label: Text(tr('单周'))),
+                ButtonSegment(value: WeekParity.even, label: Text(tr('双周'))),
               ],
               selected: {parity},
               onSelectionChanged: (value) => setDialogState(() {
@@ -776,12 +777,12 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                 child: DropdownButtonFormField<int>(
                   key: ValueKey('start_period_${useExistingTime ? 'custom' : startPeriodIndex}'),
                   initialValue: useExistingTime ? null : startPeriodIndex,
-                  decoration: const InputDecoration(labelText: '开始节次'),
+                  decoration: InputDecoration(labelText: tr('开始节次')),
                   items: [
                     for (var index = 0; index < data.periods.length; index++)
                       DropdownMenuItem(
                         value: index,
-                        child: Text('第 ${index + 1} 节'),
+                        child: Text(tr('第 {0} 节', [index + 1])),
                       ),
                   ],
                   onChanged: (value) => setDialogState(() {
@@ -798,12 +799,12 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                 child: DropdownButtonFormField<int>(
                   key: ValueKey('end_period_${useExistingTime ? 'custom' : endPeriodIndex}'),
                   initialValue: useExistingTime ? null : endPeriodIndex,
-                  decoration: const InputDecoration(labelText: '结束节次'),
+                  decoration: InputDecoration(labelText: tr('结束节次')),
                   items: [
                     for (var index = 0; index < data.periods.length; index++)
                       DropdownMenuItem(
                         value: index,
-                        child: Text('第 ${index + 1} 节'),
+                        child: Text(tr('第 {0} 节', [index + 1])),
                       ),
                   ],
                   onChanged: (value) => setDialogState(() {
@@ -820,7 +821,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '周${_weekday(weekday)} · '
+                tr('周{0} · ', [_weekday(weekday)]) +
                 '${_minutes(useExistingTime ? existing!.schedule.startMinutes : data.periods[startPeriodIndex].startMinutes)}–'
                 '${_minutes(useExistingTime ? existing!.schedule.endMinutes : data.periods[endPeriodIndex].endMinutes)}',
               ),
@@ -831,13 +832,13 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               TextButton(
                 onPressed: () =>
                     Navigator.pop(context, const _CourseEditResult.delete()),
-                child: Text('删除课程',
+                child: Text(tr('删除课程'),
                     style:
                         TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -851,7 +852,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                 );
                 if (weeks.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('所选范围内没有对应单双周')),
+                    SnackBar(content: Text(tr('所选范围内没有对应单双周'))),
                   );
                   return;
                 }
@@ -872,7 +873,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   ),
                 );
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -888,17 +889,17 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('删除课程？'),
-              content: Text('“${existing!.course.name}”及其全部上课时间都会删除。'),
+              title: Text(tr('删除课程？')),
+              content: Text(tr('“{0}”及其全部上课时间都会删除。', [existing!.course.name])),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('取消')),
+                    child: Text(tr('取消'))),
                 FilledButton(
                     style: FilledButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.error),
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('删除')),
+                    child: Text(tr('删除'))),
               ],
             ),
           ) ??
@@ -935,7 +936,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
       } on Object catch (error) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('课程保存失败：$error')),
+            SnackBar(content: Text(tr('课程保存失败：{0}', [error]))),
           );
         }
         return;
@@ -962,10 +963,10 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               subtitle: Text([
                 if (value.course.teacher != null) value.course.teacher!,
                 if (value.course.room != null) value.course.room!,
-                '第 ${value.schedule.weekSet} 周',
+                tr('第 {0} 周', [value.schedule.weekSet]),
               ].join(' · ')),
               trailing: IconButton(
-                tooltip: '关闭',
+                tooltip: tr('关闭'),
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -984,7 +985,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                 );
               },
               icon: const Icon(Icons.school_outlined),
-              label: const Text('打开学业中心'),
+              label: Text(tr('打开学业中心')),
             ),
           ]),
         ),
@@ -1052,16 +1053,16 @@ class _SemesterBar extends StatelessWidget {
             ),
           ),
         ),
-        if (week != null) Chip(label: Text('第 $week 周')),
+        if (week != null) Chip(label: Text(tr('第 {0} 周', [week]))),
         IconButton(
-            tooltip: '上一周',
+            tooltip: tr('上一周'),
             onPressed: previousWeek,
             icon: const Icon(Icons.chevron_left)),
         IconButton(
-            tooltip: '下一周',
+            tooltip: tr('下一周'),
             onPressed: nextWeek,
             icon: const Icon(Icons.chevron_right)),
-        TextButton(onPressed: today, child: const Text('本周')),
+        TextButton(onPressed: today, child: Text(tr('本周'))),
       ]),
     );
   }
@@ -1143,14 +1144,14 @@ class _Timetable extends StatelessWidget {
           height: totalHeight,
           child: Stack(children: [
             // 表头左上角：节次/时间
-            const Positioned(
+            Positioned(
               left: 0,
               top: 0,
               width: labelWidth,
               height: headerHeight,
               child: Center(
                 child: Text(
-                  '节次\n时间',
+                  tr('节次\n时间'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11),
                 ),
@@ -1165,7 +1166,7 @@ class _Timetable extends StatelessWidget {
                 height: headerHeight,
                 child: Center(
                   child: Text(
-                    '周${_weekday(date.weekday)}\n${date.month}/${date.day}',
+                    tr('周{0}\n{1}/{2}', [_weekday(date.weekday), date.month, date.day]),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11,
@@ -1185,7 +1186,7 @@ class _Timetable extends StatelessWidget {
                 height: rowHeight,
                 child: Center(
                   child: Text(
-                    '第${entry.$1 + 1}节\n'
+                    tr('第{0}节\n', [entry.$1 + 1]) +
                     '${_minutes(entry.$2.startMinutes)}\n'
                     '${_minutes(entry.$2.endMinutes)}',
                     textAlign: TextAlign.center,
@@ -1517,14 +1518,14 @@ class _EmptyTimetable extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.calendar_view_week_outlined, size: 64),
             const SizedBox(height: 16),
-            Text('先设置学期、周数和每天的节次时间',
+            Text(tr('先设置学期、周数和每天的节次时间'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onPressed,
               icon: const Icon(Icons.tune),
-              label: const Text('课程表设置'),
+              label: Text(tr('课程表设置')),
             ),
           ]),
         ),
@@ -1543,11 +1544,11 @@ class _LoadError extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.error_outline, size: 56),
             const SizedBox(height: 12),
-            const Text('课程表加载失败'),
+            Text(tr('课程表加载失败')),
             const SizedBox(height: 4),
             Text('$error', textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            FilledButton.tonal(onPressed: retry, child: const Text('重试')),
+            FilledButton.tonal(onPressed: retry, child: Text(tr('重试'))),
           ]),
         ),
       );
@@ -1579,7 +1580,7 @@ bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
 String _weekday(int value) =>
-    const ['一', '二', '三', '四', '五', '六', '日'][value - 1];
+    [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')][value - 1];
 
 String _minutes(int value) =>
     '${(value ~/ 60).toString().padLeft(2, '0')}:${(value % 60).toString().padLeft(2, '0')}';
@@ -1606,14 +1607,14 @@ Color _parseColor(String source) {
 }
 
 String _colorName(String value) => switch (value) {
-      '#4F46E5' => '靛蓝',
-      '#EF4444' => '红色',
-      '#F97316' => '橙色',
-      '#EAB308' => '黄色',
-      '#22C55E' => '绿色',
-      '#14B8A6' => '青色',
-      '#3B82F6' => '蓝色',
-      '#8B5CF6' => '紫色',
-      '#EC4899' => '粉色',
-      _ => '自定义',
+      '#4F46E5' => tr('靛蓝'),
+      '#EF4444' => tr('红色'),
+      '#F97316' => tr('橙色'),
+      '#EAB308' => tr('黄色'),
+      '#22C55E' => tr('绿色'),
+      '#14B8A6' => tr('青色'),
+      '#3B82F6' => tr('蓝色'),
+      '#8B5CF6' => tr('紫色'),
+      '#EC4899' => tr('粉色'),
+      _ => tr('自定义'),
     };

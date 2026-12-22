@@ -9,6 +9,7 @@ import 'package:lifehub/features/library/data/saved_item_repository.dart';
 import 'package:lifehub/features/library/presentation/collectibles_page.dart';
 import 'package:lifehub/features/library/presentation/note_edit_page.dart';
 import 'package:lifehub/shared/ui/app_lock_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
@@ -32,18 +33,18 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
     final diff = now.difference(date);
 
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}分钟前';
+    if (diff.inMinutes < 1) return tr('刚刚');
+    if (diff.inMinutes < 60) return tr('{0}分钟前', [diff.inMinutes]);
     if (diff.inHours < 24 && now.day == date.day) {
-      return '今天 ${DateFormat('HH:mm').format(date)}';
+      return tr('今天 {0}', [DateFormat('HH:mm').format(date)]);
     }
     if (diff.inDays == 1 || (diff.inHours < 48 && now.day - date.day == 1)) {
-      return '昨天 ${DateFormat('HH:mm').format(date)}';
+      return tr('昨天 {0}', [DateFormat('HH:mm').format(date)]);
     }
     if (now.year == date.year) {
-      return DateFormat('M月d日 HH:mm').format(date);
+      return DateFormat(tr('M月d日 HH:mm')).format(date);
     }
-    return DateFormat('yyyy年M月d日').format(date);
+    return DateFormat(tr('yyyy年M月d日')).format(date);
   }
 
   @override
@@ -58,10 +59,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('便签'),
+        title: Text(tr('便签')),
         actions: [
           IconButton(
-            tooltip: '收藏与链接',
+            tooltip: tr('收藏与链接'),
             icon: const Icon(Icons.bookmark_outline),
             onPressed: () => Navigator.push(
               context,
@@ -69,7 +70,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ),
           ),
           IconButton(
-            tooltip: '已归档便签',
+            tooltip: tr('已归档便签'),
             icon: const Icon(Icons.archive_outlined),
             onPressed: () => _showArchivedNotes(repository),
           ),
@@ -83,7 +84,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           );
         },
         icon: const Icon(Icons.edit_note_rounded, size: 24),
-        label: const Text('记便签'),
+        label: Text(tr('记便签')),
       ),
       body: Column(
         children: [
@@ -92,7 +93,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
             child: SearchBar(
               controller: _query,
-              hintText: '搜索便签标题或内容...',
+              hintText: tr('搜索便签标题或内容...'),
               leading: const Icon(Icons.search),
               trailing: [
                 if (_query.text.isNotEmpty)
@@ -123,7 +124,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     child: Row(
                       children: [
                         ChoiceChip(
-                          label: Text('全部 (${notes.length})'),
+                          label: Text(tr('全部 ({0})', [notes.length])),
                           selected: _selectedFilter == 'ALL',
                           onSelected: (val) {
                             if (val) setState(() => _selectedFilter = 'ALL');
@@ -133,7 +134,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                           const SizedBox(width: 8),
                           ChoiceChip(
                             avatar: const Icon(Icons.push_pin, size: 14),
-                            label: const Text('置顶'),
+                            label: Text(tr('置顶')),
                             selected: _selectedFilter == 'PINNED',
                             onSelected: (val) {
                               if (val) setState(() => _selectedFilter = 'PINNED');
@@ -186,10 +187,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         const SizedBox(height: 16),
                         Text(
                           _query.text.isNotEmpty
-                              ? '未找到与“${_query.text}”相关的便签'
+                              ? tr('未找到与“{0}”相关的便签', [_query.text])
                               : (_selectedFilter == 'PINNED'
-                                  ? '暂无置顶便签'
-                                  : '暂无便签，轻触右下角“记便签”开始'),
+                                  ? tr('暂无置顶便签')
+                                  : tr('暂无便签，轻触右下角“记便签”开始')),
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: theme.colorScheme.outline,
                           ),
@@ -229,7 +230,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                                     color: theme.colorScheme.primary),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '置顶便签 (${pinnedNotes.length})',
+                                  tr('置顶便签 ({0})', [pinnedNotes.length]),
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     color: theme.colorScheme.primary,
                                     fontWeight: FontWeight.bold,
@@ -252,7 +253,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 4, vertical: 6),
                             child: Text(
-                              '全部便签 (${normalNotes.length})',
+                              tr('全部便签 ({0})', [normalNotes.length]),
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: theme.colorScheme.outline,
                               ),
@@ -343,12 +344,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           (cleanFirstLine.length > 50 && rawTitle == autoTitle);
 
       if (isAutoTitle) {
-        displayTitle = cleanFirstLine.isNotEmpty ? cleanFirstLine : '无标题便签';
+        displayTitle = cleanFirstLine.isNotEmpty ? cleanFirstLine : tr('无标题便签');
         final remainingLines = lines.skip(1).join('\n').trim();
         displayBody = remainingLines;
       }
     } else if (displayTitle.isEmpty) {
-      displayTitle = '无标题便签';
+      displayTitle = tr('无标题便签');
     }
 
     displayTitle = stripMarkdownDecorators(displayTitle);
@@ -360,7 +361,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final locked = lock.configured && !lock.isUnlocked;
     final masked = locked && note.sensitive;
     if (masked) {
-      displayTitle = '私密便签';
+      displayTitle = tr('私密便签');
       displayBody = '';
     }
 
@@ -384,7 +385,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         onTap: () async {
           if (note.sensitive && locked) {
             final allowed =
-                await ensureAppUnlocked(context, ref, title: '查看私密便签');
+                await ensureAppUnlocked(context, ref, title: tr('查看私密便签'));
             if (!allowed || !context.mounted) return;
           }
           await Navigator.push(
@@ -402,7 +403,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         onLongPress: () async {
           if (note.sensitive && locked) {
             final allowed =
-                await ensureAppUnlocked(context, ref, title: '查看私密便签');
+                await ensureAppUnlocked(context, ref, title: tr('查看私密便签'));
             if (!allowed || !context.mounted) return;
           }
           _showNoteOptions(context, repository, note, meta);
@@ -533,7 +534,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   meta.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                title: Text(meta.isPinned ? '取消置顶' : '置顶便签'),
+                title: Text(meta.isPinned ? tr('取消置顶') : tr('置顶便签')),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final refresh = ref.read(refreshProvider.notifier);
@@ -543,19 +544,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               ),
               ListTile(
                 leading: const Icon(Icons.copy_outlined),
-                title: const Text('复制便签全文'),
+                title: Text(tr('复制便签全文')),
                 onTap: () {
                   Navigator.pop(ctx);
                   final full = [note.title, if (note.content != null) note.content!].join('\n\n');
                   Clipboard.setData(ClipboardData(text: full));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('已复制便签全文到剪贴板')),
+                    SnackBar(content: Text(tr('已复制便签全文到剪贴板'))),
                   );
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.archive_outlined),
-                title: const Text('归档便签'),
+                title: Text(tr('归档便签')),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final refresh = ref.read(refreshProvider.notifier);
@@ -564,9 +565,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: const Text('已归档，可在右上角查看'),
+                      content: Text(tr('已归档，可在右上角查看')),
                       action: SnackBarAction(
-                        label: '撤销',
+                        label: tr('撤销'),
                         onPressed: () async {
                           await repository.restore(note.id);
                           refresh.state++;
@@ -578,7 +579,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               ),
               ListTile(
                 leading: const Icon(Icons.delete_outline, color: Colors.red),
-                title: const Text('删除便签', style: TextStyle(color: Colors.red)),
+                title: Text(tr('删除便签'), style: TextStyle(color: Colors.red)),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final refresh = ref.read(refreshProvider.notifier);
@@ -588,9 +589,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   // 便签删除是可撤销的软删除，给用户一个后悔的机会
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: const Text('已删除该便签'),
+                      content: Text(tr('已删除该便签')),
                       action: SnackBarAction(
-                        label: '撤销',
+                        label: tr('撤销'),
                         onPressed: () async {
                           await repository.restore(note.id);
                           refresh.state++;
@@ -623,9 +624,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       ),
       builder: (ctx) => SafeArea(
         child: archived.isEmpty
-            ? const Padding(
+            ? Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: Text('还没有归档的便签')),
+                child: Center(child: Text(tr('还没有归档的便签'))),
               )
             : ListView(
                 shrinkWrap: true,
@@ -634,7 +635,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                     child: Text(
-                      '已归档便签 (${archived.length})',
+                      tr('已归档便签 ({0})', [archived.length]),
                       style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -644,7 +645,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     ListTile(
                       leading: const Icon(Icons.archive_outlined),
                       title: Text(
-                        (locked && note.sensitive) ? '私密便签' : note.title,
+                        (locked && note.sensitive) ? tr('私密便签') : note.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -657,10 +658,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                           if (ctx.mounted) Navigator.pop(ctx);
                           if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('已恢复到便签列表')),
+                            SnackBar(content: Text(tr('已恢复到便签列表'))),
                           );
                         },
-                        child: const Text('恢复'),
+                        child: Text(tr('恢复')),
                       ),
                     ),
                 ],

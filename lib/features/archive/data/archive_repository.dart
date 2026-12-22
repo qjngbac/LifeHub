@@ -8,6 +8,7 @@ import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:lifehub/features/library/data/saved_item_repository.dart';
 import 'package:lifehub/features/location/data/location_repository.dart';
 import 'package:lifehub/features/trip/data/trip_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ArchivedItem {
   const ArchivedItem({
@@ -23,19 +24,19 @@ class ArchivedItem {
   final int updatedAt;
 
   String get typeLabel => switch (type) {
-        'TASK' => '任务',
-        'EVENT' => '日程',
-        'PROJECT' => '项目',
-        'LIST' => '清单',
-        'HABIT' => '习惯',
-        'COURSE_SCHEDULE' => '课程时间',
-        'COURSE' => '课程',
-        'RELATIONSHIP' => '关系档案',
-        'ANNIVERSARY' => '纪念日',
-        'GOAL' => '目标',
-        'SAVED_ITEM' => '资料',
-        'LOCATION' => '地点',
-        'TRIP' => '旅行',
+        'TASK' => tr('任务'),
+        'EVENT' => tr('日程'),
+        'PROJECT' => tr('项目'),
+        'LIST' => tr('清单'),
+        'HABIT' => tr('习惯'),
+        'COURSE_SCHEDULE' => tr('课程时间'),
+        'COURSE' => tr('课程'),
+        'RELATIONSHIP' => tr('关系档案'),
+        'ANNIVERSARY' => tr('纪念日'),
+        'GOAL' => tr('目标'),
+        'SAVED_ITEM' => tr('资料'),
+        'LOCATION' => tr('地点'),
+        'TRIP' => tr('旅行'),
         _ => type,
       };
 }
@@ -148,7 +149,7 @@ class ArchiveRepository {
       ...trips.map((row) => ArchivedItem(
           type: 'TRIP',
           id: row.id,
-          title: tripNames[row.projectId] ?? '旅行',
+          title: tripNames[row.projectId] ?? tr('旅行'),
           updatedAt: row.updatedAt)),
       ...archivedSchedules
           .where((row) => coursesById.containsKey(row.courseId))
@@ -157,7 +158,7 @@ class ArchiveRepository {
               type: 'COURSE_SCHEDULE',
               id: row.id,
               title:
-                  '${coursesById[row.courseId]!.name} · 周${row.weekday} ${_minutes(row.startMinutes)}',
+                  tr('{0} · 周{1} {2}', [coursesById[row.courseId]!.name, row.weekday, _minutes(row.startMinutes)]),
               updatedAt: row.updatedAt,
             ),
           ),
@@ -396,7 +397,7 @@ class ArchiveRepository {
       ...schedules.map((row) => ArchivedItem(
           type: 'COURSE_SCHEDULE',
           id: row.id,
-          title: courseNames[row.courseId] ?? '课程时间',
+          title: courseNames[row.courseId] ?? tr('课程时间'),
           updatedAt: row.deletedAt!)),
       ...relationships.map((row) => ArchivedItem(
           type: 'RELATIONSHIP',
@@ -426,7 +427,7 @@ class ArchiveRepository {
       ...trips.map((row) => ArchivedItem(
           type: 'TRIP',
           id: row.id,
-          title: tripNames[row.projectId] ?? '旅行',
+          title: tripNames[row.projectId] ?? tr('旅行'),
           updatedAt: row.deletedAt!)),
     ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     final term = query.trim().toLowerCase();

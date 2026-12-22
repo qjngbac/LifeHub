@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/household/data/maintenance_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MaintenancePage extends ConsumerStatefulWidget {
   const MaintenancePage({super.key});
@@ -16,11 +17,11 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
   Widget build(BuildContext context) {
     final repository = MaintenanceRepository(ref.read(databaseProvider));
     return Scaffold(
-      appBar: AppBar(title: const Text('周期维护')),
+      appBar: AppBar(title: Text(tr('周期维护'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(repository),
         icon: const Icon(Icons.add),
-        label: const Text('维护计划'),
+        label: Text(tr('维护计划')),
       ),
       body: FutureBuilder(
         key: ValueKey(revision),
@@ -30,7 +31,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
             return const Center(child: CircularProgressIndicator());
           }
           final rows = snapshot.data!;
-          if (rows.isEmpty) return const Center(child: Text('还没有周期维护计划'));
+          if (rows.isEmpty) return Center(child: Text(tr('还没有周期维护计划')));
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: rows.length,
@@ -41,7 +42,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                   leading: const Icon(Icons.home_repair_service_outlined),
                   title: Text(row.title),
                   subtitle: Text(
-                      '下次 ${DateFormat('yyyy-MM-dd').format(DateTime.fromMillisecondsSinceEpoch(row.nextDueAt))} · 每 ${row.intervalDays} 天'),
+                      tr('下次 {0} · 每 {1} 天', [DateFormat('yyyy-MM-dd').format(DateTime.fromMillisecondsSinceEpoch(row.nextDueAt)), row.intervalDays])),
                   trailing: PopupMenuButton<String>(
                     onSelected: (value) async {
                       if (value == 'task') {
@@ -52,9 +53,9 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                       }
                       if (mounted) setState(() => revision++);
                     },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'task', child: Text('生成维护任务')),
-                      PopupMenuItem(value: 'done', child: Text('完成本次维护')),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'task', child: Text(tr('生成维护任务'))),
+                      PopupMenuItem(value: 'done', child: Text(tr('完成本次维护'))),
                     ],
                   ),
                 ),
@@ -75,20 +76,20 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('添加维护计划'),
+          title: Text(tr('添加维护计划')),
           content: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
                 controller: title,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: '维护事项')),
+                decoration: InputDecoration(labelText: tr('维护事项'))),
             TextField(
                 controller: days,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '间隔天数')),
+                decoration: InputDecoration(labelText: tr('间隔天数'))),
             ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('首次到期'),
+                title: Text(tr('首次到期')),
                 subtitle: Text(DateFormat('yyyy-MM-dd').format(due)),
                 onTap: () async {
                   final value = await showDatePicker(
@@ -103,10 +104,10 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消')),
+                child: Text(tr('取消'))),
             FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('保存'))
+                child: Text(tr('保存')))
           ],
         ),
       ),
@@ -116,7 +117,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
       if (parsedDays == null || parsedDays <= 0) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('请输入有效的天数')),
+            SnackBar(content: Text(tr('请输入有效的天数'))),
           );
         }
       } else {

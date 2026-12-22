@@ -10,6 +10,7 @@ import 'package:lifehub/features/focus/application/focus_clock.dart';
 import 'package:lifehub/features/focus/application/focus_controller.dart';
 import 'package:lifehub/features/focus/application/white_noise_service.dart';
 import 'package:lifehub/features/focus/data/focus_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FocusPage extends ConsumerStatefulWidget {
   const FocusPage({super.key});
@@ -90,10 +91,10 @@ class _FocusPageState extends ConsumerState<FocusPage> {
     ref.watch(refreshProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('专注与计时'),
+        title: Text(tr('专注与计时')),
         actions: [
           IconButton(
-            tooltip: '刷新计时',
+            tooltip: tr('刷新计时'),
             onPressed: _reload,
             icon: const Icon(Icons.refresh),
           ),
@@ -189,8 +190,8 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                             ),
                             child: Text(
                               session.status == FocusStatus.paused
-                                  ? '已暂停'
-                                  : (isStopwatch ? '正向计时中' : '专注进行中'),
+                                  ? tr('已暂停')
+                                  : (isStopwatch ? tr('正向计时中') : tr('专注进行中')),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -209,8 +210,8 @@ class _FocusPageState extends ConsumerState<FocusPage> {
               const SizedBox(height: 14),
               Text(
                 isStopwatch
-                    ? '正向计时·已经过 ${_duration(elapsed)}'
-                    : '专注倒计时·已专注 ${elapsed.inMinutes} 分钟',
+                    ? tr('正向计时·已经过 {0}', [_duration(elapsed)])
+                    : tr('专注倒计时·已专注 {0} 分钟', [elapsed.inMinutes]),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -230,7 +231,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                     _reload();
                   },
                   icon: const Icon(Icons.play_arrow),
-                  label: const Text('继续'),
+                  label: Text(tr('继续')),
                 )
               else
                 FilledButton.icon(
@@ -245,12 +246,12 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                     _reload();
                   },
                   icon: const Icon(Icons.pause),
-                  label: const Text('暂停'),
+                  label: Text(tr('暂停')),
                 ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 icon: const Icon(Icons.fullscreen),
-                label: const Text('全屏沉浸大时钟'),
+                label: Text(tr('全屏沉浸大时钟')),
                 onPressed: () async {
                   await Navigator.push(
                     context,
@@ -275,7 +276,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                   await WhiteNoiseService.instance.stop();
                   _reload();
                 },
-                child: const Text('结束并保存'),
+                child: Text(tr('结束并保存')),
               ),
               TextButton(
                 onPressed: () async {
@@ -284,7 +285,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                   await WhiteNoiseService.instance.stop();
                   _reload();
                 },
-                child: const Text('放弃记录', style: TextStyle(color: Colors.red)),
+                child: Text(tr('放弃记录'), style: TextStyle(color: Colors.red)),
               ),
             ],
           );
@@ -303,16 +304,16 @@ class _FocusPageState extends ConsumerState<FocusPage> {
         const SizedBox(height: 16),
         SegmentedButton<String>(
           showSelectedIcon: false,
-          segments: const [
+          segments: [
             ButtonSegment(
               value: FocusMode.countdown,
               icon: Icon(Icons.hourglass_bottom_outlined),
-              label: Text('专注倒计时'),
+              label: Text(tr('专注倒计时')),
             ),
             ButtonSegment(
               value: FocusMode.stopwatch,
               icon: Icon(Icons.timer_outlined),
-              label: Text('正向计时'),
+              label: Text(tr('正向计时')),
             ),
           ],
           selected: {selectedMode},
@@ -321,7 +322,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
         ),
         const SizedBox(height: 20),
         Text(
-          selectedMode == FocusMode.stopwatch ? '从 00:00 开始计时' : '选择计划时长',
+          selectedMode == FocusMode.stopwatch ? tr('从 00:00 开始计时') : tr('选择计划时长'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge,
         ),
@@ -330,9 +331,9 @@ class _FocusPageState extends ConsumerState<FocusPage> {
           SegmentedButton<int>(
             showSelectedIcon: false,
             segments: [
-              const ButtonSegment(value: 25, label: Text('25分钟')),
-              const ButtonSegment(value: 45, label: Text('45分钟')),
-              const ButtonSegment(value: 60, label: Text('60分钟')),
+              ButtonSegment(value: 25, label: Text(tr('25分钟'))),
+              ButtonSegment(value: 45, label: Text(tr('45分钟'))),
+              ButtonSegment(value: 60, label: Text(tr('60分钟'))),
               if (!const {25, 45, 60}.contains(selectedMinutes))
                 ButtonSegment(
                   value: selectedMinutes,
@@ -347,10 +348,10 @@ class _FocusPageState extends ConsumerState<FocusPage> {
           OutlinedButton.icon(
             onPressed: _chooseCustomMinutes,
             icon: const Icon(Icons.tune),
-            label: const Text('自定义专注时间'),
+            label: Text(tr('自定义专注时间')),
           ),
         ] else
-            const Card(
+            Card(
               child: Padding(
                 padding: EdgeInsets.all(12),
                 child: Row(
@@ -358,7 +359,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                     Icon(Icons.info_outline),
                     SizedBox(width: 12),
                     Expanded(
-                      child: Text('适合不确定结束时间的学习或工作，可暂停、继续并保存实际时长。'),
+                      child: Text(tr('适合不确定结束时间的学习或工作，可暂停、继续并保存实际时长。')),
                     ),
                   ],
                 ),
@@ -369,8 +370,8 @@ class _FocusPageState extends ConsumerState<FocusPage> {
             onPressed: _chooseEntity,
             icon: const Icon(Icons.link),
             label: Text(selectedEntityTitle == null
-                ? '关联任务或目标（可选）'
-                : '已关联：$selectedEntityTitle'),
+                ? tr('关联任务或目标（可选）')
+                : tr('已关联：{0}', [selectedEntityTitle])),
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
@@ -401,13 +402,13 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                     }
                   },
             icon: const Icon(Icons.play_arrow),
-            label: Text(selectedMode == FocusMode.stopwatch ? '开始计时' : '开始专注'),
+            label: Text(selectedMode == FocusMode.stopwatch ? tr('开始计时') : tr('开始专注')),
           ),
           const SizedBox(height: 16),
           _WhiteNoiseCard(onStateChanged: () => setState(() {})),
           const SizedBox(height: 12),
-          const Text(
-            '专注和计时状态保存在本机。切到后台或重新打开应用后仍可继续。',
+          Text(
+            tr('专注和计时状态保存在本机。切到后台或重新打开应用后仍可继续。'),
             textAlign: TextAlign.center,
           ),
         ],
@@ -420,20 +421,20 @@ class _FocusPageState extends ConsumerState<FocusPage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('自定义专注时间'),
+        title: Text(tr('自定义专注时间')),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: '分钟',
-            helperText: '1–1440 分钟',
+          decoration: InputDecoration(
+            labelText: tr('分钟'),
+            helperText: tr('1–1440 分钟'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () {
@@ -442,7 +443,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                 Navigator.pop(context, minutes);
               }
             },
-            child: const Text('确定'),
+            child: Text(tr('确定')),
           ),
         ],
       ),
@@ -472,20 +473,20 @@ class _FocusPageState extends ConsumerState<FocusPage> {
           children: [
             ListTile(
               leading: const Icon(Icons.link_off),
-              title: const Text('不关联'),
+              title: Text(tr('不关联')),
               onTap: () => Navigator.pop(context, (null, null, null)),
             ),
             ...tasks.map((task) => ListTile(
                   leading: const Icon(Icons.check_circle_outline),
                   title: Text(task.title),
-                  subtitle: const Text('任务'),
+                  subtitle: Text(tr('任务')),
                   onTap: () =>
                       Navigator.pop(context, ('TASK', task.id, task.title)),
                 )),
             ...goals.map((goal) => ListTile(
                   leading: const Icon(Icons.flag_outlined),
                   title: Text(goal.name),
-                  subtitle: const Text('目标'),
+                  subtitle: Text(tr('目标')),
                   onTap: () =>
                       Navigator.pop(context, ('GOAL', goal.id, goal.name)),
                 )),
@@ -514,26 +515,26 @@ class _FocusPageState extends ConsumerState<FocusPage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('专注完成！🎉'),
-        content: const Text('太棒了，完成了一次专注！要开始一段小憩休息吗？'),
+        title: Text(tr('专注完成！🎉')),
+        content: Text(tr('太棒了，完成了一次专注！要开始一段小憩休息吗？')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('结束'),
+            child: Text(tr('结束')),
           ),
           FilledButton.tonal(
             onPressed: () async {
               Navigator.pop(context);
               await _startBreak(5);
             },
-            child: const Text('5 分钟小憩'),
+            child: Text(tr('5 分钟小憩')),
           ),
           FilledButton(
             onPressed: () async {
               Navigator.pop(context);
               await _startBreak(15);
             },
-            child: const Text('15 分钟长休'),
+            child: Text(tr('15 分钟长休')),
           ),
         ],
       ),
@@ -579,12 +580,12 @@ class _WhiteNoiseCard extends StatelessWidget {
               children: [
                 const Icon(Icons.graphic_eq, size: 20),
                 const SizedBox(width: 8),
-                const Text('背景白噪音',
+                Text(tr('背景白噪音'),
                     style: TextStyle(fontWeight: FontWeight.w600)),
                 const Spacer(),
                 if (currentId != null)
                   Text(
-                    service.isPlaying ? '播放中' : '已暂停',
+                    service.isPlaying ? tr('播放中') : tr('已暂停'),
                     style: TextStyle(
                       fontSize: 12,
                       color: service.isPlaying ? Colors.green : Colors.grey,
@@ -599,7 +600,7 @@ class _WhiteNoiseCard extends StatelessWidget {
                 children: [
                   ChoiceChip(
                     showCheckmark: false,
-                    label: const Text('无声'),
+                    label: Text(tr('无声')),
                     selected: currentId == null,
                     onSelected: (selected) async {
                       if (selected) {
@@ -749,10 +750,10 @@ class _FullscreenClockPageState extends State<FullscreenClockPage> {
                   const SizedBox(height: 16),
                   Text(
                     isStopwatch
-                        ? '正向计时中'
+                        ? tr('正向计时中')
                         : (_session.status == FocusStatus.paused
-                            ? '已暂停'
-                            : '专注倒计时'),
+                            ? tr('已暂停')
+                            : tr('专注倒计时')),
                     style: const TextStyle(
                       fontSize: 16,
                       color: Colors.white54,

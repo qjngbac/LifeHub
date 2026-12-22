@@ -4,6 +4,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SubscriptionDetailPage extends StatelessWidget {
   const SubscriptionDetailPage({super.key, required this.subscription});
@@ -20,24 +21,24 @@ class SubscriptionDetailPage extends StatelessWidget {
               child: Column(
                 children: [
                   ListTile(
-                    title: const Text('周期费用'),
+                    title: Text(tr('周期费用')),
                     subtitle: Text(
                       '${subscription.currency} ${(subscription.amountMinor / 100).toStringAsFixed(2)}',
                     ),
                   ),
                   ListTile(
-                    title: const Text('下次续费'),
+                    title: Text(tr('下次续费')),
                     subtitle: Text(DateFormat('yyyy-MM-dd').format(
                       DateKeys.fromLocalDateKey(subscription.nextRenewalDate),
                     )),
                   ),
                   ListTile(
-                    title: const Text('状态'),
+                    title: Text(tr('状态')),
                     subtitle: Text(subscription.status),
                   ),
                   if (subscription.notes != null)
                     ListTile(
-                      title: const Text('备注'),
+                      title: Text(tr('备注')),
                       subtitle: Text(subscription.notes!),
                     ),
                 ],

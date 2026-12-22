@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/data/finance_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FinanceExportService {
   FinanceExportService(this._database);
@@ -28,38 +29,38 @@ class FinanceExportService {
 
     // CSV Header
     rows.add([
-      '记账日期',
-      '收支类型',
-      '金额(元)',
-      '主分类',
-      '细分子类',
-      '资金账户',
-      '消费性质',
-      '待报销状态',
-      '标签',
-      '备注说明',
+      tr('记账日期'),
+      tr('收支类型'),
+      tr('金额(元)'),
+      tr('主分类'),
+      tr('细分子类'),
+      tr('资金账户'),
+      tr('消费性质'),
+      tr('待报销状态'),
+      tr('标签'),
+      tr('备注说明'),
     ]);
 
     for (final e in entries) {
       final dateStr = DateFormat('yyyy-MM-dd HH:mm')
           .format(DateTime.fromMillisecondsSinceEpoch(e.occurredAt));
 
-      String typeStr = '支出';
+      String typeStr = tr('支出');
       if (e.direction == FinanceDirection.income) {
-        typeStr = '收入';
+        typeStr = tr('收入');
       } else if (e.direction == FinanceDirection.transfer) {
-        typeStr = '转账/提现';
+        typeStr = tr('转账/提现');
       }
 
       final amountStr = (e.amountMinor / 100).toStringAsFixed(2);
       final accountName = e.accountId != null
-          ? accountMap[e.accountId] ?? '未知账户'
-          : '默认账户';
+          ? accountMap[e.accountId] ?? tr('未知账户')
+          : tr('默认账户');
 
-      String natureStr = e.expenseNature == ExpenseNature.need ? '刚需必需' : '改善可选';
+      String natureStr = e.expenseNature == ExpenseNature.need ? tr('刚需必需') : tr('改善可选');
       String reimburseStr = '-';
       if (e.isReimbursable) {
-        reimburseStr = e.reimburseStatus == 'REIMBURSED' ? '已收回报销' : '待报销垫付';
+        reimburseStr = e.reimburseStatus == 'REIMBURSED' ? tr('已收回报销') : tr('待报销垫付');
       }
 
       String tagsStr = '';

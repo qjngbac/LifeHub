@@ -7,6 +7,7 @@ import 'package:lifehub/features/search/data/search_repository.dart';
 import 'package:lifehub/features/search/presentation/entity_detail_page.dart';
 import 'package:lifehub/features/first_aid/data/first_aid_repository.dart';
 import 'package:lifehub/features/first_aid/presentation/first_aid_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key});
@@ -60,31 +61,31 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       }
     }
     return Scaffold(
-        appBar: AppBar(title: const Text('全局搜索')),
+        appBar: AppBar(title: Text(tr('全局搜索'))),
         body: Column(children: [
           Padding(
             padding: const EdgeInsets.all(16),
             child: SearchBar(
               autoFocus: true,
-              hintText: '搜索任务、目标、资料、地点和旅行',
+              hintText: tr('搜索任务、目标、资料、地点和旅行'),
               leading: const Icon(Icons.search),
               onChanged: _queryChanged,
             ),
           ),
           Expanded(
             child: query.trim().isEmpty
-                ? const Center(child: Text('输入关键词开始搜索'))
+                ? Center(child: Text(tr('输入关键词开始搜索')))
                 : FutureBuilder<List<SearchResult>>(
                     future: _results,
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
-                        return const Center(child: Text('搜索失败'));
+                        return Center(child: Text(tr('搜索失败')));
                       }
                       if (!snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
                       }
                       if (snapshot.data!.isEmpty) {
-                        return const Center(child: Text('没有找到相关内容'));
+                        return Center(child: Text(tr('没有找到相关内容')));
                       }
                       return ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -142,19 +143,19 @@ IconData _icon(String type) => switch (type) {
       _ => Icons.description_outlined,
     };
 String _label(String type) => switch (type) {
-      'TASK' => '任务',
-      'EVENT' => '日程',
-      'PROJECT' => '项目',
-      'LIST' => '清单',
-      'HABIT' => '习惯',
-      'GOAL' => '目标',
-      'SAVED_ITEM' => '资料',
-      'LOCATION' => '地点',
-      'TRIP' => '旅行',
-      'FIRST_AID' => '急救知识',
-      'HOUSEHOLD' => '家庭物品',
-      'MEDICATION' => '用药提醒',
-      'FINANCE' => '财务收支',
-      'SUBSCRIPTION' => '订阅与续费',
+      'TASK' => tr('任务'),
+      'EVENT' => tr('日程'),
+      'PROJECT' => tr('项目'),
+      'LIST' => tr('清单'),
+      'HABIT' => tr('习惯'),
+      'GOAL' => tr('目标'),
+      'SAVED_ITEM' => tr('资料'),
+      'LOCATION' => tr('地点'),
+      'TRIP' => tr('旅行'),
+      'FIRST_AID' => tr('急救知识'),
+      'HOUSEHOLD' => tr('家庭物品'),
+      'MEDICATION' => tr('用药提醒'),
+      'FINANCE' => tr('财务收支'),
+      'SUBSCRIPTION' => tr('订阅与续费'),
       _ => type,
     };

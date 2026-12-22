@@ -1,3 +1,4 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 enum ReadingStatus {
   planned('PLANNED'),
   reading('READING'),
@@ -62,7 +63,7 @@ abstract final class ReadingProgressRules {
 
   static void _validate({required int current, required int? total}) {
     if (current < 0 || total != null && (total < 0 || current > total)) {
-      throw RangeError('阅读进度无效');
+      throw RangeError(tr('阅读进度无效'));
     }
   }
 }

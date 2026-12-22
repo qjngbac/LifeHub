@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class WidgetSnapshotService {
   WidgetSnapshotService(this._database);
@@ -50,7 +51,7 @@ class WidgetSnapshotService {
       'nextEventTitle': nextEvent == null
           ? ''
           : hideDetails
-          ? '内容已隐藏'
+          ? tr('内容已隐藏')
           : nextEvent.title,
       'nextEventTime': nextEvent == null
           ? ''
@@ -58,7 +59,7 @@ class WidgetSnapshotService {
       'nextCourseTitle': nextCourse == null
           ? ''
           : hideDetails
-          ? '内容已隐藏'
+          ? tr('内容已隐藏')
           : nextCourse.title,
       'nextCourseTime': nextCourse == null
           ? ''
@@ -69,7 +70,7 @@ class WidgetSnapshotService {
         courses
             .map(
               (value) => {
-                'title': hideDetails ? '内容已隐藏' : value.title,
+                'title': hideDetails ? tr('内容已隐藏') : value.title,
                 'startAt': value.start.millisecondsSinceEpoch,
                 'endAt': value.end.millisecondsSinceEpoch,
                 'teacher': hideDetails ? '' : value.teacher ?? '',
@@ -82,7 +83,7 @@ class WidgetSnapshotService {
         today.events
             .map(
               (value) => {
-                'title': hideDetails ? '内容已隐藏' : value.title,
+                'title': hideDetails ? tr('内容已隐藏') : value.title,
                 'startAt': value.start.millisecondsSinceEpoch,
                 'endAt': value.end.millisecondsSinceEpoch,
               },

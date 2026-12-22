@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/media/domain/media_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MediaSeriesDraft {
   const MediaSeriesDraft({
@@ -174,7 +175,7 @@ class MediaRepository {
 
   Future<List<MediaEntry>> createEntries(List<MediaEntryDraft> drafts) async {
     if (drafts.isEmpty) {
-      throw ArgumentError('至少添加一季影视作品。');
+      throw ArgumentError(tr('至少添加一季影视作品。'));
     }
     for (final draft in drafts) {
       await _validateEntry(draft);
@@ -348,7 +349,7 @@ class MediaRepository {
           title: item.title,
           isSeries: true,
           category: MediaCategory.fromDb(item.category),
-          subtitle: '系列',
+          subtitle: tr('系列'),
         ),
       ),
       ...entries.map(
@@ -467,7 +468,7 @@ class MediaRepository {
     final existing = await listEntries(seriesId: seriesId);
     if (existing.map((entry) => entry.id).toSet().length != orderedIds.length ||
         !existing.every((entry) => orderedIds.contains(entry.id))) {
-      throw ArgumentError('排序列表必须包含系列中的全部作品且不得重复。');
+      throw ArgumentError(tr('排序列表必须包含系列中的全部作品且不得重复。'));
     }
     await _database.transaction(() async {
       for (var index = 0; index < orderedIds.length; index++) {
@@ -578,7 +579,7 @@ class MediaRepository {
 
   Future<MediaEntry> _requireEntry(String id) async {
     final entry = await getEntry(id);
-    if (entry == null) throw StateError('影视作品不存在或已删除。');
+    if (entry == null) throw StateError(tr('影视作品不存在或已删除。'));
     return entry;
   }
 
@@ -605,19 +606,19 @@ class MediaRepository {
         draft.completedEpisodes < 0 ||
         draft.totalEpisodes != null &&
             draft.completedEpisodes > draft.totalEpisodes!) {
-      throw RangeError('影视集数进度无效');
+      throw RangeError(tr('影视集数进度无效'));
     }
     if (draft.durationSeconds != null && draft.durationSeconds! < 0 ||
         draft.playbackPositionSeconds < 0 ||
         draft.durationSeconds != null &&
             draft.playbackPositionSeconds > draft.durationSeconds!) {
-      throw RangeError('影视播放位置无效');
+      throw RangeError(tr('影视播放位置无效'));
     }
     if (draft.seriesId != null) {
       final series = await getSeries(draft.seriesId!);
       if (series == null) throw ArgumentError.value(draft.seriesId, 'seriesId');
       if (series.category != draft.category.dbValue) {
-        throw ArgumentError('作品分类必须与系列分类一致。');
+        throw ArgumentError(tr('作品分类必须与系列分类一致。'));
       }
     }
   }

@@ -12,6 +12,7 @@ import 'package:lifehub/core/platform/widget_snapshot_service.dart';
 import 'package:lifehub/features/automation/application/automation_engine.dart';
 import 'package:lifehub/features/attachment/data/attachment_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +29,7 @@ Future<void> main() async {
               const Icon(Icons.info_outline, size: 20, color: Colors.grey),
               const SizedBox(height: 4),
               Text(
-                '内容加载稍有异常，请尝试轻触或刷新',
+                tr('内容加载稍有异常，请尝试轻触或刷新'),
                 style: TextStyle(fontSize: 11, color: Colors.grey[600]),
               ),
             ],
@@ -104,7 +105,7 @@ class _StartupFailureApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         home: Scaffold(
-          appBar: AppBar(title: const Text('LifeHub 启动失败')),
+          appBar: AppBar(title: Text(tr('LifeHub 启动失败'))),
           body: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -112,8 +113,8 @@ class _StartupFailureApp extends StatelessWidget {
               children: [
                 const Icon(Icons.storage_outlined, size: 64),
                 const SizedBox(height: 16),
-                const Text(
-                  '本地数据库无法打开。请不要卸载应用，先重启手机后再试。',
+                Text(
+                  tr('本地数据库无法打开。请不要卸载应用，先重启手机后再试。'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),

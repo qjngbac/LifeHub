@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum FirstAidRisk { emergency, high, routine }
 
 extension FirstAidRiskUi on FirstAidRisk {
   String get label => switch (this) {
-        FirstAidRisk.emergency => '紧急',
-        FirstAidRisk.high => '高风险',
-        FirstAidRisk.routine => '常规',
+        FirstAidRisk.emergency => tr('紧急'),
+        FirstAidRisk.high => tr('高风险'),
+        FirstAidRisk.routine => tr('常规'),
       };
 
   Color get color => switch (this) {

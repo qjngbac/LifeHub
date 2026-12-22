@@ -11,6 +11,7 @@ import 'package:lifehub/features/life_records/data/relationship_repository.dart'
 import 'package:lifehub/features/life_records/domain/mood_catalog.dart';
 import 'package:lifehub/features/life_records/presentation/life_month_calendar.dart';
 import 'package:lifehub/features/life_records/presentation/life_record_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class RelationshipSpacePage extends ConsumerStatefulWidget {
   const RelationshipSpacePage({super.key});
@@ -35,10 +36,10 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
     final database = ref.read(databaseProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('关系空间'),
+        title: Text(tr('关系空间')),
         actions: [
           IconButton(
-            tooltip: '回到今天',
+            tooltip: tr('回到今天'),
             icon: const Icon(Icons.today_outlined),
             onPressed: () {
               final now = DateTime.now();
@@ -49,7 +50,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
             },
           ),
           IconButton(
-            tooltip: '添加关系档案',
+            tooltip: tr('添加关系档案'),
             onPressed: () => _editProfile(database, null),
             icon: const Icon(Icons.person_add_alt_1_outlined),
           ),
@@ -60,7 +61,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
           : FloatingActionButton.extended(
               onPressed: () => _chooseAdd(database),
               icon: const Icon(Icons.add),
-              label: const Text('记录'),
+              label: Text(tr('记录')),
             ),
       body: FutureBuilder<_RelationshipPageData>(
         key: ValueKey(
@@ -69,7 +70,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
         future: _load(database),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('加载失败：${snapshot.error}'));
+            return Center(child: Text(tr('加载失败：{0}', [snapshot.error])));
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -166,7 +167,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                           ),
                           if (data.profiles.length > 1)
                             PopupMenuButton<String>(
-                              tooltip: '切换档案',
+                              tooltip: tr('切换档案'),
                               icon: const Icon(Icons.swap_horiz_rounded),
                               onSelected: (id) => setState(() {
                                 selectedRelationshipId = id;
@@ -199,9 +200,9 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                                 _archiveProfile(database, profile);
                               }
                             },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('修改档案')),
-                              PopupMenuItem(value: 'archive', child: Text('归档档案')),
+                            itemBuilder: (_) => [
+                              PopupMenuItem(value: 'edit', child: Text(tr('修改档案'))),
+                              PopupMenuItem(value: 'archive', child: Text(tr('归档档案'))),
                             ],
                           ),
                         ],
@@ -223,7 +224,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                   child: TextButton(
                     onPressed: _chooseDate,
                     child: Text(
-                      '${month.year}年${month.month}月',
+                      tr('{0}年{1}月', [month.year, month.month]),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -279,7 +280,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                     const Icon(Icons.event_note_outlined, size: 18),
                     const SizedBox(width: 6),
                     Text(
-                      '${selectedDate.month}月${selectedDate.day}日 · 共同记录',
+                      tr('{0}月{1}日 · 共同记录', [selectedDate.month, selectedDate.day]),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -314,8 +315,8 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                               children: [
                                 Text(
                                   mood == null
-                                      ? '对方心情（暂未记录）'
-                                      : '${MoodCatalog.label(mood.moodCode)} · 强度 ${mood.intensity}/5',
+                                      ? tr('对方心情（暂未记录）')
+                                      : tr('{0} · 强度 {1}/5', [MoodCatalog.label(mood.moodCode), mood.intensity]),
                                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -336,7 +337,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                             style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                             onPressed: () => _recordMood(database, profile.id, mood),
                             icon: Icon(mood == null ? Icons.edit_note : Icons.edit, size: 16),
-                            label: Text(mood == null ? '写备注' : '修改'),
+                            label: Text(mood == null ? tr('写备注') : tr('修改')),
                           ),
                         ],
                       ),
@@ -392,17 +393,17 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                       backgroundColor: Color(0xFFFFD8E6),
                       child: Icon(Icons.water_drop_outlined, color: Color(0xFFE91E63)),
                     ),
-                    title: const Text(
-                      '生理期记录',
+                    title: Text(
+                      tr('生理期记录'),
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    subtitle: const Text('当天在手动记录的生理周期范围内'),
+                    subtitle: Text(tr('当天在手动记录的生理周期范围内')),
                     trailing: PopupMenuButton<String>(
                       onSelected: (_) => _deleteCycle(database, cycles.first),
-                      itemBuilder: (_) => const [
+                      itemBuilder: (_) => [
                         PopupMenuItem(
                           value: 'delete',
-                          child: Text('删除', style: TextStyle(color: Colors.red)),
+                          child: Text(tr('删除'), style: TextStyle(color: Colors.red)),
                         ),
                       ],
                     ),
@@ -432,7 +433,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                         value.title,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: Text(value.note ?? '共同事件'),
+                      subtitle: Text(value.note ?? tr('共同事件')),
                       trailing: PopupMenuButton<String>(
                         onSelected: (action) {
                           if (action == 'edit') {
@@ -441,11 +442,11 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                             _deleteEvent(database, value);
                           }
                         },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('修改')),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'edit', child: Text(tr('修改'))),
                           PopupMenuItem(
                             value: 'delete',
-                            child: Text('删除', style: TextStyle(color: Colors.red)),
+                            child: Text(tr('删除'), style: TextStyle(color: Colors.red)),
                           ),
                         ],
                       ),
@@ -477,7 +478,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                         value.title,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: Text(value.repeatYearly ? '每年重复纪念' : '重要日期记录'),
+                      subtitle: Text(value.repeatYearly ? tr('每年重复纪念') : tr('重要日期记录')),
                     ),
                   )),
             ],
@@ -494,7 +495,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
             const Icon(Icons.favorite_outline, size: 64),
             const SizedBox(height: 16),
             Text(
-              '先建立一个关系档案，再记录每天的心情与共同事件',
+              tr('先建立一个关系档案，再记录每天的心情与共同事件'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
@@ -502,7 +503,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
             FilledButton.icon(
               onPressed: () => _editProfile(database, null),
               icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('建立关系档案'),
+              label: Text(tr('建立关系档案')),
             ),
           ]),
         ),
@@ -561,33 +562,33 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text('记录 ${selectedDate.month}月${selectedDate.day}日'),
-        content: const Column(mainAxisSize: MainAxisSize.min, children: [
+        title: Text(tr('记录 {0}月{1}日', [selectedDate.month, selectedDate.day])),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
           _AddTile(
             icon: Icons.emoji_emotions_outlined,
-            title: '心情',
+            title: tr('心情'),
             value: 'mood',
           ),
           _AddTile(
             icon: Icons.auto_stories_outlined,
-            title: '共同事件',
+            title: tr('共同事件'),
             value: 'event',
           ),
           _AddTile(
             icon: Icons.water_drop_outlined,
-            title: '生理期日期',
+            title: tr('生理期日期'),
             value: 'cycle',
           ),
           _AddTile(
             icon: Icons.celebration_outlined,
-            title: '纪念日',
+            title: tr('纪念日'),
             value: 'anniversary',
           ),
         ]),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
         ],
       ),
@@ -689,7 +690,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
     AppDatabase database,
     RelationshipProfileEntry value,
   ) async {
-    final confirmed = await _confirm('归档“${value.name}”的关系档案？', '归档');
+    final confirmed = await _confirm(tr('归档“{0}”的关系档案？', [value.name]), tr('归档'));
     if (!confirmed) return;
     await RelationshipRepository(database).archive(value.id);
     selectedRelationshipId = null;
@@ -697,14 +698,14 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
   }
 
   Future<void> _deleteEvent(AppDatabase database, LifeEventEntry value) async {
-    if (!await _confirm('删除“${value.title}”？', '删除')) return;
+    if (!await _confirm(tr('删除“{0}”？', [value.title]), tr('删除'))) return;
     await LifeEventRepository(database).delete(value.id);
     _refresh();
   }
 
   Future<void> _deleteCycle(
       AppDatabase database, CycleRecordEntry value) async {
-    if (!await _confirm('删除这段生理期记录？', '删除')) return;
+    if (!await _confirm(tr('删除这段生理期记录？'), tr('删除'))) return;
     await CycleRepository(database).delete(value.id);
     _refresh();
   }
@@ -718,7 +719,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               style: action == '删除'
@@ -855,7 +856,7 @@ Widget _companionshipWidget(BuildContext context, int startDateKey) {
     runSpacing: 4,
     children: [
       Text(
-        '已经相伴 $days 天',
+        tr('已经相伴 {0} 天', [days]),
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -868,7 +869,7 @@ Widget _companionshipWidget(BuildContext context, int startDateKey) {
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
-            '距 $nextMilestone 天还有 ${nextMilestone - days} 天',
+            tr('距 {0} 天还有 {1} 天', [nextMilestone, nextMilestone - days]),
             style: const TextStyle(
               fontSize: 11,
               color: Color(0xFFC2185B),
@@ -898,13 +899,13 @@ Widget? _cycleCareBanner(
         color: const Color(0xFFFFEBF1),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.water_drop, size: 16, color: Color(0xFFE91E63)),
           SizedBox(width: 6),
           Expanded(
             child: Text(
-              '当前处于生理周期关怀期，请多给予温暖与陪伴',
+              tr('当前处于生理周期关怀期，请多给予温暖与陪伴'),
               style: TextStyle(fontSize: 12, color: Color(0xFFC2185B)),
             ),
           ),
@@ -934,7 +935,7 @@ Widget? _cycleCareBanner(
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                '预计生理期约 $diff 天后到来，多准备温水、避免受凉哦',
+                tr('预计生理期约 {0} 天后到来，多准备温水、避免受凉哦', [diff]),
                 style: const TextStyle(fontSize: 12, color: Color(0xFFC2185B)),
               ),
             ),

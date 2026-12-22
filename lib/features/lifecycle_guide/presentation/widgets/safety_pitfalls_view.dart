@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lifehub/features/lifecycle_guide/domain/lifecycle_models.dart';
 import 'package:lifehub/features/lifecycle_guide/presentation/widgets/lifecycle_detail_sheet.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SafetyPitfallsView extends StatefulWidget {
   const SafetyPitfallsView({
@@ -23,7 +24,7 @@ class SafetyPitfallsView extends StatefulWidget {
 }
 
 class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
-  String _selectedCategory = '全部';
+  String _selectedCategory = tr('全部');
 
   @override
   Widget build(BuildContext context) {
@@ -31,12 +32,12 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
     final colorScheme = theme.colorScheme;
 
     final categories = [
-      '全部',
-      '🚨 药物相互作用 (${widget.drugInteractions.length})',
-      '🛡️ 科学辟谣清单 (${widget.rumors.length})',
-      '📋 体检筛查表 (${widget.checkups.length})',
-      '🏃 运动处方 (${widget.exerciseTopics.length})',
-      '⚠️ 通用误区 (${widget.commonPitfalls.length})',
+      tr('全部'),
+      tr('🚨 药物相互作用 ({0})', [widget.drugInteractions.length]),
+      tr('🛡️ 科学辟谣清单 ({0})', [widget.rumors.length]),
+      tr('📋 体检筛查表 ({0})', [widget.checkups.length]),
+      tr('🏃 运动处方 ({0})', [widget.exerciseTopics.length]),
+      tr('⚠️ 通用误区 ({0})', [widget.commonPitfalls.length]),
     ];
 
     return Column(
@@ -75,9 +76,9 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
         // Drug Interactions Section
         if (_selectedCategory == '全部' ||
             _selectedCategory.startsWith('🚨 药物相互作用')) ...[
-          const _SectionHeader(
-            title: '药物 · 食物 · 补充剂相互作用总表',
-            subtitle: '西柚他汀、高钾降压药、华法林维K、酪胺MAOI、鞣酸铁钙等致命/减效禁忌',
+          _SectionHeader(
+            title: tr('药物 · 食物 · 补充剂相互作用总表'),
+            subtitle: tr('西柚他汀、高钾降压药、华法林维K、酪胺MAOI、鞣酸铁钙等致命/减效禁忌'),
           ),
           const SizedBox(height: 10),
           for (final item in widget.drugInteractions) ...[
@@ -90,9 +91,9 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
         // Rumor Busters Section
         if (_selectedCategory == '全部' ||
             _selectedCategory.startsWith('🛡️ 科学辟谣清单')) ...[
-          const _SectionHeader(
-            title: '常见生活谣言与科学事实纠偏总清单',
-            subtitle: '基于循证医学与毒理学标准的辟谣真相',
+          _SectionHeader(
+            title: tr('常见生活谣言与科学事实纠偏总清单'),
+            subtitle: tr('基于循证医学与毒理学标准的辟谣真相'),
           ),
           const SizedBox(height: 10),
           for (final rumor in widget.rumors) ...[
@@ -105,9 +106,9 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
         // Checkup Schedule Section
         if (_selectedCategory == '全部' ||
             _selectedCategory.startsWith('📋 体检筛查表')) ...[
-          const _SectionHeader(
-            title: '全生命周期健康筛查与体检时间表',
-            subtitle: '各年龄阶段必查项与个性化筛查建议',
+          _SectionHeader(
+            title: tr('全生命周期健康筛查与体检时间表'),
+            subtitle: tr('各年龄阶段必查项与个性化筛查建议'),
           ),
           const SizedBox(height: 10),
           for (final checkup in widget.checkups) ...[
@@ -120,9 +121,9 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
         // Exercise Prescriptions Section
         if (_selectedCategory == '全部' ||
             _selectedCategory.startsWith('🏃 运动处方')) ...[
-          const _SectionHeader(
-            title: '全生命周期运动处方指南',
-            subtitle: '回报率最高、成本最低的健康干预方案',
+          _SectionHeader(
+            title: tr('全生命周期运动处方指南'),
+            subtitle: tr('回报率最高、成本最低的健康干预方案'),
           ),
           const SizedBox(height: 10),
           for (final ex in widget.exerciseTopics) ...[
@@ -138,9 +139,9 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
         // Common Pitfalls Section
         if (_selectedCategory == '全部' ||
             _selectedCategory.startsWith('⚠️ 通用误区')) ...[
-          const _SectionHeader(
-            title: '选品通用避坑误区',
-            subtitle: '避免刺激叠加、反跳伤害或营销智商税',
+          _SectionHeader(
+            title: tr('选品通用避坑误区'),
+            subtitle: tr('避免刺激叠加、反跳伤害或营销智商税'),
           ),
           const SizedBox(height: 10),
           Card(
@@ -260,10 +261,10 @@ class _DrugInteractionCard extends StatelessWidget {
           showLifecycleDetailSheet(
             context,
             title: '${item.drugCategory} ✕ ${item.avoidFood}',
-            sourceBadge: '药物禁忌 · ${item.source}',
-            details: '【药物类别】${item.drugCategory}\n\n'
-                '【需避开的食物/补充剂】${item.avoidFood}\n\n'
-                '【机制与严重后果】${item.mechanism}',
+            sourceBadge: tr('药物禁忌 · {0}', [item.source]),
+            details: tr('【药物类别】{0}\n\n', [item.drugCategory]) +
+                tr('【需避开的食物/补充剂】{0}\n\n', [item.avoidFood]) +
+                tr('【机制与严重后果】{0}', [item.mechanism]),
             alertLevel: item.alertLevel,
             warningText: item.mechanism,
           );
@@ -305,7 +306,7 @@ class _DrugInteractionCard extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    '避开食物：',
+                    tr('避开食物：'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -360,10 +361,10 @@ class _RumorCard extends StatelessWidget {
           showLifecycleDetailSheet(
             context,
             title: rumor.claim,
-            sourceBadge: '辟谣清单 · 科学真相',
-            details: '【流传说法】${rumor.claim}\n\n'
-                '【科学真相】${rumor.truth}\n\n'
-                '【出处与规范】${rumor.source}',
+            sourceBadge: tr('辟谣清单 · 科学真相'),
+            details: tr('【流传说法】{0}\n\n', [rumor.claim]) +
+                tr('【科学真相】{0}\n\n', [rumor.truth]) +
+                tr('【出处与规范】{0}', [rumor.source]),
           );
         },
         child: Padding(
@@ -433,11 +434,11 @@ class _CheckupCard extends StatelessWidget {
           showLifecycleDetailSheet(
             context,
             title: checkup.item,
-            sourceBadge: '全生命周期 · 体检筛查',
-            details: '【检查项目】${checkup.item}\n\n'
-                '【建议频次/周期】${checkup.frequency}\n\n'
-                '【适用人群】${checkup.target}\n\n'
-                '【筛查要点与注意事项】${checkup.notes}',
+            sourceBadge: tr('全生命周期 · 体检筛查'),
+            details: tr('【检查项目】{0}\n\n', [checkup.item]) +
+                tr('【建议频次/周期】{0}\n\n', [checkup.frequency]) +
+                tr('【适用人群】{0}\n\n', [checkup.target]) +
+                tr('【筛查要点与注意事项】{0}', [checkup.notes]),
           );
         },
         child: Padding(
@@ -495,7 +496,7 @@ class _CheckupCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '人群：',
+                    tr('人群：'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.outline,
                       fontWeight: FontWeight.w600,
@@ -517,7 +518,7 @@ class _CheckupCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '要点：',
+                      tr('要点：'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.outline,
                         fontWeight: FontWeight.w600,
@@ -567,7 +568,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
     showLifecycleDetailSheet(
       context,
       title: widget.topic.title,
-      sourceBadge: '科学运动处方',
+      sourceBadge: tr('科学运动处方'),
       details: lines.join('\n\n'),
     );
   }
@@ -609,7 +610,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '查看与复制详情',
+                    tooltip: tr('查看与复制详情'),
                     icon: const Icon(Icons.open_in_new, size: 18),
                     visualDensity: VisualDensity.compact,
                     onPressed: _openDetailSheet,

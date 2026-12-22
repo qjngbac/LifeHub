@@ -6,6 +6,7 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/goal/data/goal_repository.dart';
 import 'package:lifehub/features/goal/presentation/goal_detail_page.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class GoalsPage extends ConsumerStatefulWidget {
   const GoalsPage({super.key});
@@ -22,9 +23,9 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
     ref.watch(refreshProvider);
     final repository = GoalRepository(ref.read(databaseProvider));
     return Scaffold(
-      appBar: AppBar(title: const Text('目标')),
+      appBar: AppBar(title: Text(tr('目标'))),
       floatingActionButton: FloatingActionButton(
-        tooltip: '新建目标',
+        tooltip: tr('新建目标'),
         onPressed: () => _create(context, ref, repository),
         child: const Icon(Icons.add),
       ),
@@ -35,10 +36,10 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
             child: SizedBox(
               width: double.infinity,
               child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('进行中')),
-                  ButtonSegment(value: 1, label: Text('已达成')),
-                  ButtonSegment(value: 2, label: Text('全部')),
+                segments: [
+                  ButtonSegment(value: 0, label: Text(tr('进行中'))),
+                  ButtonSegment(value: 1, label: Text(tr('已达成'))),
+                  ButtonSegment(value: 2, label: Text(tr('全部'))),
                 ],
                 selected: {_filterIndex},
                 onSelectionChanged: (val) =>
@@ -51,22 +52,22 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
               future: repository.list(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(child: Text('目标加载失败'));
+                  return Center(child: Text(tr('目标加载失败')));
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final allGoals = snapshot.data!;
                 if (allGoals.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.flag_outlined, size: 64),
                         SizedBox(height: 16),
-                        Text('还没有目标'),
+                        Text(tr('还没有目标')),
                         SizedBox(height: 8),
-                        Text('目标用于连接长期方向、项目、任务与习惯。'),
+                        Text(tr('目标用于连接长期方向、项目、任务与习惯。')),
                       ],
                     ),
                   );
@@ -118,8 +119,8 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                             child: Center(
                               child: Text(
                                 _filterIndex == 1
-                                    ? '还没有达成任何目标，继续加油！'
-                                    : '暂无符合条件的目标',
+                                    ? tr('还没有达成任何目标，继续加油！')
+                                    : tr('暂无符合条件的目标'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: Theme.of(context).colorScheme.outline,
@@ -182,7 +183,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
         child: Row(
           children: [
             _buildGoalStatItem(
-              label: '进行中',
+              label: tr('进行中'),
               count: '$activeGoals',
               color: colorScheme.primary,
               icon: Icons.flag_outlined,
@@ -195,7 +196,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
               color: colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
             _buildGoalStatItem(
-              label: '已达成',
+              label: tr('已达成'),
               count: '$completedGoals',
               color: Colors.amber.shade700,
               icon: Icons.emoji_events_outlined,
@@ -208,7 +209,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
               color: colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
             _buildGoalStatItem(
-              label: '平均进度',
+              label: tr('平均进度'),
               count: '$avgProgress%',
               color: Colors.green.shade700,
               icon: Icons.pie_chart_outline,
@@ -293,28 +294,28 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => KeyboardSafeFormDialog(
-          title: const Text('创建目标'),
+          title: Text(tr('创建目标')),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: name,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: '目标名称'),
+                decoration: InputDecoration(labelText: tr('目标名称')),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: description,
-                decoration: const InputDecoration(labelText: '说明（可选）'),
+                decoration: InputDecoration(labelText: tr('说明（可选）')),
                 maxLines: 3,
               ),
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.calendar_today_outlined),
-                title: const Text('目标达成日期（可选）'),
+                title: Text(tr('目标达成日期（可选）')),
                 subtitle: Text(targetDate == null
-                    ? '未设置'
+                    ? tr('未设置')
                     : DateFormat('yyyy-MM-dd').format(targetDate!)),
                 trailing: targetDate != null
                     ? IconButton(
@@ -339,16 +340,16 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: mode,
-                decoration: const InputDecoration(labelText: '进度方式'),
-                items: const [
+                decoration: InputDecoration(labelText: tr('进度方式')),
+                items: [
                   DropdownMenuItem(
-                      value: GoalProgressMode.milestone, child: Text('按里程碑')),
+                      value: GoalProgressMode.milestone, child: Text(tr('按里程碑'))),
                   DropdownMenuItem(
-                      value: GoalProgressMode.task, child: Text('按关联任务')),
+                      value: GoalProgressMode.task, child: Text(tr('按关联任务'))),
                   DropdownMenuItem(
-                      value: GoalProgressMode.project, child: Text('按关联项目')),
+                      value: GoalProgressMode.project, child: Text(tr('按关联项目'))),
                   DropdownMenuItem(
-                      value: GoalProgressMode.manual, child: Text('手工进度')),
+                      value: GoalProgressMode.manual, child: Text(tr('手工进度'))),
                 ],
                 onChanged: (value) =>
                     setDialogState(() => mode = value ?? mode),
@@ -358,7 +359,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(
@@ -371,7 +372,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                   manualProgress: mode == GoalProgressMode.manual ? 0 : null,
                 ),
               ),
-              child: const Text('创建'),
+              child: Text(tr('创建')),
             ),
           ],
         ),
@@ -394,7 +395,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
     } on ArgumentError {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('请填写有效的目标名称')));
+            .showSnackBar(SnackBar(content: Text(tr('请填写有效的目标名称'))));
       }
     }
   }
@@ -448,7 +449,7 @@ class _GoalCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  '已达成',
+                  tr('已达成'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -473,10 +474,10 @@ class _GoalCard extends StatelessWidget {
           ],
         ),
         trailing: PopupMenuButton<String>(
-          itemBuilder: (_) => const [
+          itemBuilder: (_) => [
             PopupMenuItem(
               value: 'delete',
-              child: Text('删除', style: TextStyle(color: Colors.red)),
+              child: Text(tr('删除'), style: TextStyle(color: Colors.red)),
             ),
           ],
           onSelected: (_) => onDelete(),
@@ -498,16 +499,16 @@ class _GoalCard extends StatelessWidget {
     final String countdownText;
     final Color countdownColor;
     if (progress >= 1.0) {
-      countdownText = '已达成';
+      countdownText = tr('已达成');
       countdownColor = Colors.amber.shade800;
     } else if (diffDays < 0) {
-      countdownText = '已逾期 ${-diffDays} 天';
+      countdownText = tr('已逾期 {0} 天', [-diffDays]);
       countdownColor = Theme.of(context).colorScheme.error;
     } else if (diffDays == 0) {
-      countdownText = '今天截止';
+      countdownText = tr('今天截止');
       countdownColor = Colors.orange.shade800;
     } else {
-      countdownText = '倒计时 $diffDays 天';
+      countdownText = tr('倒计时 {0} 天', [diffDays]);
       countdownColor = Theme.of(context).colorScheme.primary;
     }
 
@@ -517,7 +518,7 @@ class _GoalCard extends StatelessWidget {
             size: 13, color: Theme.of(context).colorScheme.outline),
         const SizedBox(width: 4),
         Text(
-          '目标: ${DateFormat('yyyy-MM-dd').format(targetDate)} · ',
+          tr('目标: {0} · ', [DateFormat('yyyy-MM-dd').format(targetDate)]),
           style: Theme.of(context)
               .textTheme
               .bodySmall

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lifehub/features/life_records/data/lunar_date_helper.dart';
 import 'package:lunar/lunar.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 农历日期选择器组件
 class LunarDatePickerWidget extends StatelessWidget {
@@ -44,7 +45,7 @@ class LunarDatePickerWidget extends StatelessWidget {
       day: effectiveDay,
       isLeapMonth: isLeapMonth,
     );
-    const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+    final weekdays = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
     final weekday = weekdays[solarDate.weekday - 1];
 
     String festivalInfo = '';
@@ -61,7 +62,7 @@ class LunarDatePickerWidget extends StatelessWidget {
     for (int i = 1; i <= 12; i++) {
       monthChoices.add((m: i, isLeap: false, label: LunarInfo.monthNames[i - 1]));
       if (leapMonth == i) {
-        monthChoices.add((m: i, isLeap: true, label: '闰${LunarInfo.monthNames[i - 1]}'));
+        monthChoices.add((m: i, isLeap: true, label: tr('闰{0}', [LunarInfo.monthNames[i - 1]])));
       }
     }
 
@@ -84,8 +85,8 @@ class LunarDatePickerWidget extends StatelessWidget {
             key: ValueKey('lunar_year_$year'),
             isExpanded: true,
             initialValue: year,
-            decoration: const InputDecoration(
-              labelText: '农历年份',
+            decoration: InputDecoration(
+              labelText: tr('农历年份'),
               contentPadding:
                   EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
@@ -117,8 +118,8 @@ class LunarDatePickerWidget extends StatelessWidget {
                   key: ValueKey('lunar_month_${month}_$isLeapMonth'),
                   isExpanded: true,
                   initialValue: '${month}_$isLeapMonth',
-                  decoration: const InputDecoration(
-                    labelText: '农历月份',
+                  decoration: InputDecoration(
+                    labelText: tr('农历月份'),
                     contentPadding:
                         EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   ),
@@ -147,8 +148,8 @@ class LunarDatePickerWidget extends StatelessWidget {
                   key: ValueKey('lunar_day_${year}_${month}_$effectiveDay'),
                   isExpanded: true,
                   initialValue: effectiveDay,
-                  decoration: const InputDecoration(
-                    labelText: '农历日期',
+                  decoration: InputDecoration(
+                    labelText: tr('农历日期'),
                     contentPadding:
                         EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   ),
@@ -189,7 +190,7 @@ class LunarDatePickerWidget extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '对应公历：${solarDate.year}年${solarDate.month}月${solarDate.day}日 星期$weekday$festivalInfo',
+                    tr('对应公历：{0}年{1}月{2}日 星期{3}{4}', [solarDate.year, solarDate.month, solarDate.day, weekday, festivalInfo]),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.primary,
                       fontWeight: FontWeight.w600,
@@ -207,7 +208,7 @@ class LunarDatePickerWidget extends StatelessWidget {
   static String _getGanZhiZodiac(int year) {
     try {
       final l = Lunar.fromYmd(year, 1, 1);
-      return '${l.getYearInGanZhi()}${l.getYearShengXiao()}年';
+      return tr('{0}{1}年', [l.getYearInGanZhi(), l.getYearShengXiao()]);
     } catch (_) {
       return '';
     }

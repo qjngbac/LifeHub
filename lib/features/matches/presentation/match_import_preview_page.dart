@@ -8,6 +8,7 @@ import 'package:lifehub/features/matches/application/match_import_service.dart';
 import 'package:lifehub/features/matches/data/match_repository.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/presentation/match_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MatchImportPreviewPage extends ConsumerStatefulWidget {
   const MatchImportPreviewPage({required this.preview, super.key});
@@ -36,11 +37,11 @@ class _MatchImportPreviewPageState
         .any((row) => row.selected && row.state == MatchPreviewState.invalid);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('导入预览'),
+        title: Text(tr('导入预览')),
         actions: [
           TextButton(
             onPressed: selected == 0 || hasSelectedErrors ? null : _save,
-            child: Text('保存 $selected 条'),
+            child: Text(tr('保存 {0} 条', [selected])),
           ),
         ],
       ),
@@ -63,9 +64,9 @@ class _MatchImportPreviewPageState
               onRemove: () => setState(() => rows.removeAt(index)),
             ),
           if (rows.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(40),
-              child: Center(child: Text('没有识别到可预览的比赛')),
+              child: Center(child: Text(tr('没有识别到可预览的比赛'))),
             ),
         ],
       ),
@@ -155,8 +156,8 @@ class _PreviewCard extends StatelessWidget {
               '${draft.participantA ?? '待填写'} vs ${draft.participantB ?? '待填写'}',
             ),
             subtitle: Text([
-              draft.sportType ?? '未填写运动',
-              draft.competition ?? '未填写赛事',
+              draft.sportType ?? tr('未填写运动'),
+              draft.competition ?? tr('未填写赛事'),
               if (start != null)
                 '${DateFormat('yyyy-MM-dd HH:mm').format(start)} ($timezoneId)'
               else if (draft.matchDate != null)
@@ -164,10 +165,10 @@ class _PreviewCard extends StatelessWidget {
               if (row.issues.isNotEmpty)
                 row.issues.map((issue) => issue.message).join(' '),
               if (row.possibleDuplicate)
-                row.selected ? '保存后更新已有比赛' : '可能已存在，默认跳过',
+                row.selected ? tr('保存后更新已有比赛') : tr('可能已存在，默认跳过'),
             ].join(' · ')),
             secondary:
-                row.possibleDuplicate ? const Chip(label: Text('可能已存在')) : null,
+                row.possibleDuplicate ? Chip(label: Text(tr('可能已存在'))) : null,
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
@@ -175,12 +176,12 @@ class _PreviewCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined),
-                label: const Text('编辑'),
+                label: Text(tr('编辑')),
               ),
               TextButton.icon(
                 onPressed: onRemove,
                 icon: const Icon(Icons.remove_circle_outline),
-                label: const Text('移除'),
+                label: Text(tr('移除')),
               ),
             ],
           ),

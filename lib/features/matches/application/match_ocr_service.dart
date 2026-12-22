@@ -7,6 +7,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:image/image.dart' as image;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 abstract interface class MatchOcrService {
   Future<String> recognize(File imageFile);
@@ -177,20 +178,20 @@ image.Image _decodeScreenshot(String filePath) {
     final decoder = image.findDecoderForData(bytes);
     final info = decoder?.startDecode(bytes);
     if (info == null || info.width <= 0 || info.height <= 0) {
-      throw const FormatException('无法读取截图。');
+      throw FormatException(tr('无法读取截图。'));
     }
     if (info.width * info.height > MlKitMatchOcrService.maxDecodedPixels) {
-      throw const FormatException('图片像素过大，请裁剪后再识别。');
+      throw FormatException(tr('图片像素过大，请裁剪后再识别。'));
     }
     final decoded = decoder!.decodeFrame(0);
-    if (decoded == null) throw const FormatException('无法读取截图。');
+    if (decoded == null) throw FormatException(tr('无法读取截图。'));
     return decoded;
   } on FormatException {
     rethrow;
   } on image.ImageException {
-    throw const FormatException('无法读取截图。');
+    throw FormatException(tr('无法读取截图。'));
   } on RangeError {
-    throw const FormatException('无法读取截图。');
+    throw FormatException(tr('无法读取截图。'));
   }
 }
 

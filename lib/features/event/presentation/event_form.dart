@@ -4,6 +4,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/event/data/event_repository.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<EventDraft?> showEventForm(
   BuildContext context, {
@@ -63,10 +64,10 @@ Future<EventDraft?> showEventForm(
   final travel = TextEditingController(text: '${current?.travelMinutes ?? 0}');
   var departureEnabled = current?.departureReminderEnabled ?? false;
   var repeat = current?.repeatRule ?? 'NONE';
-  const repeats = {
-    'NONE': '不重复',
-    'FREQ=DAILY;INTERVAL=1': '每天',
-    'FREQ=WEEKLY;INTERVAL=1': '每周',
+  final repeats = {
+    'NONE': tr('不重复'),
+    'FREQ=DAILY;INTERVAL=1': tr('每天'),
+    'FREQ=WEEKLY;INTERVAL=1': tr('每周'),
   };
   String? titleError;
   String? timeError;
@@ -110,7 +111,7 @@ Future<EventDraft?> showEventForm(
           final picked = await showTimePicker(
             context: context,
             initialTime: start ? startTime : endTime,
-            helpText: start ? '开始时间' : '结束时间',
+            helpText: start ? tr('开始时间') : tr('结束时间'),
             barrierDismissible: false,
           );
           if (picked == null || !context.mounted) return;
@@ -125,14 +126,14 @@ Future<EventDraft?> showEventForm(
         }
 
         return KeyboardSafeFormDialog(
-          title: Text(current == null ? '新建日程' : '编辑日程'),
+          title: Text(current == null ? tr('新建日程') : tr('编辑日程')),
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
                 controller: title,
                 textInputAction: TextInputAction.next,
-                decoration: _decoration('日程标题').copyWith(errorText: titleError),
+                decoration: _decoration(tr('日程标题')).copyWith(errorText: titleError),
                 onChanged: (_) {
                   if (titleError != null) {
                     setDialogState(() => titleError = null);
@@ -142,8 +143,8 @@ Future<EventDraft?> showEventForm(
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('全天日程'),
-                subtitle: const Text('当天 00:00–23:59'),
+                title: Text(tr('全天日程')),
+                subtitle: Text(tr('当天 00:00–23:59')),
                 value: allDay,
                 onChanged: (value) => setDialogState(() {
                   allDay = value;
@@ -166,7 +167,7 @@ Future<EventDraft?> showEventForm(
                 child: Column(
                   children: [
                     _EventDateTimeRow(
-                      label: '开始',
+                      label: tr('开始'),
                       date: startDate,
                       time: allDay
                           ? const TimeOfDay(hour: 0, minute: 0)
@@ -176,7 +177,7 @@ Future<EventDraft?> showEventForm(
                     ),
                     const SizedBox(height: 4),
                     _EventDateTimeRow(
-                      label: '结束',
+                      label: tr('结束'),
                       date: endDate,
                       time: allDay
                           ? const TimeOfDay(hour: 23, minute: 59)
@@ -204,7 +205,7 @@ Future<EventDraft?> showEventForm(
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    '出发提醒时间需填写非负整数',
+                    tr('出发提醒时间需填写非负整数'),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -213,15 +214,15 @@ Future<EventDraft?> showEventForm(
               ExpansionTile(
                 shape: const Border(),
                 collapsedShape: const Border(),
-                title: const Text('更多选项'),
-                subtitle: const Text('重复、地点、备注与提醒', style: TextStyle(fontSize: 12)),
+                title: Text(tr('更多选项')),
+                subtitle: Text(tr('重复、地点、备注与提醒'), style: TextStyle(fontSize: 12)),
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: const EdgeInsets.only(top: 10, bottom: 8),
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: repeat,
                     isExpanded: true,
-                    decoration: _decoration('重复'),
+                    decoration: _decoration(tr('重复')),
                     items: [
                       for (final entry in repeats.entries)
                         DropdownMenuItem(
@@ -231,7 +232,7 @@ Future<EventDraft?> showEventForm(
                       if (!repeats.containsKey(repeat))
                         DropdownMenuItem(
                           value: repeat,
-                          child: const Text('保留原有重复规则'),
+                          child: Text(tr('保留原有重复规则')),
                         ),
                     ],
                     onChanged: (value) {
@@ -241,20 +242,20 @@ Future<EventDraft?> showEventForm(
                   const SizedBox(height: 10),
                   TextField(
                     controller: location,
-                    decoration: _decoration('地点'),
+                    decoration: _decoration(tr('地点')),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: notes,
                     minLines: 2,
                     maxLines: 3,
-                    decoration: _decoration('备注'),
+                    decoration: _decoration(tr('备注')),
                   ),
                   if (!allDay) ...[
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('出发提醒'),
-                      subtitle: const Text('按准备时间和路程时间计算'),
+                      title: Text(tr('出发提醒')),
+                      subtitle: Text(tr('按准备时间和路程时间计算')),
                       value: departureEnabled,
                       onChanged: (value) =>
                           setDialogState(() => departureEnabled = value),
@@ -264,7 +265,7 @@ Future<EventDraft?> showEventForm(
                         controller: preparation,
                         keyboardType: TextInputType.number,
                         decoration: _decoration(
-                          '准备时间（分钟）',
+                          tr('准备时间（分钟）'),
                         ).copyWith(errorText: preparationError),
                       ),
                       const SizedBox(height: 10),
@@ -272,7 +273,7 @@ Future<EventDraft?> showEventForm(
                         controller: travel,
                         keyboardType: TextInputType.number,
                         decoration: _decoration(
-                          '路程时间（分钟）',
+                          tr('路程时间（分钟）'),
                         ).copyWith(errorText: travelError),
                       ),
                     ],
@@ -284,7 +285,7 @@ Future<EventDraft?> showEventForm(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -319,23 +320,23 @@ Future<EventDraft?> showEventForm(
                 );
                 final travelMinutes = int.tryParse(travel.text.trim());
                 setDialogState(() {
-                  titleError = title.text.trim().isEmpty ? '请输入日程标题' : null;
+                  titleError = title.text.trim().isEmpty ? tr('请输入日程标题') : null;
                   timeError = end.isAfter(start)
                       ? null
                       : allDay
-                      ? '结束日期不能早于开始日期'
-                      : '结束时间必须晚于开始时间';
+                      ? tr('结束日期不能早于开始日期')
+                      : tr('结束时间必须晚于开始时间');
                   preparationError =
                       !allDay &&
                           departureEnabled &&
                           (preparationMinutes == null || preparationMinutes < 0)
-                      ? '请输入非负整数'
+                      ? tr('请输入非负整数')
                       : null;
                   travelError =
                       !allDay &&
                           departureEnabled &&
                           (travelMinutes == null || travelMinutes < 0)
-                      ? '请输入非负整数'
+                      ? tr('请输入非负整数')
                       : null;
                 });
                 if (titleError != null ||
@@ -370,7 +371,7 @@ Future<EventDraft?> showEventForm(
                   ),
                 );
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         );
@@ -431,7 +432,7 @@ class _EventDateTimeRow extends StatelessWidget {
           Expanded(
             flex: 3,
             child: Tooltip(
-              message: '选择$label日期',
+              message: tr('选择{0}日期', [label]),
               child: InkWell(
                 onTap: onDate,
                 borderRadius: BorderRadius.circular(8),
@@ -468,7 +469,7 @@ class _EventDateTimeRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Tooltip(
-              message: onTime == null ? '当天时间范围' : '选择$label时间',
+              message: onTime == null ? tr('当天时间范围') : tr('选择{0}时间', [label]),
               child: InkWell(
                 onTap: onTime,
                 borderRadius: BorderRadius.circular(8),

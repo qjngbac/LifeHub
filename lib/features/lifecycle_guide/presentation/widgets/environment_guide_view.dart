@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lifehub/features/lifecycle_guide/domain/lifecycle_models.dart';
 import 'package:lifehub/features/lifecycle_guide/presentation/widgets/lifecycle_detail_sheet.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class EnvironmentGuideView extends StatefulWidget {
   const EnvironmentGuideView({
@@ -17,19 +18,19 @@ class EnvironmentGuideView extends StatefulWidget {
 }
 
 class _EnvironmentGuideViewState extends State<EnvironmentGuideView> {
-  String _selectedCategory = '全部';
+  String _selectedCategory = tr('全部');
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final categories = const [
-      '全部',
-      '居家环境',
-      '日化清洁安全',
-      '衣物鞋袜',
-      '物品更换周期',
+    final categories = [
+      tr('全部'),
+      tr('居家环境'),
+      tr('日化清洁安全'),
+      tr('衣物鞋袜'),
+      tr('物品更换周期'),
     ];
 
     return Column(
@@ -68,9 +69,9 @@ class _EnvironmentGuideViewState extends State<EnvironmentGuideView> {
         // Replacement Schedule Section
         if (_selectedCategory == '全部' ||
             _selectedCategory == '物品更换周期') ...[
-          const _SectionHeader(
-            title: '全品类日常用品更换周期总表',
-            subtitle: '超期不换易滋生真菌、物理衰减、失去保护或二次污染',
+          _SectionHeader(
+            title: tr('全品类日常用品更换周期总表'),
+            subtitle: tr('超期不换易滋生真菌、物理衰减、失去保护或二次污染'),
           ),
           const SizedBox(height: 10),
           Card(
@@ -93,7 +94,7 @@ class _EnvironmentGuideViewState extends State<EnvironmentGuideView> {
                           color: colorScheme.tertiary, size: 20),
                       const SizedBox(width: 8),
                       Text(
-                        '定期更换关键清单',
+                        tr('定期更换关键清单'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.tertiary,
@@ -211,7 +212,7 @@ class _EnvTopicCardState extends State<_EnvTopicCard> {
     showLifecycleDetailSheet(
       context,
       title: widget.topic.title,
-      sourceBadge: '日用环境 · ${widget.topic.category}',
+      sourceBadge: tr('日用环境 · {0}', [widget.topic.category]),
       details: lines.join('\n\n'),
       alertLevel: widget.topic.alertLevel,
     );
@@ -281,7 +282,7 @@ class _EnvTopicCardState extends State<_EnvTopicCard> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '查看与复制详情',
+                    tooltip: tr('查看与复制详情'),
                     icon: const Icon(Icons.open_in_new, size: 18),
                     visualDensity: VisualDensity.compact,
                     onPressed: _openDetailSheet,

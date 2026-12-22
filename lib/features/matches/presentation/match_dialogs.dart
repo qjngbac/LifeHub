@@ -8,6 +8,7 @@ import 'package:lifehub/features/matches/data/match_repository.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/domain/match_text_parser.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<MatchDraft?> showMatchDraftDialog(
   BuildContext context, {
@@ -19,7 +20,7 @@ Future<MatchDraft?> showMatchDraftDialog(
 }) async {
   assert(current == null || initial == null);
   final sport = TextEditingController(
-    text: current?.sportType ?? initial?.sportType ?? lastSport ?? '足球',
+    text: current?.sportType ?? initial?.sportType ?? lastSport ?? tr('足球'),
   );
   final competition = TextEditingController(
     text: current?.competition ?? initial?.competition,
@@ -85,7 +86,7 @@ Future<MatchDraft?> showMatchDraftDialog(
 
         return KeyboardSafeFormDialog(
           title: Text(
-            current == null ? (historical ? '录入已结束比赛' : '添加未来比赛') : '编辑比赛',
+            current == null ? (historical ? tr('录入已结束比赛') : tr('添加未来比赛')) : tr('编辑比赛'),
           ),
           body: Column(
             mainAxisSize: MainAxisSize.min,
@@ -94,9 +95,9 @@ Future<MatchDraft?> showMatchDraftDialog(
               TextField(
                 controller: sport,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: '运动类型 *',
-                  hintText: '例如：足球、篮球、网球、电竞',
+                decoration: InputDecoration(
+                  labelText: tr('运动类型 *'),
+                  hintText: tr('例如：足球、篮球、网球、电竞'),
                 ),
               ),
               if (suggestions != null && suggestions.sportTypes.isNotEmpty) ...[
@@ -127,9 +128,9 @@ Future<MatchDraft?> showMatchDraftDialog(
               const SizedBox(height: 12),
               TextField(
                 controller: competition,
-                decoration: const InputDecoration(
-                  labelText: '赛事 *',
-                  hintText: '例如：英超、中国之队锦标赛',
+                decoration: InputDecoration(
+                  labelText: tr('赛事 *'),
+                  hintText: tr('例如：英超、中国之队锦标赛'),
                 ),
               ),
               if (currentCompChips.isNotEmpty) ...[
@@ -163,14 +164,14 @@ Future<MatchDraft?> showMatchDraftDialog(
                   Expanded(
                     child: TextField(
                       controller: season,
-                      decoration: const InputDecoration(labelText: '赛季'),
+                      decoration: InputDecoration(labelText: tr('赛季')),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
                       controller: stage,
-                      decoration: const InputDecoration(labelText: '阶段或轮次'),
+                      decoration: InputDecoration(labelText: tr('阶段或轮次')),
                     ),
                   ),
                 ],
@@ -181,9 +182,9 @@ Future<MatchDraft?> showMatchDraftDialog(
                   Expanded(
                     child: TextField(
                       controller: participantA,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         label: Text(
-                          '参赛方 A *',
+                          tr('参赛方 A *'),
                           softWrap: true,
                           maxLines: 2,
                           style: TextStyle(fontSize: 12),
@@ -197,7 +198,7 @@ Future<MatchDraft?> showMatchDraftDialog(
                     ),
                   ),
                   IconButton(
-                    tooltip: '主客对调',
+                    tooltip: tr('主客对调'),
                     icon: const Icon(Icons.swap_horiz),
                     onPressed: () {
                       setState(() {
@@ -210,9 +211,9 @@ Future<MatchDraft?> showMatchDraftDialog(
                   Expanded(
                     child: TextField(
                       controller: participantB,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         label: Text(
-                          '参赛方 B *',
+                          tr('参赛方 B *'),
                           softWrap: true,
                           maxLines: 2,
                           style: TextStyle(fontSize: 12),
@@ -289,8 +290,8 @@ Future<MatchDraft?> showMatchDraftDialog(
                         }
                       },
                       child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: '比赛日期 *',
+                        decoration: InputDecoration(
+                          labelText: tr('比赛日期 *'),
                           labelStyle: TextStyle(fontSize: 12),
                           isDense: true,
                           contentPadding: EdgeInsets.symmetric(
@@ -356,7 +357,7 @@ Future<MatchDraft?> showMatchDraftDialog(
                       },
                       child: InputDecorator(
                         decoration: InputDecoration(
-                          labelText: historical ? '开始时间' : '开始时间 *',
+                          labelText: historical ? tr('开始时间') : tr('开始时间 *'),
                           labelStyle: const TextStyle(fontSize: 12),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
@@ -372,7 +373,7 @@ Future<MatchDraft?> showMatchDraftDialog(
                             children: [
                               if (historical && start != null)
                                 IconButton(
-                                  tooltip: '清除开始时间',
+                                  tooltip: tr('清除开始时间'),
                                   icon: const Icon(Icons.close, size: 18),
                                   onPressed: () => setState(() => start = null),
                                 ),
@@ -386,7 +387,7 @@ Future<MatchDraft?> showMatchDraftDialog(
                           alignment: Alignment.centerLeft,
                           child: Text(
                             start == null
-                                ? '未设置'
+                                ? tr('未设置')
                                 : DateFormat('HH:mm').format(start!),
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
@@ -405,7 +406,7 @@ Future<MatchDraft?> showMatchDraftDialog(
                       child: TextField(
                         controller: scoreA,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: '比分 A'),
+                        decoration: InputDecoration(labelText: tr('比分 A')),
                       ),
                     ),
                     const Padding(
@@ -422,7 +423,7 @@ Future<MatchDraft?> showMatchDraftDialog(
                       child: TextField(
                         controller: scoreB,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: '比分 B'),
+                        decoration: InputDecoration(labelText: tr('比分 B')),
                       ),
                     ),
                   ],
@@ -430,9 +431,9 @@ Future<MatchDraft?> showMatchDraftDialog(
                 const SizedBox(height: 12),
                 TextField(
                   controller: scoreDetail,
-                  decoration: const InputDecoration(
-                    labelText: '结果说明',
-                    hintText: '如加时/点球',
+                  decoration: InputDecoration(
+                    labelText: tr('结果说明'),
+                    hintText: tr('如加时/点球'),
                   ),
                 ),
               ],
@@ -442,14 +443,14 @@ Future<MatchDraft?> showMatchDraftDialog(
                   Expanded(
                     child: TextField(
                       controller: venue,
-                      decoration: const InputDecoration(labelText: '场地'),
+                      decoration: InputDecoration(labelText: tr('场地')),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
                       controller: broadcast,
-                      decoration: const InputDecoration(labelText: '直播平台'),
+                      decoration: InputDecoration(labelText: tr('直播平台')),
                     ),
                   ),
                 ],
@@ -458,7 +459,7 @@ Future<MatchDraft?> showMatchDraftDialog(
               TextField(
                 controller: notes,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: '备注'),
+                decoration: InputDecoration(labelText: tr('备注')),
               ),
               if (current != null &&
                   !historical &&
@@ -466,19 +467,19 @@ Future<MatchDraft?> showMatchDraftDialog(
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: status,
-                  decoration: const InputDecoration(labelText: '状态'),
-                  items: const [
+                  decoration: InputDecoration(labelText: tr('状态')),
+                  items: [
                     DropdownMenuItem(
                       value: MatchStatuses.scheduled,
-                      child: Text('待开始'),
+                      child: Text(tr('待开始')),
                     ),
                     DropdownMenuItem(
                       value: MatchStatuses.postponed,
-                      child: Text('已延期'),
+                      child: Text(tr('已延期')),
                     ),
                     DropdownMenuItem(
                       value: MatchStatuses.cancelled,
-                      child: Text('已取消'),
+                      child: Text(tr('已取消')),
                     ),
                   ],
                   onChanged: (value) =>
@@ -500,7 +501,7 @@ Future<MatchDraft?> showMatchDraftDialog(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -555,7 +556,7 @@ Future<MatchDraft?> showMatchDraftDialog(
                 }
                 Navigator.pop(dialogContext, value);
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         );
@@ -595,27 +596,27 @@ Future<String?> showMatchImportChoice(BuildContext context) {
         children: [
           ListTile(
             leading: const Icon(Icons.edit_calendar_outlined),
-            title: const Text('手动添加未来比赛'),
+            title: Text(tr('手动添加未来比赛')),
             onTap: () => Navigator.pop(context, 'manual'),
           ),
           ListTile(
             leading: const Icon(Icons.history_outlined),
-            title: const Text('录入已结束比赛'),
+            title: Text(tr('录入已结束比赛')),
             onTap: () => Navigator.pop(context, 'finished'),
           ),
           ListTile(
             leading: const Icon(Icons.content_paste_outlined),
-            title: const Text('从文本 / 剪贴板识别'),
+            title: Text(tr('从文本 / 剪贴板识别')),
             onTap: () => Navigator.pop(context, 'text'),
           ),
           ListTile(
             leading: const Icon(Icons.image_outlined),
-            title: const Text('从截图识别'),
+            title: Text(tr('从截图识别')),
             onTap: () => Navigator.pop(context, 'screenshot'),
           ),
           ListTile(
             leading: const Icon(Icons.file_upload_outlined),
-            title: const Text('导入 CSV / ICS'),
+            title: Text(tr('导入 CSV / ICS')),
             onTap: () => Navigator.pop(context, 'file'),
           ),
         ],
@@ -642,21 +643,21 @@ Future<MatchParseResult?> showTextImportDialog(BuildContext context) async {
     barrierDismissible: false,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) => KeyboardSafeFormDialog(
-        title: const Text('从文本识别比赛'),
+        title: Text(tr('从文本识别比赛')),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              '支持粘贴聊天消息、赛程简讯或文本，系统将智能提取对阵双方、赛事、时间和转播平台。',
+            Text(
+              tr('支持粘贴聊天消息、赛程简讯或文本，系统将智能提取对阵双方、赛事、时间和转播平台。'),
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
               maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: '例如：周日 20:00 英超第4轮 阿森纳 vs 切尔西 CCTV5直播',
+              decoration: InputDecoration(
+                hintText: tr('例如：周日 20:00 英超第4轮 阿森纳 vs 切尔西 CCTV5直播'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -675,28 +676,28 @@ Future<MatchParseResult?> showTextImportDialog(BuildContext context) async {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () {
               final text = controller.text.trim();
               if (text.isEmpty) {
-                setState(() => error = '请输入或粘贴赛程文本');
+                setState(() => error = tr('请输入或粘贴赛程文本'));
                 return;
               }
               final result = MatchTextParser.parse(
                 text,
                 referenceDate: DateTime.now(),
                 sourceType: MatchSources.manual,
-                sourceLabel: '文本识别',
+                sourceLabel: tr('文本识别'),
               );
               if (result.drafts.isEmpty) {
-                setState(() => error = '未能识别出有效的赛事或对阵双方，请检查文本。');
+                setState(() => error = tr('未能识别出有效的赛事或对阵双方，请检查文本。'));
                 return;
               }
               Navigator.pop(dialogContext, result);
             },
-            child: const Text('智能识别'),
+            child: Text(tr('智能识别')),
           ),
         ],
       ),
@@ -724,24 +725,24 @@ Future<void> showMatchReportDialog(
         );
   final showYear = date.year != DateTime.now().year;
   final dateStr = showYear
-      ? DateFormat('yyyy年M月d日').format(date)
-      : DateFormat('M月d日').format(date);
+      ? DateFormat(tr('yyyy年M月d日')).format(date)
+      : DateFormat(tr('M月d日')).format(date);
   final timeStr = start == null ? '' : ' ${DateFormat('HH:mm').format(start)}';
   final matchTime = '$dateStr$timeStr';
 
   final scoreStr = '${row.scoreA ?? '-'} : ${row.scoreB ?? '-'}';
   final summaryText = [
-    '【比赛战报】',
-    '赛事：${row.competition}${row.stageOrRound != null && row.stageOrRound!.trim().isNotEmpty ? ' ${row.stageOrRound!.trim()}' : ''}',
-    '对阵：${row.participantA} $scoreStr ${row.participantB}',
+    tr('【比赛战报】'),
+    tr('赛事：{0}{1}', [row.competition, row.stageOrRound != null && row.stageOrRound!.trim().isNotEmpty ? ' ${row.stageOrRound!.trim()}' : '']),
+    tr('对阵：{0} {1} {2}', [row.participantA, scoreStr, row.participantB]),
     if (row.scoreDetail != null && row.scoreDetail!.trim().isNotEmpty)
-      '说明：${row.scoreDetail!.trim()}',
-    '时间：$matchTime',
+      tr('说明：{0}', [row.scoreDetail!.trim()]),
+    tr('时间：{0}', [matchTime]),
     if (row.venue != null && row.venue!.trim().isNotEmpty)
-      '场地：${row.venue!.trim()}',
+      tr('场地：{0}', [row.venue!.trim()]),
     if (row.broadcast != null && row.broadcast!.trim().isNotEmpty)
-      '直播：${row.broadcast!.trim()}',
-    '来源：LifeHub 赛事管理',
+      tr('直播：{0}', [row.broadcast!.trim()]),
+    tr('来源：LifeHub 赛事管理'),
   ].join('\n');
 
   final theme = Theme.of(context);
@@ -750,11 +751,11 @@ Future<void> showMatchReportDialog(
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Row(
+      title: Row(
         children: [
           Icon(Icons.emoji_events_outlined),
           SizedBox(width: 8),
-          Text('赛事战报'),
+          Text(tr('赛事战报')),
         ],
       ),
       content: SingleChildScrollView(
@@ -870,16 +871,16 @@ Future<void> showMatchReportDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('关闭'),
+          child: Text(tr('关闭')),
         ),
         FilledButton.icon(
           icon: const Icon(Icons.copy, size: 18),
-          label: const Text('复制战报'),
+          label: Text(tr('复制战报')),
           onPressed: () {
             Clipboard.setData(ClipboardData(text: summaryText));
             Navigator.pop(dialogContext);
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('战报已复制到剪贴板')),
+              SnackBar(content: Text(tr('战报已复制到剪贴板'))),
             );
           },
         ),

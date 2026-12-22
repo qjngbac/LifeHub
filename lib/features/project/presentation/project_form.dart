@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/project/data/project_repository.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 const List<String> projectColorPalette = [
   '#4F46E5', // 经典靛青
@@ -41,7 +42,7 @@ Future<ProjectDraft?> showProjectForm(
       builder: (context, setDialogState) {
         final theme = Theme.of(context);
         return KeyboardSafeFormDialog(
-          title: Text(current == null ? '新建项目' : '编辑项目'),
+          title: Text(current == null ? tr('新建项目') : tr('编辑项目')),
           body: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -50,9 +51,9 @@ Future<ProjectDraft?> showProjectForm(
                 TextField(
                   controller: nameController,
                   autofocus: current == null,
-                  decoration: const InputDecoration(
-                    labelText: '项目名称 *',
-                    hintText: '如 2026 生活重构与健康计划',
+                  decoration: InputDecoration(
+                    labelText: tr('项目名称 *'),
+                    hintText: tr('如 2026 生活重构与健康计划'),
                     prefixIcon: Icon(Icons.folder_outlined),
                   ),
                 ),
@@ -60,15 +61,15 @@ Future<ProjectDraft?> showProjectForm(
                 TextField(
                   controller: descController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: '愿景与目标描述（可选）',
-                    hintText: '简要描述该项目期望达成的愿景…',
+                  decoration: InputDecoration(
+                    labelText: tr('愿景与目标描述（可选）'),
+                    hintText: tr('简要描述该项目期望达成的愿景…'),
                     prefixIcon: Icon(Icons.description_outlined),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '项目主题色',
+                  tr('项目主题色'),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -129,13 +130,13 @@ Future<ProjectDraft?> showProjectForm(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
                 final name = nameController.text.trim();
                 if (name.isEmpty) {
-                  setDialogState(() => error = '请输入项目名称');
+                  setDialogState(() => error = tr('请输入项目名称'));
                   return;
                 }
                 Navigator.pop(
@@ -149,7 +150,7 @@ Future<ProjectDraft?> showProjectForm(
                   ),
                 );
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         );

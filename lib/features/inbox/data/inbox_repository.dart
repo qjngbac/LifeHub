@@ -5,6 +5,7 @@ import 'package:lifehub/features/life_records/data/life_event_repository.dart';
 import 'package:lifehub/features/list/data/list_repository.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 abstract final class InboxState {
   static const newItem = 'NEW';
@@ -191,7 +192,7 @@ class InboxRepository {
 
   void _ensureConvertible(InboxItemEntry current) {
     if (current.convertedType != null) {
-      throw StateError('收件箱内容已经整理过。');
+      throw StateError(tr('收件箱内容已经整理过。'));
     }
   }
 

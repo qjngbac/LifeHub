@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/search/data/search_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class EntityDetailPage extends ConsumerWidget {
   const EntityDetailPage({super.key, required this.result});
@@ -17,7 +18,7 @@ class EntityDetailPage extends ConsumerWidget {
           future: _load(ref),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Center(child: Text('该内容已删除或无法读取'));
+              return Center(child: Text(tr('该内容已删除或无法读取')));
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -39,7 +40,7 @@ class EntityDetailPage extends ConsumerWidget {
   Future<List<(String, String)>> _load(WidgetRef ref) async {
     final database = ref.read(databaseProvider);
     String date(int? value) => value == null
-        ? '未设置'
+        ? tr('未设置')
         : DateFormat('yyyy-MM-dd HH:mm').format(
             DateTime.fromMillisecondsSinceEpoch(value, isUtc: true).toLocal());
     switch (result.type) {
@@ -49,11 +50,11 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('标题', value.title),
-          ('状态', value.status),
-          ('分类', value.category),
-          ('优先级', '${value.priority}'),
-          ('截止时间', date(value.dueAt)),
+          (tr('标题'), value.title),
+          (tr('状态'), value.status),
+          (tr('分类'), value.category),
+          (tr('优先级'), '${value.priority}'),
+          (tr('截止时间'), date(value.dueAt)),
         ];
       case 'EVENT':
         final value = await (database.select(database.events)
@@ -61,10 +62,10 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('标题', value.title),
-          ('开始', value.allDay ? '全天' : date(value.startAt)),
-          ('结束', value.allDay ? '全天' : date(value.endAt)),
-          ('地点', value.location ?? '未设置'),
+          (tr('标题'), value.title),
+          (tr('开始'), value.allDay ? tr('全天') : date(value.startAt)),
+          (tr('结束'), value.allDay ? tr('全天') : date(value.endAt)),
+          (tr('地点'), value.location ?? tr('未设置')),
         ];
       case 'PROJECT':
         final value = await (database.select(database.projects)
@@ -72,9 +73,9 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
-          ('状态', value.status),
-          ('说明', value.description ?? '无'),
+          (tr('名称'), value.name),
+          (tr('状态'), value.status),
+          (tr('说明'), value.description ?? tr('无')),
         ];
       case 'LIST':
         final value = await (database.select(database.lists)
@@ -87,17 +88,17 @@ class EntityDetailPage extends ConsumerWidget {
               ..where(database.listItems.listId.equals(value.id) &
                   database.listItems.deletedAt.isNull()))
             .getSingle();
-        return [('名称', value.title), ('项目数', '${row.read(count) ?? 0}')];
+        return [(tr('名称'), value.title), (tr('项目数'), '${row.read(count) ?? 0}')];
       case 'HABIT':
         final value = await (database.select(database.habits)
               ..where(
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
-          ('频率', value.scheduleRule),
-          ('目标', '${value.targetCount}${value.unit}'),
-          ('提醒', value.reminderPolicy ?? '未设置'),
+          (tr('名称'), value.name),
+          (tr('频率'), value.scheduleRule),
+          (tr('目标'), '${value.targetCount}${value.unit}'),
+          (tr('提醒'), value.reminderPolicy ?? tr('未设置')),
         ];
       case 'RELATIONSHIP':
         final value = await (database.select(database.relationshipProfiles)
@@ -105,12 +106,12 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
-          ('昵称', value.nickname ?? '未设置'),
+          (tr('名称'), value.name),
+          (tr('昵称'), value.nickname ?? tr('未设置')),
           (
-            '开始日期',
+            tr('开始日期'),
             value.startDate == null
-                ? '未设置'
+                ? tr('未设置')
                 : DateFormat('yyyy-MM-dd')
                     .format(DateKeys.fromLocalDateKey(value.startDate!)),
           ),
@@ -122,20 +123,20 @@ class EntityDetailPage extends ConsumerWidget {
             .getSingle();
         final minute = value.timeMinutes;
         return [
-          ('标题', value.title),
+          (tr('标题'), value.title),
           (
-            '日期',
+            tr('日期'),
             DateFormat('yyyy-MM-dd')
                 .format(DateKeys.fromLocalDateKey(value.localDate)),
           ),
           (
-            '时间',
+            tr('时间'),
             minute == null
-                ? '未设置'
+                ? tr('未设置')
                 : '${(minute ~/ 60).toString().padLeft(2, '0')}:'
                     '${(minute % 60).toString().padLeft(2, '0')}',
           ),
-          ('记录', value.note ?? '无'),
+          (tr('记录'), value.note ?? tr('无')),
         ];
       case 'ANNIVERSARY':
         final value = await (database.select(database.anniversaries)
@@ -143,13 +144,13 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.title),
+          (tr('名称'), value.title),
           (
-            '日期',
+            tr('日期'),
             DateFormat('yyyy-MM-dd')
                 .format(DateKeys.fromLocalDateKey(value.date)),
           ),
-          ('重复', value.repeatYearly ? '每年' : '不重复'),
+          (tr('重复'), value.repeatYearly ? tr('每年') : tr('不重复')),
         ];
       case 'GOAL':
         final value = await (database.select(database.goals)
@@ -157,9 +158,9 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
-          ('状态', value.status),
-          ('进度方式', value.progressMode)
+          (tr('名称'), value.name),
+          (tr('状态'), value.status),
+          (tr('进度方式'), value.progressMode)
         ];
       case 'SAVED_ITEM':
         final value = await (database.select(database.savedItems)
@@ -167,9 +168,9 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('标题', value.title),
-          ('类型', value.itemType),
-          ('内容', value.content ?? '无')
+          (tr('标题'), value.title),
+          (tr('类型'), value.itemType),
+          (tr('内容'), value.content ?? tr('无'))
         ];
       case 'LOCATION':
         final value = await (database.select(database.locations)
@@ -177,9 +178,9 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
-          ('类型', value.locationType),
-          ('地址', value.address ?? '未设置')
+          (tr('名称'), value.name),
+          (tr('类型'), value.locationType),
+          (tr('地址'), value.address ?? tr('未设置'))
         ];
       case 'TRIP':
         final value = await (database.select(database.tripProfiles)
@@ -190,18 +191,18 @@ class EntityDetailPage extends ConsumerWidget {
               ..where((row) => row.id.equals(value.projectId)))
             .getSingle();
         return [
-          ('名称', project.name),
+          (tr('名称'), project.name),
           (
-            '开始',
+            tr('开始'),
             DateFormat('yyyy-MM-dd')
                 .format(DateKeys.fromLocalDateKey(value.startDate))
           ),
           (
-            '结束',
+            tr('结束'),
             DateFormat('yyyy-MM-dd')
                 .format(DateKeys.fromLocalDateKey(value.endDate))
           ),
-          ('状态', value.status),
+          (tr('状态'), value.status),
         ];
       case 'HOUSEHOLD':
         final value = await (database.select(database.householdItems)
@@ -209,12 +210,12 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
-          ('品牌型号', value.brandModel ?? '未填写'),
+          (tr('名称'), value.name),
+          (tr('品牌型号'), value.brandModel ?? tr('未填写')),
           (
-            '保修截止',
+            tr('保修截止'),
             value.warrantyEndDate == null
-                ? '未设置'
+                ? tr('未设置')
                 : DateFormat('yyyy-MM-dd').format(
                     DateKeys.fromLocalDateKey(value.warrantyEndDate!),
                   ),
@@ -226,10 +227,10 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
-          ('用户说明', value.instructions ?? '未填写'),
-          ('提醒时间', value.reminderTimesJson),
-          ('注意', '仅作记录与提醒，不提供诊断或剂量建议'),
+          (tr('名称'), value.name),
+          (tr('用户说明'), value.instructions ?? tr('未填写')),
+          (tr('提醒时间'), value.reminderTimesJson),
+          (tr('注意'), tr('仅作记录与提醒，不提供诊断或剂量建议')),
         ];
       case 'FINANCE':
         final value = await (database.select(database.financeEntries)
@@ -237,13 +238,13 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('类型', value.direction == 'INCOME' ? '收入' : '支出'),
+          (tr('类型'), value.direction == 'INCOME' ? tr('收入') : tr('支出')),
           (
-            '金额',
+            tr('金额'),
             '${value.currency} ${(value.amountMinor / 100).toStringAsFixed(2)}'
           ),
-          ('分类', value.category),
-          ('说明', value.note ?? '未填写'),
+          (tr('分类'), value.category),
+          (tr('说明'), value.note ?? tr('未填写')),
         ];
       case 'SUBSCRIPTION':
         final value = await (database.select(database.subscriptions)
@@ -251,19 +252,19 @@ class EntityDetailPage extends ConsumerWidget {
                   (row) => row.id.equals(result.id) & row.deletedAt.isNull()))
             .getSingle();
         return [
-          ('名称', value.name),
+          (tr('名称'), value.name),
           (
-            '金额',
+            tr('金额'),
             '${value.currency} ${(value.amountMinor / 100).toStringAsFixed(2)}'
           ),
-          ('续费周期', value.cycleUnit),
+          (tr('续费周期'), value.cycleUnit),
           (
-            '下次续费',
+            tr('下次续费'),
             DateFormat('yyyy-MM-dd').format(
               DateKeys.fromLocalDateKey(value.nextRenewalDate),
             )
           ),
-          ('状态', value.status),
+          (tr('状态'), value.status),
         ];
       default:
         throw StateError('Unsupported search type: ${result.type}');

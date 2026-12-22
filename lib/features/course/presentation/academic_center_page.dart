@@ -5,6 +5,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/course/data/academic_repository.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AcademicCenterPage extends ConsumerStatefulWidget {
   const AcademicCenterPage({
@@ -66,14 +67,14 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('学业中心'),
+        title: Text(tr('学业中心')),
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(icon: Icon(Icons.assignment_outlined), text: '作业'),
-            Tab(icon: Icon(Icons.event_note_outlined), text: '考试'),
-            Tab(icon: Icon(Icons.bookmarks_outlined), text: '资料'),
-            Tab(icon: Icon(Icons.grade_outlined), text: '成绩'),
+          tabs: [
+            Tab(icon: Icon(Icons.assignment_outlined), text: tr('作业')),
+            Tab(icon: Icon(Icons.event_note_outlined), text: tr('考试')),
+            Tab(icon: Icon(Icons.bookmarks_outlined), text: tr('资料')),
+            Tab(icon: Icon(Icons.grade_outlined), text: tr('成绩')),
           ],
         ),
       ),
@@ -90,11 +91,11 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   children: [
                     const Icon(Icons.error_outline, size: 48, color: Colors.red),
                     const SizedBox(height: 12),
-                    Text('加载学业数据失败：${snapshot.error}'),
+                    Text(tr('加载学业数据失败：{0}', [snapshot.error])),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: _refresh,
-                      child: const Text('重试'),
+                      child: Text(tr('重试')),
                     ),
                   ],
                 ),
@@ -112,9 +113,9 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
           if (courses.isEmpty) {
             return ActionableEmptyState(
               icon: Icons.school_outlined,
-              title: '暂无课程信息',
-              message: '请先在课程表中添加本学期的课程，即可统一记录作业、考试、资料与成绩。',
-              actionLabel: '返回课程表',
+              title: tr('暂无课程信息'),
+              message: tr('请先在课程表中添加本学期的课程，即可统一记录作业、考试、资料与成绩。'),
+              actionLabel: tr('返回课程表'),
               onAction: () => Navigator.pop(context),
             );
           }
@@ -234,7 +235,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
         child: Row(
           children: [
             _buildStatItem(
-              label: '待交作业',
+              label: tr('待交作业'),
               count: pendingAssignments,
               color: pendingAssignments > 0
                   ? Colors.orange.shade700
@@ -244,7 +245,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             ),
             _buildStatDivider(colorScheme),
             _buildStatItem(
-              label: '即将考试',
+              label: tr('即将考试'),
               count: upcomingExams,
               color: upcomingExams > 0
                   ? Colors.red.shade700
@@ -254,7 +255,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             ),
             _buildStatDivider(colorScheme),
             _buildStatItem(
-              label: '课件资料',
+              label: tr('课件资料'),
               count: materialCount,
               color: colorScheme.primary,
               icon: Icons.bookmarks_outlined,
@@ -262,7 +263,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             ),
             _buildStatDivider(colorScheme),
             _buildStatItem(
-              label: '成绩记录',
+              label: tr('成绩记录'),
               count: gradeCount,
               color: Colors.green.shade700,
               icon: Icons.grade_outlined,
@@ -360,7 +361,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
           children: [
             FilterChip(
               showCheckmark: false,
-              label: Text('全部课程 (${courses.length})'),
+              label: Text(tr('全部课程 ({0})', [courses.length])),
               selected: _selectedCourseId == null,
               onSelected: (selected) {
                 if (selected) {
@@ -400,9 +401,9 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     if (assignments.isEmpty) {
       return ActionableEmptyState(
         icon: Icons.assignment_turned_in_outlined,
-        title: _selectedCourseId == null ? '全部作业已完成' : '该课程暂无作业',
-        message: '随手记录课后作业与实验报告，截止日期井然有序。',
-        actionLabel: '添加作业',
+        title: _selectedCourseId == null ? tr('全部作业已完成') : tr('该课程暂无作业'),
+        message: tr('随手记录课后作业与实验报告，截止日期井然有序。'),
+        actionLabel: tr('添加作业'),
         onAction: () => _showAddAssignmentDialog(repo, courses),
       );
     }
@@ -477,7 +478,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                     ),
                     if (item.submissionMethod != null)
                       Text(
-                        '提交：${item.submissionMethod}',
+                        tr('提交：{0}', [item.submissionMethod]),
                         style: TextStyle(
                           fontSize: 12,
                           color: Theme.of(context).hintColor,
@@ -500,8 +501,8 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
               icon: const Icon(Icons.delete_outline, size: 20),
               color: Theme.of(context).hintColor,
               onPressed: () => _confirmDelete(
-                title: '删除作业',
-                content: '确定要删除作业“${item.title}”吗？',
+                title: tr('删除作业'),
+                content: tr('确定要删除作业“{0}”吗？', [item.title]),
                 onConfirm: () async {
                   await repo.deleteAssignment(item.taskId);
                   _refresh();
@@ -523,9 +524,9 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     if (exams.isEmpty) {
       return ActionableEmptyState(
         icon: Icons.event_available_outlined,
-        title: _selectedCourseId == null ? '近期没有考试' : '该课程暂无考试计划',
-        message: '提前录入期中、期末与随堂测验，及时备考不慌乱。',
-        actionLabel: '添加考试',
+        title: _selectedCourseId == null ? tr('近期没有考试') : tr('该课程暂无考试计划'),
+        message: tr('提前录入期中、期末与随堂测验，及时备考不慌乱。'),
+        actionLabel: tr('添加考试'),
         onAction: () => _showAddExamDialog(repo, courses),
       );
     }
@@ -541,11 +542,11 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
 
         String countdownLabel;
         if (daysLeft < 0) {
-          countdownLabel = '考试已结束';
+          countdownLabel = tr('考试已结束');
         } else if (daysLeft == 0) {
-          countdownLabel = '今天考试';
+          countdownLabel = tr('今天考试');
         } else {
-          countdownLabel = '还有 $daysLeft 天';
+          countdownLabel = tr('还有 {0} 天', [daysLeft]);
         }
 
         return Card(
@@ -652,7 +653,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                 if (exam.notes != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    '备注：${exam.notes}',
+                    tr('备注：{0}', [exam.notes]),
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).hintColor,
@@ -667,10 +668,10 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                       visualDensity: VisualDensity.compact,
                     ),
                     icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('删除'),
+                    label: Text(tr('删除')),
                     onPressed: () => _confirmDelete(
-                      title: '删除考试日程',
-                      content: '确定要删除“${exam.title}”吗？',
+                      title: tr('删除考试日程'),
+                      content: tr('确定要删除“{0}”吗？', [exam.title]),
                       onConfirm: () async {
                         await repo.deleteExam(exam.eventId);
                         _refresh();
@@ -695,9 +696,9 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     if (materials.isEmpty) {
       return ActionableEmptyState(
         icon: Icons.menu_book_outlined,
-        title: _selectedCourseId == null ? '暂无课程资料' : '该课程暂无学习资料',
-        message: '沉淀各科讲义、复习大纲、参考资料与笔记，复习时一目了然。',
-        actionLabel: '添加资料',
+        title: _selectedCourseId == null ? tr('暂无课程资料') : tr('该课程暂无学习资料'),
+        message: tr('沉淀各科讲义、复习大纲、参考资料与笔记，复习时一目了然。'),
+        actionLabel: tr('添加资料'),
         onAction: () => _showAddMaterialDialog(repo, courses),
       );
     }
@@ -758,8 +759,8 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         icon: const Icon(Icons.delete_outline, size: 18),
                         color: Theme.of(context).hintColor,
                         onPressed: () => _confirmDelete(
-                          title: '删除课程资料',
-                          content: '确定要删除“${mat.title}”吗？',
+                          title: tr('删除课程资料'),
+                          content: tr('确定要删除“{0}”吗？', [mat.title]),
                           onConfirm: () async {
                             await repo.deleteMaterial(mat.materialId);
                             _refresh();
@@ -799,9 +800,9 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     if (grades.isEmpty) {
       return ActionableEmptyState(
         icon: Icons.auto_graph_outlined,
-        title: _selectedCourseId == null ? '暂无成绩记录' : '该课程暂无成绩记录',
-        message: '录入平时作业、测验与期末成绩，随时了解自己的学业表现。',
-        actionLabel: '录入成绩',
+        title: _selectedCourseId == null ? tr('暂无成绩记录') : tr('该课程暂无成绩记录'),
+        message: tr('录入平时作业、测验与期末成绩，随时了解自己的学业表现。'),
+        actionLabel: tr('录入成绩'),
         onAction: () => _showAddGradeDialog(repo, courses),
       );
     }
@@ -847,7 +848,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '加权平均分',
+                      tr('加权平均分'),
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(context).hintColor,
@@ -872,7 +873,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '已录入项',
+                      tr('已录入项'),
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(context).hintColor,
@@ -930,7 +931,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   ? Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        '备注：${item.grade.notes}',
+                        tr('备注：{0}', [item.grade.notes]),
                         style: TextStyle(
                           fontSize: 12,
                           color: Theme.of(context).hintColor,
@@ -953,8 +954,8 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                     icon: const Icon(Icons.delete_outline, size: 18),
                     color: Theme.of(context).hintColor,
                     onPressed: () => _confirmDelete(
-                      title: '删除成绩记录',
-                      content: '确定要删除“${item.grade.title}”的成绩记录吗？',
+                      title: tr('删除成绩记录'),
+                      content: tr('确定要删除“{0}”的成绩记录吗？', [item.grade.title]),
                       onConfirm: () async {
                         await repo.deleteGrade(item.grade.id);
                         _refresh();
@@ -981,22 +982,22 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       0 => FloatingActionButton.extended(
           onPressed: () => _showAddAssignmentDialog(repo, courses),
           icon: const Icon(Icons.add),
-          label: const Text('添加作业'),
+          label: Text(tr('添加作业')),
         ),
       1 => FloatingActionButton.extended(
           onPressed: () => _showAddExamDialog(repo, courses),
           icon: const Icon(Icons.add),
-          label: const Text('添加考试'),
+          label: Text(tr('添加考试')),
         ),
       2 => FloatingActionButton.extended(
           onPressed: () => _showAddMaterialDialog(repo, courses),
           icon: const Icon(Icons.add),
-          label: const Text('添加资料'),
+          label: Text(tr('添加资料')),
         ),
       3 => FloatingActionButton.extended(
           onPressed: () => _showAddGradeDialog(repo, courses),
           icon: const Icon(Icons.add),
-          label: const Text('录入成绩'),
+          label: Text(tr('录入成绩')),
         ),
       _ => const SizedBox.shrink(),
     };
@@ -1019,7 +1020,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            title: const Text('添加作业'),
+            title: Text(tr('添加作业')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1027,7 +1028,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: selectedCourse,
-                    decoration: const InputDecoration(labelText: '所属课程'),
+                    decoration: InputDecoration(labelText: tr('所属课程')),
                     items: courses
                         .map((c) => DropdownMenuItem(
                               value: c.id,
@@ -1041,27 +1042,27 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   const SizedBox(height: 12),
                   TextField(
                     controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: '作业名称',
-                      hintText: '如：第4章课后练习、期中论文',
+                    decoration: InputDecoration(
+                      labelText: tr('作业名称'),
+                      hintText: tr('如：第4章课后练习、期中论文'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: methodController,
-                    decoration: const InputDecoration(
-                      labelText: '提交方式（可选）',
-                      hintText: '如：雨课堂、邮箱、纸质递交',
+                    decoration: InputDecoration(
+                      labelText: tr('提交方式（可选）'),
+                      hintText: tr('如：雨课堂、邮箱、纸质递交'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.calendar_today_outlined),
-                    title: const Text('截止日期（可选）'),
+                    title: Text(tr('截止日期（可选）')),
                     subtitle: Text(
                       dueDate == null
-                          ? '未设置'
+                          ? tr('未设置')
                           : '${dueDate!.year}-${dueDate!.month}-${dueDate!.day} '
                               '${dueTime?.format(context) ?? ''}',
                     ),
@@ -1092,14 +1093,14 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () {
                   if (titleController.text.trim().isEmpty) return;
                   Navigator.pop(dialogContext, true);
                 },
-                child: const Text('保存'),
+                child: Text(tr('保存')),
               ),
             ],
           );
@@ -1148,14 +1149,14 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            title: const Text('添加考试日程'),
+            title: Text(tr('添加考试日程')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: selectedCourse,
-                    decoration: const InputDecoration(labelText: '所属课程'),
+                    decoration: InputDecoration(labelText: tr('所属课程')),
                     items: courses
                         .map((c) => DropdownMenuItem(
                               value: c.id,
@@ -1169,16 +1170,16 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   const SizedBox(height: 12),
                   TextField(
                     controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: '考试名称',
-                      hintText: '如：期中考试、期末闭卷',
+                    decoration: InputDecoration(
+                      labelText: tr('考试名称'),
+                      hintText: tr('如：期中考试、期末闭卷'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_outlined),
-                    title: const Text('考试日期'),
+                    title: Text(tr('考试日期')),
                     subtitle: Text(
                         '${examDate.year}-${examDate.month}-${examDate.day}'),
                     onTap: () async {
@@ -1198,7 +1199,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                       Expanded(
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('开始时间'),
+                          title: Text(tr('开始时间')),
                           subtitle: Text(startTime.format(context)),
                           onTap: () async {
                             final val = await showTimePicker(
@@ -1214,7 +1215,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                       Expanded(
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('结束时间'),
+                          title: Text(tr('结束时间')),
                           subtitle: Text(endTime.format(context)),
                           onTap: () async {
                             final val = await showTimePicker(
@@ -1231,17 +1232,17 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   ),
                   TextField(
                     controller: locationController,
-                    decoration: const InputDecoration(
-                      labelText: '考场地点（可选）',
-                      hintText: '如：教三-301、第一阶梯教室',
+                    decoration: InputDecoration(
+                      labelText: tr('考场地点（可选）'),
+                      hintText: tr('如：教三-301、第一阶梯教室'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: notesController,
-                    decoration: const InputDecoration(
-                      labelText: '备注（可选）',
-                      hintText: '如：携带计算器、闭卷',
+                    decoration: InputDecoration(
+                      labelText: tr('备注（可选）'),
+                      hintText: tr('如：携带计算器、闭卷'),
                     ),
                   ),
                 ],
@@ -1250,14 +1251,14 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () {
                   if (titleController.text.trim().isEmpty) return;
                   Navigator.pop(dialogContext, true);
                 },
-                child: const Text('保存'),
+                child: Text(tr('保存')),
               ),
             ],
           );
@@ -1300,14 +1301,14 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            title: const Text('添加课程资料'),
+            title: Text(tr('添加课程资料')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: selectedCourse,
-                    decoration: const InputDecoration(labelText: '所属课程'),
+                    decoration: InputDecoration(labelText: tr('所属课程')),
                     items: courses
                         .map((c) => DropdownMenuItem(
                               value: c.id,
@@ -1321,18 +1322,18 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   const SizedBox(height: 12),
                   TextField(
                     controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: '资料标题',
-                      hintText: '如：第3章核心公式集、复习参考大纲',
+                    decoration: InputDecoration(
+                      labelText: tr('资料标题'),
+                      hintText: tr('如：第3章核心公式集、复习参考大纲'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: contentController,
                     maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: '资料内容或摘录（可选）',
-                      hintText: '粘贴知识点重点、参考链接或书目...',
+                    decoration: InputDecoration(
+                      labelText: tr('资料内容或摘录（可选）'),
+                      hintText: tr('粘贴知识点重点、参考链接或书目...'),
                     ),
                   ),
                 ],
@@ -1341,14 +1342,14 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () {
                   if (titleController.text.trim().isEmpty) return;
                   Navigator.pop(dialogContext, true);
                 },
-                child: const Text('保存'),
+                child: Text(tr('保存')),
               ),
             ],
           );
@@ -1373,7 +1374,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     List<CourseEntry> courses,
   ) async {
     String selectedCourse = _selectedCourseId ?? courses.first.id;
-    final titleController = TextEditingController(text: '平时测验');
+    final titleController = TextEditingController(text: tr('平时测验'));
     final scoreController = TextEditingController();
     final maxController = TextEditingController(text: '100');
 
@@ -1383,14 +1384,14 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            title: const Text('录入成绩'),
+            title: Text(tr('录入成绩')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: selectedCourse,
-                    decoration: const InputDecoration(labelText: '所属课程'),
+                    decoration: InputDecoration(labelText: tr('所属课程')),
                     items: courses
                         .map((c) => DropdownMenuItem(
                               value: c.id,
@@ -1404,9 +1405,9 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   const SizedBox(height: 12),
                   TextField(
                     controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: '成绩项目名称',
-                      hintText: '如：期中成绩、作业1、随堂小测',
+                    decoration: InputDecoration(
+                      labelText: tr('成绩项目名称'),
+                      hintText: tr('如：期中成绩、作业1、随堂小测'),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1416,7 +1417,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         child: TextField(
                           controller: scoreController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: '得分'),
+                          decoration: InputDecoration(labelText: tr('得分')),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1424,7 +1425,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         child: TextField(
                           controller: maxController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: '满分'),
+                          decoration: InputDecoration(labelText: tr('满分')),
                         ),
                       ),
                     ],
@@ -1435,7 +1436,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () {
@@ -1444,7 +1445,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   if (s == null || m == null || m <= 0) return;
                   Navigator.pop(dialogContext, true);
                 },
-                child: const Text('保存'),
+                child: Text(tr('保存')),
               ),
             ],
           );
@@ -1458,7 +1459,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       await repo.saveGrade(CourseGradeDraft(
         courseId: selectedCourse,
         title: titleController.text.trim().isEmpty
-            ? '成绩记录'
+            ? tr('成绩记录')
             : titleController.text.trim(),
         score: s,
         maximum: m,
@@ -1503,25 +1504,25 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   ),
                   const Spacer(),
                   IconButton(
-                    tooltip: '复制内容',
+                    tooltip: tr('复制内容'),
                     icon: const Icon(Icons.copy_outlined, size: 20),
                     onPressed: () {
                       final text = '${material.title}\n\n${material.content ?? ''}';
                       Clipboard.setData(ClipboardData(text: text));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('已复制资料内容')),
+                        SnackBar(content: Text(tr('已复制资料内容'))),
                       );
                     },
                   ),
                   IconButton(
-                    tooltip: '删除资料',
+                    tooltip: tr('删除资料'),
                     icon: const Icon(Icons.delete_outline, size: 20),
                     color: Colors.red,
                     onPressed: () {
                       Navigator.pop(sheetContext);
                       _confirmDelete(
-                        title: '删除课程资料',
-                        content: '确定要删除“${material.title}”吗？',
+                        title: tr('删除课程资料'),
+                        content: tr('确定要删除“{0}”吗？', [material.title]),
                         onConfirm: () async {
                           await repo.deleteMaterial(material.materialId);
                           _refresh();
@@ -1555,7 +1556,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                 )
               else
                 Text(
-                  '（无正文内容）',
+                  tr('（无正文内容）'),
                   style: TextStyle(color: Theme.of(context).hintColor),
                 ),
             ],
@@ -1578,12 +1579,12 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: Text(tr('删除')),
           ),
         ],
       ),

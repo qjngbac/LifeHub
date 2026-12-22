@@ -6,6 +6,7 @@ import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/finance/domain/subscription_rules.dart';
 import 'package:lifehub/features/relations/data/relation_repository.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SubscriptionDraft {
   const SubscriptionDraft({
@@ -106,7 +107,7 @@ class SubscriptionRepository {
               currency: Value(row.currency),
               category: const Value('SUBSCRIPTION'),
               occurredAt: (occurredAt ?? DateTime.now()).millisecondsSinceEpoch,
-              note: Value('${row.name} 订阅扣费'),
+              note: Value(tr('{0} 订阅扣费', [row.name])),
             ),
           );
       await RelationRepository(_database).link(

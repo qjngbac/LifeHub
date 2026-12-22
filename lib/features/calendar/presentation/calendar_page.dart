@@ -9,6 +9,7 @@ import 'package:lifehub/features/event/domain/departure_rules.dart';
 import 'package:lifehub/features/event/presentation/event_form.dart';
 import 'package:lifehub/shared/ui/create_dialogs.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum CalendarRange { day, week, month }
 
@@ -27,20 +28,20 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     ref.watch(refreshProvider);
     final window = _window(selected, range);
     final unit = switch (range) {
-      CalendarRange.day => '天',
-      CalendarRange.week => '周',
-      CalendarRange.month => '月',
+      CalendarRange.day => tr('天'),
+      CalendarRange.week => tr('周'),
+      CalendarRange.month => tr('月'),
     };
     return Scaffold(
       appBar: AppBar(
-        title: const Text('日程'),
+        title: Text(tr('日程')),
         actions: [
           TextButton(
             onPressed: () => setState(() => selected = DateTime.now()),
-            child: const Tooltip(message: '回到今天', child: Text('今天')),
+            child: Tooltip(message: tr('回到今天'), child: Text(tr('今天'))),
           ),
           IconButton(
-            tooltip: '选择日期',
+            tooltip: tr('选择日期'),
             icon: const Icon(Icons.calendar_today_outlined),
             onPressed: _pickDate,
           ),
@@ -58,10 +59,10 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             child: SegmentedButton<CalendarRange>(
               expandedInsets: EdgeInsets.zero,
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: CalendarRange.day, label: Text('日')),
-                ButtonSegment(value: CalendarRange.week, label: Text('周')),
-                ButtonSegment(value: CalendarRange.month, label: Text('月')),
+              segments: [
+                ButtonSegment(value: CalendarRange.day, label: Text(tr('日'))),
+                ButtonSegment(value: CalendarRange.week, label: Text(tr('周'))),
+                ButtonSegment(value: CalendarRange.month, label: Text(tr('月'))),
               ],
               selected: {range},
               onSelectionChanged: (value) =>
@@ -73,7 +74,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: '上一$unit',
+                  tooltip: tr('上一{0}', [unit]),
                   icon: const Icon(Icons.chevron_left),
                   onPressed: () => _shiftWindow(-1),
                 ),
@@ -93,7 +94,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                   ),
                 ),
                 IconButton(
-                  tooltip: '下一$unit',
+                  tooltip: tr('下一{0}', [unit]),
                   icon: const Icon(Icons.chevron_right),
                   onPressed: () => _shiftWindow(1),
                 ),
@@ -110,7 +111,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
               future: _load(window.$1, window.$2),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(child: Text('日程加载失败，请稍后重试'));
+                  return Center(child: Text(tr('日程加载失败，请稍后重试')));
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -119,9 +120,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 if (items.isEmpty) {
                   return ActionableEmptyState(
                     icon: Icons.event_available_outlined,
-                    title: '这个时间段还没有安排',
-                    message: '添加日程，按日期安排需要参加的事情。',
-                    actionLabel: '添加日程',
+                    title: tr('这个时间段还没有安排'),
+                    message: tr('添加日程，按日期安排需要参加的事情。'),
+                    actionLabel: tr('添加日程'),
                     onAction: () =>
                         createEventDialog(context, ref, initialDate: selected),
                   );
@@ -142,7 +143,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
                             child: Text(
-                              DateFormat('M月d日 E', 'zh_CN').format(item.start),
+                              DateFormat(AppLocalizations.isPtBr ? "d 'de' MMM, E" : tr('M月d日 E'),
+                                      AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN')
+                                  .format(item.start),
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
@@ -245,19 +248,19 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             ListTile(
               title: Text(event.title),
               trailing: IconButton(
-                tooltip: '取消',
+                tooltip: tr('取消'),
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
             ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('编辑日程'),
+              title: Text(tr('编辑日程')),
               onTap: () => Navigator.pop(context, 'edit'),
             ),
             ListTile(
               leading: const Icon(Icons.archive_outlined),
-              title: const Text('归档日程'),
+              title: Text(tr('归档日程')),
               onTap: () => Navigator.pop(context, 'archive'),
             ),
             ListTile(
@@ -266,7 +269,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 color: Theme.of(context).colorScheme.error,
               ),
               title: Text(
-                '删除日程',
+                tr('删除日程'),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
               onTap: () => Navigator.pop(context, 'delete'),
@@ -287,16 +290,16 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('归档日程？'),
+              title: Text(tr('归档日程？')),
               content: Text(event.title),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('归档'),
+                  child: Text(tr('归档')),
                 ),
               ],
             ),
@@ -310,19 +313,19 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('删除日程？'),
-              content: const Text('删除后不会出现在搜索或归档中。'),
+              title: Text(tr('删除日程？')),
+              content: Text(tr('删除后不会出现在搜索或归档中。')),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('删除'),
+                  child: Text(tr('删除')),
                 ),
               ],
             ),
@@ -356,10 +359,14 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
 
 String _rangeTitle(DateTime start, DateTime end, CalendarRange range) =>
     switch (range) {
-      CalendarRange.day => DateFormat('yyyy年M月d日', 'zh_CN').format(start),
+      CalendarRange.day => DateFormat(
+          AppLocalizations.isPtBr ? "d 'de' MMMM 'de' yyyy" : tr('yyyy年M月d日'),
+          AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN').format(start),
       CalendarRange.week =>
         '${DateFormat('M月d日').format(start)} – ${DateFormat('M月d日').format(end.subtract(const Duration(days: 1)))}',
-      CalendarRange.month => DateFormat('yyyy年M月', 'zh_CN').format(start),
+      CalendarRange.month => DateFormat(
+          AppLocalizations.isPtBr ? "MMMM 'de' yyyy" : tr('yyyy年M月'),
+          AppLocalizations.isPtBr ? 'pt_BR' : 'zh_CN').format(start),
     };
 
 bool _sameDay(DateTime a, DateTime b) =>
@@ -493,16 +500,16 @@ class _CalendarEventCard extends StatelessWidget {
                   if (item.location != null)
                     Text(item.location!, style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
                   if (item.course)
-                    Text('课程', style: theme.textTheme.labelSmall?.copyWith(color: colors.outline)),
+                    Text(tr('课程'), style: theme.textTheme.labelSmall?.copyWith(color: colors.outline)),
                   if (item.event?.repeatRule != null)
-                    Text('重复', style: theme.textTheme.labelSmall?.copyWith(color: colors.outline)),
+                    Text(tr('重复'), style: theme.textTheme.labelSmall?.copyWith(color: colors.outline)),
                   if (item.overlap)
-                    Text('时间重叠', style: theme.textTheme.labelMedium?.copyWith(color: colors.error)),
+                    Text(tr('时间重叠'), style: theme.textTheme.labelMedium?.copyWith(color: colors.error)),
                 ]),
               ],
               if (departureLabel != null)
                 Padding(padding: const EdgeInsets.only(top: 6),
-                  child: Text('建议 $departureLabel 出发', style: theme.textTheme.bodySmall?.copyWith(color: colors.primary))),
+                  child: Text(tr('建议 {0} 出发', [departureLabel]), style: theme.textTheme.bodySmall?.copyWith(color: colors.primary))),
             ],
           ),
         ),

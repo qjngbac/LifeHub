@@ -7,6 +7,7 @@ import 'package:lifehub/features/reading/data/reading_repository.dart';
 import 'package:lifehub/features/reading/domain/reading_models.dart';
 import 'package:lifehub/features/reading/presentation/reading_detail_page.dart';
 import 'package:lifehub/features/reading/presentation/reading_form.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ReadingPage extends ConsumerStatefulWidget {
   const ReadingPage({super.key});
@@ -28,7 +29,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('阅读进度'),
+        title: Text(tr('阅读进度')),
         actions: [
           if (selectedType != null || statusFilter != 'ALL')
             TextButton(
@@ -38,21 +39,21 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                   statusFilter = 'ALL';
                 });
               },
-              child: const Text('重置筛选'),
+              child: Text(tr('重置筛选')),
             ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(repository),
         icon: const Icon(Icons.add),
-        label: const Text('添加读物'),
+        label: Text(tr('添加读物')),
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SearchBar(
-              hintText: '搜索书名、作者或备注',
+              hintText: tr('搜索书名、作者或备注'),
               leading: const Icon(Icons.search),
               onChanged: (value) => setState(() => query = value),
             ),
@@ -88,7 +89,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '未找到与 "$query" 相关的读物',
+                  tr('未找到与 "{0}" 相关的读物', [query]),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.outline,
                   ),
@@ -130,19 +131,19 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    '还没有阅读记录',
+                    tr('还没有阅读记录'),
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    '记录正在阅读的小说、图书或论文，\n随手打卡不再遗忘进度。',
+                  Text(
+                    tr('记录正在阅读的小说、图书或论文，\n随手打卡不再遗忘进度。'),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: () => _add(repository),
                     icon: const Icon(Icons.add),
-                    label: const Text('添加第一本读物'),
+                    label: Text(tr('添加第一本读物')),
                   ),
                 ],
               ),
@@ -168,11 +169,11 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           children: [
             // 1. 读物分类网格（两行6个分类：全部 + 5个类型）
             _SectionTitle(
-              '读物分类',
+              tr('读物分类'),
               action: selectedType != null
                   ? TextButton(
                       onPressed: () => setState(() => selectedType = null),
-                      child: const Text('显示全部'),
+                      child: Text(tr('显示全部')),
                     )
                   : null,
             ),
@@ -196,33 +197,33 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
             const SizedBox(height: 12),
 
             // 2. 按状态查看胶囊栏（与当前选中读物分类联动统计）
-            const _SectionTitle('按状态查看'),
+            _SectionTitle(tr('按状态查看')),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildStatusChip('ALL', '全部', scopeRows.length, Colors.blue),
+                _buildStatusChip('ALL', tr('全部'), scopeRows.length, Colors.blue),
                 _buildStatusChip(
                   'READING',
-                  '在读',
+                  tr('在读'),
                   scopeRows.where((r) => r.status == 'READING').length,
                   Colors.blueAccent,
                 ),
                 _buildStatusChip(
                   'PLANNED',
-                  '想读',
+                  tr('想读'),
                   scopeRows.where((r) => r.status == 'PLANNED').length,
                   Colors.orange,
                 ),
                 _buildStatusChip(
                   'COMPLETED',
-                  '已读完',
+                  tr('已读完'),
                   scopeRows.where((r) => r.status == 'COMPLETED').length,
                   Colors.green,
                 ),
                 _buildStatusChip(
                   'PAUSED',
-                  '搁置',
+                  tr('搁置'),
                   scopeRows.where((r) => r.status == 'PAUSED').length,
                   Colors.grey,
                 ),
@@ -234,14 +235,14 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
             _SectionTitle(
               selectedType != null
                   ? '${readingTypeLabel(selectedType!)} · ${_statusName(statusFilter)} (${filteredRows.length})'
-                  : '${_statusName(statusFilter)}读物 (${filteredRows.length})',
+                  : tr('{0}读物 ({1})', [_statusName(statusFilter), filteredRows.length]),
             ),
             if (filteredRows.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 36),
                 child: Center(
                   child: Text(
-                    '当前分类与状态下暂无读物',
+                    tr('当前分类与状态下暂无读物'),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.outline,
                     ),
@@ -262,7 +263,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
     final colorScheme = theme.colorScheme;
     final color = t == null ? colorScheme.primary : _categoryColor(t);
     final icon = t == null ? Icons.auto_stories_rounded : readingTypeIcon(t);
-    final label = t == null ? '全部' : readingTypeLabel(t);
+    final label = t == null ? tr('全部') : readingTypeLabel(t);
 
     return Material(
       color: isSelected
@@ -308,7 +309,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
               ),
               const SizedBox(height: 1),
               Text(
-                '$count 本',
+                tr('{0} 本', [count]),
                 style: TextStyle(
                   fontSize: 11,
                   color: isSelected ? color : colorScheme.outline,
@@ -470,7 +471,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                         color: Colors.green.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
@@ -480,7 +481,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                           ),
                           SizedBox(width: 4),
                           Text(
-                            '已读完',
+                            tr('已读完'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.green,
@@ -495,12 +496,12 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          tooltip: '修改进度',
+                          tooltip: tr('修改进度'),
                           icon: const Icon(Icons.edit_note_rounded, size: 22),
                           onPressed: () => _editProgress(repository, row),
                         ),
                         IconButton.filledTonal(
-                          tooltip: '进度+1',
+                          tooltip: tr('进度+1'),
                           icon: const Icon(Icons.add_rounded, size: 20),
                           onPressed: () async {
                             HapticFeedback.lightImpact();
@@ -515,7 +516,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      '更新失败：${e is RangeError ? "已达全书总数" : e.toString()}',
+                                      tr('更新失败：{0}', [e is RangeError ? tr('已达全书总数') : e.toString()]),
                                     ),
                                   ),
                                 );
@@ -553,8 +554,8 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                       ),
                       child: Text(
                         hasTotal
-                            ? '进度：${row.currentProgress} / ${row.totalProgress} $unit'
-                            : '已读：${row.currentProgress} $unit',
+                            ? tr('进度：{0} / {1} {2}', [row.currentProgress, row.totalProgress, unit])
+                            : tr('已读：{0} {1}', [row.currentProgress, unit]),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.primary,
                           fontWeight: FontWeight.w600,
@@ -633,7 +634,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: Text('更新《${row.title}》进度'),
+          title: Text(tr('更新《{0}》进度', [row.title])),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -642,7 +643,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                    '全书共 ${row.totalProgress} $unit',
+                    tr('全书共 {0} {1}', [row.totalProgress, unit]),
                     style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
                           color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                         ),
@@ -653,7 +654,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                 autofocus: true,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: '当前已读进度',
+                  labelText: tr('当前已读进度'),
                   border: const OutlineInputBorder(),
                   suffixText: unit,
                   errorText: errorText,
@@ -669,7 +670,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                   padding: const EdgeInsets.only(top: 8),
                   child: TextButton.icon(
                     icon: const Icon(Icons.check_circle_outline, size: 16),
-                    label: Text('设为已读完 (${row.totalProgress} $unit)'),
+                    label: Text(tr('设为已读完 ({0} {1})', [row.totalProgress, unit])),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
@@ -685,25 +686,25 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, null),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
                 final val = int.tryParse(ctrl.text.trim());
                 if (val == null || val < 0) {
-                  setDlgState(() => errorText = '请输入大于或等于 0 的有效数字');
+                  setDlgState(() => errorText = tr('请输入大于或等于 0 的有效数字'));
                   return;
                 }
                 if (row.totalProgress != null &&
                     row.totalProgress! > 0 &&
                     val > row.totalProgress!) {
                   setDlgState(() => errorText =
-                      '输入进度 ($val) 不能超过全书总数 (${row.totalProgress} $unit)');
+                      tr('输入进度 ({0}) 不能超过全书总数 ({1} {2})', [val, row.totalProgress, unit]));
                   return;
                 }
                 Navigator.pop(ctx, val);
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -717,7 +718,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           setState(() => revision++);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('已更新《${row.title}》进度至 $next $unit'),
+              content: Text(tr('已更新《{0}》进度至 {1} {2}', [row.title, next, unit])),
               duration: const Duration(seconds: 2),
             ),
           );
@@ -727,7 +728,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                '更新进度失败：${e is RangeError ? "进度不能超过全书总数" : e.toString()}',
+                tr('更新进度失败：{0}', [e is RangeError ? tr('进度不能超过全书总数') : e.toString()]),
               ),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
@@ -744,19 +745,19 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除读物'),
+        title: Text(tr('删除读物')),
         content: Text(
-          '确定删除《${row.title}》吗？删除后将不再出现在阅读列表和搜索中。',
+          tr('确定删除《{0}》吗？删除后将不再出现在阅读列表和搜索中。', [row.title]),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除'),
+            child: Text(tr('删除')),
           ),
         ],
       ),
@@ -766,7 +767,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
       if (mounted) {
         setState(() => revision++);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已删除《${row.title}》')),
+          SnackBar(content: Text(tr('已删除《{0}》', [row.title]))),
         );
       }
     }
@@ -795,12 +796,12 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
       };
 
   String _statusName(String status) => switch (status) {
-        'ALL' => '全部',
-        'READING' => '在读',
-        'PLANNED' => '想读',
-        'COMPLETED' => '已读完',
-        'PAUSED' => '搁置',
-        'DROPPED' => '弃读',
+        'ALL' => tr('全部'),
+        'READING' => tr('在读'),
+        'PLANNED' => tr('想读'),
+        'COMPLETED' => tr('已读完'),
+        'PAUSED' => tr('搁置'),
+        'DROPPED' => tr('弃读'),
         _ => status,
       };
 }
@@ -832,8 +833,8 @@ class _SectionTitle extends StatelessWidget {
 }
 
 String _unit(String value) => switch (value) {
-      'PAGE' => '页',
-      'CHAPTER' => '章',
+      'PAGE' => tr('页'),
+      'CHAPTER' => tr('章'),
       'PERCENT' => '%',
       _ => value,
     };

@@ -4,6 +4,7 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/relations/data/relation_repository.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class RelationCenterPage extends ConsumerStatefulWidget {
   const RelationCenterPage({super.key, this.initialEntity});
@@ -40,11 +41,11 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(selected != null ? '实体关联网络' : '统一关联中心'),
+          title: Text(selected != null ? tr('实体关联网络') : tr('统一关联中心')),
           leading: selected != null
               ? IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  tooltip: '返回关联总览',
+                  tooltip: tr('返回关联总览'),
                   onPressed: () => setState(() => selected = null),
                 )
               : null,
@@ -53,7 +54,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
               TextButton.icon(
                 onPressed: () => setState(() => selected = null),
                 icon: const Icon(Icons.clear_all),
-                label: const Text('返回总览'),
+                label: Text(tr('返回总览')),
               ),
           ],
         ),
@@ -73,7 +74,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
             ),
           ] else ...[
             SearchBar(
-              hintText: '搜索任务、目标、项目、地点、资料等',
+              hintText: tr('搜索任务、目标、项目、地点、资料等'),
               leading: const Icon(Icons.search),
               trailing: query.isNotEmpty
                   ? [
@@ -91,20 +92,20 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
               child: Row(
                 children: [
                   for (final (label, val) in [
-                    ('全部', 'ALL'),
-                    ('任务', 'TASK'),
-                    ('目标', 'GOAL'),
-                    ('项目', 'PROJECT'),
-                    ('日程', 'EVENT'),
-                    ('课程', 'COURSE'),
-                    ('地点', 'LOCATION'),
-                    ('资料', 'SAVED_ITEM'),
-                    ('快递', 'PARCEL'),
-                    ('物资', 'HOUSEHOLD'),
-                    ('收支', 'FINANCE'),
-                    ('阅读', 'READING'),
-                    ('维护', 'MAINTENANCE'),
-                    ('订阅', 'SUBSCRIPTION'),
+                    (tr('全部'), 'ALL'),
+                    (tr('任务'), 'TASK'),
+                    (tr('目标'), 'GOAL'),
+                    (tr('项目'), 'PROJECT'),
+                    (tr('日程'), 'EVENT'),
+                    (tr('课程'), 'COURSE'),
+                    (tr('地点'), 'LOCATION'),
+                    (tr('资料'), 'SAVED_ITEM'),
+                    (tr('快递'), 'PARCEL'),
+                    (tr('物资'), 'HOUSEHOLD'),
+                    (tr('收支'), 'FINANCE'),
+                    (tr('阅读'), 'READING'),
+                    (tr('维护'), 'MAINTENANCE'),
+                    (tr('订阅'), 'SUBSCRIPTION'),
                   ])
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
@@ -140,7 +141,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
                           Icon(Icons.search_off, size: 40, color: theme.colorScheme.outline),
                           const SizedBox(height: 8),
                           Text(
-                            '未找到匹配的实体',
+                            tr('未找到匹配的实体'),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -155,7 +156,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                         child: Text(
-                          '匹配实体 (${candidates.length})，点击聚焦关联：',
+                          tr('匹配实体 ({0})，点击聚焦关联：', [candidates.length]),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.outline,
                           ),
@@ -222,7 +223,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
                     Icon(Icons.explore_outlined, size: 18, color: theme.colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
-                      '探索近期实体',
+                      tr('探索近期实体'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -367,7 +368,7 @@ class _FocusedEntityHeader extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '当前聚焦实体',
+                            tr('当前聚焦实体'),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.outline,
                             ),
@@ -387,7 +388,7 @@ class _FocusedEntityHeader extends StatelessWidget {
                   ),
                 ),
                 IconButton.filledTonal(
-                  tooltip: '返回总览',
+                  tooltip: tr('返回总览'),
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: onClear,
                 ),
@@ -451,7 +452,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '全局网状网络概览',
+                        tr('全局网状网络概览'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -478,7 +479,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                                     ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                               Text(
-                                '关联链接总数',
+                                tr('关联链接总数'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.outline,
                                   fontSize: 11,
@@ -506,7 +507,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                                     ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                               Text(
-                                '已连接实体数',
+                                tr('已连接实体数'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.outline,
                                   fontSize: 11,
@@ -534,7 +535,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '暂无网络关联。先点击下方实体，即可建立双向关联。',
+                              tr('暂无网络关联。先点击下方实体，即可建立双向关联。'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.outline,
                               ),
@@ -545,7 +546,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                     )
                   else ...[
                     Text(
-                      'TOP 核心生活枢纽',
+                      tr('TOP 核心生活枢纽'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -576,7 +577,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
-                          '${typeName(hub.entity.reference.type)} · ${hub.count} 个双向关联',
+                          tr('{0} · {1} 个双向关联', [typeName(hub.entity.reference.type), hub.count]),
                           style: TextStyle(
                             fontSize: 11,
                             color: theme.colorScheme.outline,

@@ -8,36 +8,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/calendar/domain/ics_codec.dart';
 import 'package:lifehub/features/event/data/event_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class CalendarExchangePage extends ConsumerWidget {
   const CalendarExchangePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-        appBar: AppBar(title: const Text('日历导入导出')),
+        appBar: AppBar(title: Text(tr('日历导入导出'))),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            const Card(
+            Card(
               child: ListTile(
                 leading: Icon(Icons.visibility_outlined),
-                title: Text('始终先预览'),
-                subtitle: Text('导入不会静默覆盖数据；不支持的重复规则会明确提示。'),
+                title: Text(tr('始终先预览')),
+                subtitle: Text(tr('导入不会静默覆盖数据；不支持的重复规则会明确提示。')),
               ),
             ),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.file_download_outlined),
-                title: const Text('导入 ICS 文件'),
-                subtitle: const Text('预览标题、时间与警告后再确认'),
+                title: Text(tr('导入 ICS 文件')),
+                subtitle: Text(tr('预览标题、时间与警告后再确认')),
                 onTap: () => _import(context, ref),
               ),
             ),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.file_upload_outlined),
-                title: const Text('导出未来一年日程'),
-                subtitle: const Text('周期与心情等隐私数据不会进入普通日历'),
+                title: Text(tr('导出未来一年日程')),
+                subtitle: Text(tr('周期与心情等隐私数据不会进入普通日历')),
                 onTap: () => _export(context, ref),
               ),
             ),
@@ -55,7 +56,7 @@ class CalendarExchangePage extends ConsumerWidget {
       if (picked == null || picked.files.isEmpty) return;
       final file = picked.files.single;
       if (file.size > IcsCodec.maxImportBytes || file.path == null) {
-        throw const FormatException('ICS 文件过大或无法读取');
+        throw FormatException(tr('ICS 文件过大或无法读取'));
       }
       final source = await File(file.path!).readAsString();
       final result = IcsCodec.decode(source);
@@ -64,7 +65,7 @@ class CalendarExchangePage extends ConsumerWidget {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: Text('预览 ${result.items.length} 项日程'),
+              title: Text(tr('预览 {0} 项日程', [result.items.length])),
               content: SizedBox(
                 width: double.maxFinite,
                 child: ListView(
@@ -88,12 +89,12 @@ class CalendarExchangePage extends ConsumerWidget {
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('取消')),
+                    child: Text(tr('取消'))),
                 FilledButton(
                     onPressed: result.items.isEmpty
                         ? null
                         : () => Navigator.pop(context, true),
-                    child: const Text('确认导入')),
+                    child: Text(tr('确认导入'))),
               ],
             ),
           ) ??
@@ -118,13 +119,13 @@ class CalendarExchangePage extends ConsumerWidget {
       ref.read(refreshProvider.notifier).state++;
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已导入 ${result.items.length} 项')),
+          SnackBar(content: Text(tr('已导入 {0} 项', [result.items.length]))),
         );
       }
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('ICS 文件无法解析')));
+            .showSnackBar(SnackBar(content: Text(tr('ICS 文件无法解析'))));
       }
     }
   }
@@ -146,14 +147,14 @@ class CalendarExchangePage extends ConsumerWidget {
               ))
           .toList();
       if (items.length > IcsCodec.maxImportItems) {
-        throw const FormatException('日历日程数量超过导入容量，请改用完整备份。');
+        throw FormatException(tr('日历日程数量超过导入容量，请改用完整备份。'));
       }
       final bytes = Uint8List.fromList(utf8.encode(IcsCodec.encode(items)));
       if (bytes.length > IcsCodec.maxImportBytes) {
-        throw const FormatException('日历文件超过导入容量，请改用完整备份。');
+        throw FormatException(tr('日历文件超过导入容量，请改用完整备份。'));
       }
       final path = await FilePicker.platform.saveFile(
-        dialogTitle: '导出 LifeHub 日历',
+        dialogTitle: tr('导出 LifeHub 日历'),
         fileName: 'lifehub_calendar.ics',
         type: FileType.custom,
         allowedExtensions: const ['ics'],
@@ -161,13 +162,13 @@ class CalendarExchangePage extends ConsumerWidget {
       );
       if (path != null && context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('日历已导出')));
+            .showSnackBar(SnackBar(content: Text(tr('日历已导出'))));
       }
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(error is FormatException
-                ? error.message : '日历导出失败')));
+                ? error.message : tr('日历导出失败'))));
       }
     }
   }

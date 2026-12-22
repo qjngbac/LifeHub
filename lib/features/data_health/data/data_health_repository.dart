@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum DataHealthSeverity { warning, error }
 
@@ -53,7 +54,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'TASK',
           entityId: task.id,
-          message: '任务“${task.title}”关联的项目不存在或已删除。',
+          message: tr('任务“{0}”关联的项目不存在或已删除。', [task.title]),
         ));
       }
       if (task.startAt != null &&
@@ -64,7 +65,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'TASK',
           entityId: task.id,
-          message: '任务“${task.title}”的结束时间早于开始时间。',
+          message: tr('任务“{0}”的结束时间早于开始时间。', [task.title]),
         ));
       }
     }
@@ -82,7 +83,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'LIST_ITEM',
           entityId: item.id,
-          message: '清单条目“${item.textValue}”没有有效清单。',
+          message: tr('清单条目“{0}”没有有效清单。', [item.textValue]),
         ));
       }
     }
@@ -101,7 +102,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'COURSE_SCHEDULE',
           entityId: schedule.id,
-          message: '一个课程时间没有有效课程。',
+          message: tr('一个课程时间没有有效课程。'),
         ));
       }
     }
@@ -119,7 +120,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'REMINDER',
           entityId: reminder.id,
-          message: '一条提醒指向已经删除的数据。',
+          message: tr('一条提醒指向已经删除的数据。'),
         ));
       }
     }
@@ -135,7 +136,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'TRIP',
           entityId: trip.id,
-          message: '旅行计划关联的项目不存在或已删除。',
+          message: tr('旅行计划关联的项目不存在或已删除。'),
         ));
       }
     }
@@ -147,7 +148,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'TRIP_EXPENSE',
           entityId: expense.id,
-          message: '一条旅行花费没有有效旅行。',
+          message: tr('一条旅行花费没有有效旅行。'),
         ));
       }
     }
@@ -164,7 +165,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'ATTACHMENT',
           entityId: attachment.id,
-          message: '附件“${attachment.displayName}”的本地文件已丢失。',
+          message: tr('附件“{0}”的本地文件已丢失。', [attachment.displayName]),
         ));
       }
     }
@@ -179,7 +180,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'ATTACHMENT_LINK',
           entityId: link.id,
-          message: '一条附件关联指向不存在的数据。',
+          message: tr('一条附件关联指向不存在的数据。'),
         ));
       }
     }
@@ -192,7 +193,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'ENTITY_LINK',
           entityId: link.id,
-          message: '一条模块关联指向不存在的数据。',
+          message: tr('一条模块关联指向不存在的数据。'),
         ));
       }
     }
@@ -210,7 +211,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'MEDICATION',
           entityId: plan.id,
-          message: '用药记录的结束日期早于开始日期。',
+          message: tr('用药记录的结束日期早于开始日期。'),
         ));
       }
     }
@@ -222,7 +223,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'MEDICATION_LOG',
           entityId: log.id,
-          message: '一条用药打卡没有有效的提醒计划。',
+          message: tr('一条用药打卡没有有效的提醒计划。'),
         ));
       }
     }
@@ -236,7 +237,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'HOUSEHOLD',
           entityId: item.id,
-          message: '家庭物品的保修截止日期早于购买日期。',
+          message: tr('家庭物品的保修截止日期早于购买日期。'),
         ));
       }
       if (!item.quantity.isFinite ||
@@ -248,7 +249,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'HOUSEHOLD',
           entityId: item.id,
-          message: '家庭消耗品“${item.name}”的库存数量无效。',
+          message: tr('家庭消耗品“{0}”的库存数量无效。', [item.name]),
         ));
       }
       if (item.openedDate != null &&
@@ -259,7 +260,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'HOUSEHOLD',
           entityId: item.id,
-          message: '家庭消耗品“${item.name}”的到期日期早于开封日期。',
+          message: tr('家庭消耗品“{0}”的到期日期早于开封日期。', [item.name]),
         ));
       }
     }
@@ -274,7 +275,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'CREDENTIAL',
           entityId: record.id,
-          message: '证件到期日期早于签发日期。',
+          message: tr('证件到期日期早于签发日期。'),
         ));
       }
     }
@@ -290,7 +291,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'MEDIA_ENTRY',
           entityId: entry.id,
-          message: '影视作品“${entry.title}”关联的系列不存在或已删除。',
+          message: tr('影视作品“{0}”关联的系列不存在或已删除。', [entry.title]),
         ));
       }
       if (entry.completedEpisodes < 0 ||
@@ -307,7 +308,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'MEDIA_ENTRY',
           entityId: entry.id,
-          message: '影视作品“${entry.title}”的进度或评分无效。',
+          message: tr('影视作品“{0}”的进度或评分无效。', [entry.title]),
         ));
       }
     }
@@ -319,7 +320,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'COURSE_GRADE',
           entityId: grade.id,
-          message: '成绩“${grade.title}”没有有效课程。',
+          message: tr('成绩“{0}”没有有效课程。', [grade.title]),
         ));
       }
       if (!grade.score.isFinite ||
@@ -336,7 +337,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'COURSE_GRADE',
           entityId: grade.id,
-          message: '成绩“${grade.title}”的分数、满分或权重无效。',
+          message: tr('成绩“{0}”的分数、满分或权重无效。', [grade.title]),
         ));
       }
     }
@@ -353,7 +354,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'SUBSCRIPTION',
           entityId: subscription.id,
-          message: '订阅“${subscription.name}”的金额或周期无效。',
+          message: tr('订阅“{0}”的金额或周期无效。', [subscription.name]),
         ));
       }
     }
@@ -372,7 +373,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'MAINTENANCE',
           entityId: plan.id,
-          message: '维护计划“${plan.title}”关联的家庭物品不存在。',
+          message: tr('维护计划“{0}”关联的家庭物品不存在。', [plan.title]),
         ));
       }
       if (plan.intervalDays <= 0 ||
@@ -383,7 +384,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'MAINTENANCE',
           entityId: plan.id,
-          message: '维护计划“${plan.title}”的周期或日期无效。',
+          message: tr('维护计划“{0}”的周期或日期无效。', [plan.title]),
         ));
       }
     }
@@ -395,7 +396,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'MAINTENANCE_LOG',
           entityId: log.id,
-          message: '一条维护记录没有有效维护计划。',
+          message: tr('一条维护记录没有有效维护计划。'),
         ));
       }
     }
@@ -412,7 +413,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'READING',
           entityId: reading.id,
-          message: '读物“${reading.title}”的进度或评分无效。',
+          message: tr('读物“{0}”的进度或评分无效。', [reading.title]),
         ));
       }
     }
@@ -426,7 +427,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'PARCEL',
           entityId: parcel.id,
-          message: '快递“${parcel.title}”的取件截止早于到达时间。',
+          message: tr('快递“{0}”的取件截止早于到达时间。', [parcel.title]),
         ));
       }
     }
@@ -453,7 +454,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'MATCH',
           entityId: match.id,
-          message: '比赛“${match.competition}”的日期无效。',
+          message: tr('比赛“{0}”的日期无效。', [match.competition]),
         ));
       }
       if (!MatchStatuses.values.contains(match.status)) {
@@ -462,7 +463,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'MATCH',
           entityId: match.id,
-          message: '比赛“${match.competition}”的状态无效。',
+          message: tr('比赛“{0}”的状态无效。', [match.competition]),
         ));
       }
       if (invalidTiming) {
@@ -471,7 +472,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'MATCH',
           entityId: match.id,
-          message: '比赛“${match.competition}”缺少有效开始时间或时区。',
+          message: tr('比赛“{0}”缺少有效开始时间或时区。', [match.competition]),
         ));
       }
       if (invalidScore) {
@@ -480,7 +481,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.error,
           entityType: 'MATCH',
           entityId: match.id,
-          message: '比赛“${match.competition}”的比分无效。',
+          message: tr('比赛“{0}”的比分无效。', [match.competition]),
         ));
       }
       if (match.status == MatchStatuses.finished &&
@@ -492,7 +493,7 @@ class DataHealthRepository {
           severity: DataHealthSeverity.warning,
           entityType: 'MATCH',
           entityId: match.id,
-          message: '已结束比赛“${match.competition}”没有比分或结果说明。',
+          message: tr('已结束比赛“{0}”没有比分或结果说明。', [match.competition]),
         ));
       }
     }
