@@ -1,12 +1,13 @@
 import 'package:lifehub/l10n/app_localizations.dart';
 enum MediaCategory {
-  tv('TV', tr('电视剧')),
-  anime('ANIME', tr('动漫')),
-  movie('MOVIE', tr('电影'));
+  tv('TV', '电视剧'),
+  anime('ANIME', '动漫'),
+  movie('MOVIE', '电影');
 
-  const MediaCategory(this.dbValue, this.label);
+  const MediaCategory(this.dbValue, this._label);
+  String get label => tr(_label);
   final String dbValue;
-  final String label;
+  final String _label;
 
   static MediaCategory fromDb(String value) => values.firstWhere(
         (item) => item.dbValue == value,
@@ -15,18 +16,19 @@ enum MediaCategory {
 }
 
 enum MediaEntryType {
-  season('SEASON', tr('季')),
-  movie('MOVIE', tr('电影 / 剧场版')),
+  season('SEASON', '季'),
+  movie('MOVIE', '电影 / 剧场版'),
   ova('OVA', 'OVA'),
   ona('ONA', 'ONA'),
-  special('SPECIAL', tr('特别篇')),
-  spinOff('SPIN_OFF', tr('番外')),
-  documentary('DOCUMENTARY', tr('纪录片')),
-  other('OTHER', tr('其他'));
+  special('SPECIAL', '特别篇'),
+  spinOff('SPIN_OFF', '番外'),
+  documentary('DOCUMENTARY', '纪录片'),
+  other('OTHER', '其他');
 
-  const MediaEntryType(this.dbValue, this.label);
+  const MediaEntryType(this.dbValue, this._label);
+  String get label => tr(_label);
   final String dbValue;
-  final String label;
+  final String _label;
 
   bool get usesEpisodeProgress => this != movie && this != documentary;
 
@@ -37,15 +39,16 @@ enum MediaEntryType {
 }
 
 enum MediaWatchStatus {
-  plan('PLAN', tr('想看')),
-  watching('WATCHING', tr('在看')),
-  completed('COMPLETED', tr('已看完')),
-  paused('PAUSED', tr('暂停')),
-  dropped('DROPPED', tr('弃剧'));
+  plan('PLAN', '想看'),
+  watching('WATCHING', '在看'),
+  completed('COMPLETED', '已看完'),
+  paused('PAUSED', '暂停'),
+  dropped('DROPPED', '弃剧');
 
-  const MediaWatchStatus(this.dbValue, this.label);
+  const MediaWatchStatus(this.dbValue, this._label);
+  String get label => tr(_label);
   final String dbValue;
-  final String label;
+  final String _label;
 
   static MediaWatchStatus fromDb(String value) => values.firstWhere(
         (item) => item.dbValue == value,
@@ -124,7 +127,7 @@ abstract final class MediaProgressRules {
     if (positionSeconds < 0 ||
         durationSeconds != null &&
             (durationSeconds < 0 || positionSeconds > durationSeconds)) {
-      throw RangeError(tr('影视播放位置无效'));
+      throw RangeError('影视播放位置无效');
     }
     final complete = durationSeconds != null &&
         durationSeconds > 0 &&
