@@ -11,11 +11,29 @@ class FirstAidPage extends StatefulWidget {
 
 class _FirstAidPageState extends State<FirstAidPage> {
   final repository = FirstAidRepository();
+  late final Future<FirstAidKnowledge> _knowledgeFuture = repository.load();
+  final TextEditingController _searchController = TextEditingController();
   String query = '';
   FirstAidRisk? riskFilter;
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      query = '';
+      riskFilter = null;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('急救知识')),
       body: Column(
@@ -23,14 +41,36 @@ class _FirstAidPageState extends State<FirstAidPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SearchBar(
+              controller: _searchController,
+              elevation: const WidgetStatePropertyAll(0),
+              backgroundColor: WidgetStatePropertyAll(
+                scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              ),
+              side: WidgetStatePropertyAll(
+                BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.55),
+                  width: 0.8,
+                ),
+              ),
               hintText: '搜索症状、环境或处理方法',
               leading: const Icon(Icons.search),
+              trailing: [
+                if (query.isNotEmpty)
+                  IconButton(
+                    tooltip: '清空搜索',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => query = '');
+                    },
+                  ),
+              ],
               onChanged: (value) => setState(() => query = value),
             ),
           ),
           Expanded(
             child: FutureBuilder<FirstAidKnowledge>(
-              future: repository.load(),
+              future: _knowledgeFuture,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return const Center(child: Text('知识库加载失败'));
@@ -70,16 +110,35 @@ class _FirstAidPageState extends State<FirstAidPage> {
   Widget _buildBody(FirstAidKnowledge knowledge, List<FirstAidItem> items) {
     final filtering = query.trim().isNotEmpty || riskFilter != null;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.6);
+
     if (!filtering) {
       final goldenEntries = [
         (id: 'q2', label: '心肺复苏 CPR', sub: '胸外按压与AED', icon: Icons.favorite),
-        (id: 'q6', label: '气道梗阻', sub: '海姆立克急救法', icon: Icons.airline_seat_recline_extra_outlined),
+        (
+          id: 'q6',
+          label: '气道梗阻',
+          sub: '海姆立克急救法',
+          icon: Icons.airline_seat_recline_extra_outlined
+        ),
         (id: 'q3', label: '严重大出血', sub: '直接持续压迫止血', icon: Icons.water_drop_outlined),
-        (id: 'q10', label: '烧伤烫伤', sub: '流动冷水冲洗降温', icon: Icons.local_fire_department_outlined),
+        (
+          id: 'q10',
+          label: '烧伤烫伤',
+          sub: '流动冷水冲洗降温',
+          icon: Icons.local_fire_department_outlined
+        ),
         (id: 'q11', label: '突发抽搐', sub: '防撞伤保护头部', icon: Icons.bolt_outlined),
-        (id: 'q14', label: '疑似中风', sub: 'FAST原则识别呼救', icon: Icons.medical_information_outlined),
+        (
+          id: 'q14',
+          label: '疑似中风',
+          sub: 'FAST原则识别呼救',
+          icon: Icons.medical_information_outlined
+        ),
       ];
-      final emergencyShortcuts = <({FirstAidItem item, String label, String sub, IconData icon})>[];
+      final emergencyShortcuts =
+          <({FirstAidItem item, String label, String sub, IconData icon})>[];
       for (final entry in goldenEntries) {
         FirstAidItem? found;
         for (final it in knowledge.items) {
@@ -89,9 +148,19 @@ class _FirstAidPageState extends State<FirstAidPage> {
           }
         }
         if (found != null) {
-          emergencyShortcuts.add((item: found, label: entry.label, sub: entry.sub, icon: entry.icon));
+          emergencyShortcuts.add((
+            item: found,
+            label: entry.label,
+            sub: entry.sub,
+            icon: entry.icon,
+          ));
         }
       }
+
+      final emergencyColor = FirstAidRisk.emergency.colorFor(theme.brightness);
+      final shortcutHeight = 76.0 + (textScale - 1.0) * 44.0;
+      final shortcutWidth = (156.0 + (textScale - 1.0) * 48.0).clamp(156.0, 212.0);
+      final sceneTileHeight = 128.0 + (textScale - 1.0) * 46.0;
 
       return CustomScrollView(
         slivers: [
@@ -113,53 +182,80 @@ class _FirstAidPageState extends State<FirstAidPage> {
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.12),
+                            color: emergencyColor.withValues(
+                              alpha: isDark ? 0.2 : 0.12,
+                            ),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.flash_on, size: 15, color: Colors.red),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '黄金急救直达',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
+                          child: Icon(
+                            Icons.flash_on,
+                            size: 15,
+                            color: emergencyColor,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '生死急救快速指南',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 11,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '黄金急救直达',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                '生死急救快速指南',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
-                      height: 76,
+                      height: shortcutHeight,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: emergencyShortcuts.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (context, i) {
                           final entry = emergencyShortcuts[i];
+                          final sceneName =
+                              knowledge.sceneById(entry.item.sceneId)?.name ??
+                                  '';
                           return InkWell(
                             borderRadius: BorderRadius.circular(12),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => FirstAidItemPage(item: entry.item),
+                                builder: (_) => FirstAidItemPage(
+                                  item: entry.item,
+                                  sceneName: sceneName,
+                                ),
                               ),
                             ),
                             child: Container(
-                              width: 154,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              width: shortcutWidth,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                               decoration: BoxDecoration(
-                                color: Colors.red.withValues(alpha: 0.06),
+                                color: emergencyColor.withValues(
+                                  alpha: isDark ? 0.14 : 0.06,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: Colors.red.withValues(alpha: 0.22),
+                                  color: emergencyColor.withValues(
+                                    alpha: isDark ? 0.42 : 0.24,
+                                  ),
                                   width: 1,
                                 ),
                               ),
@@ -169,15 +265,19 @@ class _FirstAidPageState extends State<FirstAidPage> {
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(entry.icon, size: 16, color: Colors.red),
+                                      Icon(
+                                        entry.icon,
+                                        size: 16,
+                                        color: emergencyColor,
+                                      ),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
                                           entry.label,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 13,
-                                            color: Colors.red,
+                                            color: emergencyColor,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -209,31 +309,31 @@ class _FirstAidPageState extends State<FirstAidPage> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
             sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 1.15,
+                mainAxisExtent: sceneTileHeight,
               ),
               itemCount: knowledge.scenes.length,
               itemBuilder: (context, index) {
                 final scene = knowledge.scenes[index];
-                final count = knowledge.items
+                final sceneItems = knowledge.items
                     .where((item) => item.sceneId == scene.id)
-                    .length;
-                final accent = _getSceneAccent(scene);
-                final isDark = theme.brightness == Brightness.dark;
+                    .toList();
+                final count = sceneItems.length;
+                final accent = _getSceneAccent(scene, theme.brightness);
                 return Card(
                   elevation: 0,
                   margin: EdgeInsets.zero,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                     side: BorderSide(
-                      color: accent.withValues(alpha: isDark ? 0.40 : 0.28),
-                      width: 1.2,
+                      color: accent.withValues(alpha: isDark ? 0.38 : 0.28),
+                      width: 1.1,
                     ),
                   ),
-                  color: accent.withValues(alpha: isDark ? 0.12 : 0.05),
+                  color: accent.withValues(alpha: isDark ? 0.13 : 0.06),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => Navigator.push(
@@ -241,9 +341,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
                       MaterialPageRoute(
                         builder: (_) => FirstAidScenePage(
                           scene: scene,
-                          items: knowledge.items
-                              .where((item) => item.sceneId == scene.id)
-                              .toList(),
+                          items: sceneItems,
                         ),
                       ),
                     ),
@@ -251,6 +349,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
                       padding: const EdgeInsets.all(12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -259,7 +358,9 @@ class _FirstAidPageState extends State<FirstAidPage> {
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: isDark ? 0.25 : 0.12),
+                                  color: accent.withValues(
+                                    alpha: isDark ? 0.22 : 0.12,
+                                  ),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
@@ -268,41 +369,60 @@ class _FirstAidPageState extends State<FirstAidPage> {
                                   color: accent,
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: isDark ? 0.22 : 0.10),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '$count 条',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 10,
-                                    color: accent,
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(
+                                      alpha: isDark ? 0.22 : 0.11,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '$count 条',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 10,
+                                      color: accent,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const Spacer(),
-                          Text(
-                            scene.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            scene.subEnvironments.isEmpty ? '基础急救操作与处置' : scene.subEnvironments,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 11,
-                            ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                scene.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                scene.subEnvironments.isEmpty
+                                    ? '基础急救操作与处置'
+                                    : scene.subEnvironments,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -317,10 +437,33 @@ class _FirstAidPageState extends State<FirstAidPage> {
     }
 
     if (items.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text('没有找到相关急救内容，换个词或清除筛选试试'),
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.search_off_rounded,
+                size: 52,
+                color: theme.colorScheme.outlineVariant,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '没有找到相关急救内容，换个词或清除筛选试试',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.tonalIcon(
+                onPressed: _clearFilters,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('清空搜索与筛选'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -335,13 +478,19 @@ class _FirstAidPageState extends State<FirstAidPage> {
   }
 }
 
-Color _getSceneAccent(FirstAidScene scene) {
+Color _getSceneAccent(FirstAidScene scene, Brightness brightness) {
+  final hsl = HSLColor.fromColor(scene.color);
+  if (brightness == Brightness.dark) {
+    return hsl
+        .withSaturation((hsl.saturation * 2.0).clamp(0.48, 0.78))
+        .withLightness(0.72)
+        .toColor();
+  }
   final lum = scene.color.computeLuminance();
   if (lum > 0.6) {
-    final hsl = HSLColor.fromColor(scene.color);
     return hsl
         .withSaturation((hsl.saturation * 2.5).clamp(0.55, 0.85))
-        .withLightness(0.42)
+        .withLightness(0.40)
         .toColor();
   }
   return scene.color;
@@ -363,6 +512,7 @@ class _RiskFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: SingleChildScrollView(
@@ -385,7 +535,11 @@ class _RiskFilterBar extends StatelessWidget {
                 showCheckmark: false,
                 label: Text('${entry.$2} ${counts[entry.$1] ?? 0}'),
                 selected: selected == entry.$1,
-                avatar: Icon(Icons.circle, size: 10, color: entry.$1.color),
+                avatar: Icon(
+                  Icons.circle,
+                  size: 10,
+                  color: entry.$1.colorFor(brightness),
+                ),
                 onSelected: (_) => onSelected(entry.$1),
               ),
             ],
@@ -411,10 +565,19 @@ class _NoticeCardState extends State<_NoticeCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Card(
+      elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+      color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.45),
+          width: 0.8,
+        ),
+      ),
       child: InkWell(
         onTap: () => setState(() => expanded = !expanded),
         child: Padding(
@@ -425,7 +588,7 @@ class _NoticeCardState extends State<_NoticeCard> {
               Icon(
                 Icons.info_outline,
                 size: 18,
-                color: theme.colorScheme.primary,
+                color: scheme.primary,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -439,7 +602,7 @@ class _NoticeCardState extends State<_NoticeCard> {
               Icon(
                 expanded ? Icons.expand_less : Icons.expand_more,
                 size: 20,
-                color: theme.colorScheme.outline,
+                color: scheme.outline,
               ),
             ],
           ),
@@ -449,7 +612,7 @@ class _NoticeCardState extends State<_NoticeCard> {
   }
 }
 
-class FirstAidScenePage extends StatelessWidget {
+class FirstAidScenePage extends StatefulWidget {
   const FirstAidScenePage({
     super.key,
     required this.scene,
@@ -459,27 +622,79 @@ class FirstAidScenePage extends StatelessWidget {
   final List<FirstAidItem> items;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(scene.name)),
-    body: ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        if (scene.subEnvironments.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-            child: Text(
-              '适用环境：${scene.subEnvironments}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                    height: 1.5,
-                  ),
+  State<FirstAidScenePage> createState() => _FirstAidScenePageState();
+}
+
+class _FirstAidScenePageState extends State<FirstAidScenePage> {
+  FirstAidRisk? _riskFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = <FirstAidRisk, int>{
+      FirstAidRisk.emergency: 0,
+      FirstAidRisk.high: 0,
+      FirstAidRisk.routine: 0,
+    };
+    for (final item in widget.items) {
+      counts[item.risk] = (counts[item.risk] ?? 0) + 1;
+    }
+
+    final visibleItems = widget.items
+        .where((item) => _riskFilter == null || item.risk == _riskFilter)
+        .toList()
+      ..sort((a, b) {
+        final byRisk = a.risk.index.compareTo(b.risk.index);
+        if (byRisk != 0) return byRisk;
+        return a.number.compareTo(b.number);
+      });
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.scene.name)),
+      body: Column(
+        children: [
+          if (widget.scene.subEnvironments.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '适用环境：${widget.scene.subEnvironments}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.outline,
+                        height: 1.5,
+                      ),
+                ),
+              ),
             ),
+          _RiskFilterBar(
+            total: widget.items.length,
+            counts: counts,
+            selected: _riskFilter,
+            onSelected: (risk) => setState(() => _riskFilter = risk),
           ),
-        for (final item in items)
-          FirstAidItemTile(item: item, sceneName: scene.name),
-      ],
-    ),
-  );
+          Expanded(
+            child: visibleItems.isEmpty
+                ? Center(
+                    child: Text(
+                      '当前等级下暂无条目',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                    itemCount: visibleItems.length,
+                    itemBuilder: (context, index) => FirstAidItemTile(
+                      item: visibleItems[index],
+                      sceneName: widget.scene.name,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class FirstAidItemTile extends StatelessWidget {
@@ -495,13 +710,27 @@ class FirstAidItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final risk = item.risk;
+    final riskColor = risk.colorFor(theme.brightness);
     return Card(
+      elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+          width: 0.8,
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => FirstAidItemPage(item: item)),
+          MaterialPageRoute(
+            builder: (_) => FirstAidItemPage(
+              item: item,
+              sceneName: sceneName,
+            ),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
@@ -513,7 +742,7 @@ class FirstAidItemTile extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: risk.color.withValues(alpha: 0.14),
+                  color: riskColor.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -521,7 +750,7 @@ class FirstAidItemTile extends StatelessWidget {
                       ? Icons.healing_outlined
                       : Icons.priority_high,
                   size: 18,
-                  color: risk.color,
+                  color: riskColor,
                 ),
               ),
               const SizedBox(width: 12),
@@ -531,11 +760,11 @@ class FirstAidItemTile extends StatelessWidget {
                   children: [
                     Text(
                       item.question,
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
-                        height: 1.3,
+                        height: 1.32,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -568,21 +797,25 @@ class _RiskTag extends StatelessWidget {
   final FirstAidRisk risk;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(
-          color: risk.color,
-          borderRadius: BorderRadius.circular(6),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = risk.color;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: isDark ? bg.withValues(alpha: 0.88) : bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        risk.label,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
         ),
-        child: Text(
-          risk.label,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
-      );
+      ),
+    );
+  }
 }
 
 class _MiniTag extends StatelessWidget {
@@ -593,9 +826,9 @@ class _MiniTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.6),
+        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -668,8 +901,13 @@ List<String> splitSemicolons(String value) {
 }
 
 class FirstAidItemPage extends StatefulWidget {
-  const FirstAidItemPage({super.key, required this.item});
+  const FirstAidItemPage({
+    super.key,
+    required this.item,
+    this.sceneName = '',
+  });
   final FirstAidItem item;
+  final String sceneName;
 
   @override
   State<FirstAidItemPage> createState() => _FirstAidItemPageState();
@@ -689,138 +927,173 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('处置要点')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.question,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      height: 1.3,
-                    ),
+      body: FutureBuilder<FirstAidKnowledge>(
+        future: _knowledge,
+        builder: (context, snapshot) {
+          final resolvedSceneName = widget.sceneName.isNotEmpty
+              ? widget.sceneName
+              : (snapshot.data?.sceneById(item.sceneId)?.name ?? '');
+          final sources = snapshot.data?.sources ?? const [];
+          final reviewedAt = snapshot.data?.reviewedAt ?? '—';
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                elevation: 0,
+                margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: theme.colorScheme.outlineVariant
+                        .withValues(alpha: 0.45),
+                    width: 0.8,
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _RiskTag(risk: item.risk),
-                      _MiniTag(text: '紧急等级：${item.risk.label}'),
-                      _MiniTag(text: '编号 ${item.number}'),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          // 操作步骤提前：紧急场景下"先做什么"比"为什么"重要
-          _DetailSection(
-            title: '操作步骤',
-            icon: Icons.playlist_add_check,
-            accent: theme.colorScheme.primary,
-            child: steps.isEmpty
-                ? const Text('暂无')
-                : Column(
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (var i = 0; i < steps.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 22,
-                                height: 22,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary
-                                      .withValues(alpha: 0.12),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  '${i + 1}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  steps[i],
-                                  style: const TextStyle(height: 1.5),
-                                ),
-                              ),
-                            ],
-                          ),
+                      Text(
+                        item.question,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          height: 1.3,
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _RiskTag(risk: item.risk),
+                          if (resolvedSceneName.isNotEmpty)
+                            _MiniTag(text: resolvedSceneName),
+                          _MiniTag(text: '编号 ${item.number}'),
+                        ],
+                      ),
                     ],
                   ),
-          ),
-          _DetailSection(
-            title: '答案',
-            icon: Icons.lightbulb_outline,
-            child: Text(item.answer, style: const TextStyle(height: 1.6)),
-          ),
-          _DetailSection(
-            title: '少工具方案',
-            icon: Icons.handyman_outlined,
-            child: Text(item.fallback, style: const TextStyle(height: 1.6)),
-          ),
-          _DetailSection(
-            title: '禁忌',
-            icon: Icons.block,
-            accent: theme.colorScheme.error,
-            background: theme.colorScheme.errorContainer
-                .withValues(alpha: theme.brightness == Brightness.dark ? 0.35 : 1),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final line in prohibitions)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Icon(
-                            Icons.close,
-                            size: 13,
-                            color: theme.colorScheme.error,
-                          ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // 操作步骤提前：紧急场景下"先做什么"比"为什么"重要
+              _DetailSection(
+                title: '操作步骤',
+                icon: Icons.playlist_add_check,
+                accent: theme.colorScheme.primary,
+                child: steps.isEmpty
+                    ? const Text('暂无')
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var i = 0; i < steps.length; i++)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                bottom: i == steps.length - 1 ? 0 : 8,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: 0.14),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: theme.colorScheme.primary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      steps[i],
+                                      style: const TextStyle(height: 1.5),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+              _DetailSection(
+                title: '答案',
+                icon: Icons.lightbulb_outline,
+                child: Text(item.answer, style: const TextStyle(height: 1.6)),
+              ),
+              _DetailSection(
+                title: '少工具方案',
+                icon: Icons.handyman_outlined,
+                child: Text(item.fallback, style: const TextStyle(height: 1.6)),
+              ),
+              _DetailSection(
+                title: '禁忌',
+                icon: Icons.block,
+                accent: theme.colorScheme.error,
+                background: theme.colorScheme.errorContainer.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.35 : 0.85,
+                ),
+                borderColor: theme.colorScheme.error.withValues(alpha: 0.3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < prohibitions.length; i++)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: i == prohibitions.length - 1 ? 0 : 6,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(line, style: const TextStyle(height: 1.5)),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Icon(
+                                Icons.close,
+                                size: 13,
+                                color: theme.colorScheme.error,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                prohibitions[i],
+                                style: const TextStyle(height: 1.5),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          // 内容来源与审核时间：急救知识必须能让用户判断"能不能信"
-          FutureBuilder<FirstAidKnowledge>(
-            future: _knowledge,
-            builder: (context, snapshot) {
-              final sources = snapshot.data?.sources ?? const [];
-              final reviewedAt = snapshot.data?.reviewedAt ?? '—';
-              return Card(
+                      ),
+                  ],
+                ),
+              ),
+              // 内容来源与审核时间：急救知识必须能让用户判断"能不能信"
+              Card(
+                elevation: 0,
                 margin: const EdgeInsets.only(top: 12),
                 color: theme.colorScheme.surfaceContainerHighest
                     .withValues(alpha: 0.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: theme.colorScheme.outlineVariant
+                        .withValues(alpha: 0.45),
+                    width: 0.8,
+                  ),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(
@@ -834,10 +1107,12 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
                             color: theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            '内容审核于 $reviewedAt',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
+                          Expanded(
+                            child: Text(
+                              '内容审核于 $reviewedAt',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
@@ -863,10 +1138,10 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -879,6 +1154,7 @@ class _DetailSection extends StatelessWidget {
     required this.child,
     this.accent,
     this.background,
+    this.borderColor,
   });
 
   final String title;
@@ -886,16 +1162,26 @@ class _DetailSection extends StatelessWidget {
   final Widget child;
   final Color? accent;
   final Color? background;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = accent ?? theme.colorScheme.onSurfaceVariant;
     return Card(
+      elevation: 0,
       margin: const EdgeInsets.only(top: 10),
       color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: borderColor ??
+              theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+          width: 0.8,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

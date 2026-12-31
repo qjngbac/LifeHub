@@ -41,6 +41,9 @@ Future<bool> showPinPrompt(
     if (ok) return true;
     hint = '二级密码不正确，请重试';
   }
+  if (context.mounted) {
+    _toast(context, '连续 3 次二级密码不正确，请稍后重试');
+  }
   return false;
 }
 
@@ -138,15 +141,67 @@ Future<String?> _requestText(
   required String label,
   String? helper,
   String? errorText,
-}) async {
-  final controller = TextEditingController();
-  final route = DialogRoute<String>(
+}) {
+  return showDialog<String>(
     context: context,
     barrierDismissible: false,
-    builder: (dialogContext) => KeyboardSafeFormDialog(
-      title: Text(title),
+    builder: (dialogContext) => _PinPromptDialog(
+      title: title,
+      label: label,
+      helper: helper,
+      initialErrorText: errorText,
+    ),
+  );
+}
+
+class _PinPromptDialog extends StatefulWidget {
+  const _PinPromptDialog({
+    required this.title,
+    required this.label,
+    this.helper,
+    this.initialErrorText,
+  });
+
+  final String title;
+  final String label;
+  final String? helper;
+  final String? initialErrorText;
+
+  @override
+  State<_PinPromptDialog> createState() => _PinPromptDialogState();
+}
+
+class _PinPromptDialogState extends State<_PinPromptDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _errorText = widget.initialErrorText;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _errorText = '请输入${widget.label}');
+      return;
+    }
+    Navigator.pop(context, trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyboardSafeFormDialog(
+      title: Text(widget.title),
       body: TextField(
-        controller: controller,
+        controller: _controller,
         autofocus: true,
         obscureText: true,
         autocorrect: false,
@@ -155,37 +210,28 @@ Future<String?> _requestText(
         maxLength: AppLockService.maxLength,
         inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
         decoration: InputDecoration(
-          labelText: label,
-          helperText: helper,
-          errorText: errorText,
+          labelText: widget.label,
+          helperText: widget.helper,
+          errorText: _errorText,
           counterText: '',
         ),
-        onSubmitted: (text) {
-          final trimmed = text.trim();
-          if (trimmed.isEmpty) return;
-          Navigator.pop(dialogContext, trimmed);
+        onChanged: (_) {
+          if (_errorText != null) setState(() => _errorText = null);
         },
+        onSubmitted: (_) => _submit(),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
+          onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
         FilledButton(
-          onPressed: () {
-            final trimmed = controller.text.trim();
-            if (trimmed.isEmpty) return;
-            Navigator.pop(dialogContext, trimmed);
-          },
+          onPressed: _submit,
           child: const Text('确定'),
         ),
       ],
-    ),
-  );
-  final value = await Navigator.of(context, rootNavigator: true).push(route);
-  await route.completed;
-  controller.dispose();
-  return value;
+    );
+  }
 }
 
 void _toast(BuildContext context, String message) {

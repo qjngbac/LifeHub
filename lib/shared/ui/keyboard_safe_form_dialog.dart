@@ -47,11 +47,14 @@ class KeyboardSafeFormDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: actions
-                  .expand((action) => [const SizedBox(width: 8), action])
-                  .toList(),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                overflowSpacing: 8,
+                children: actions,
+              ),
             ),
           ]),
         ),

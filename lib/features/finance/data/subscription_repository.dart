@@ -90,6 +90,7 @@ class SubscriptionRepository {
     String id, {
     required int cycleDate,
     DateTime? occurredAt,
+    String? accountId,
   }) async {
     late FinanceEntry finance;
     await _database.transaction(() async {
@@ -99,6 +100,14 @@ class SubscriptionRepository {
           row.lastConfirmedCycleDate == cycleDate) {
         throw StateError('This subscription cycle is no longer due.');
       }
+      final trimmedAccountId = _optional(accountId);
+      FinanceAccountEntry? account;
+      if (trimmedAccountId != null) {
+        account = await (_database.select(_database.financeAccounts)
+              ..where((item) =>
+                  item.id.equals(trimmedAccountId) & item.deletedAt.isNull()))
+            .getSingleOrNull();
+      }
       finance = await _database.into(_database.financeEntries).insertReturning(
             FinanceEntriesCompanion.insert(
               direction: 'EXPENSE',
@@ -107,8 +116,18 @@ class SubscriptionRepository {
               category: const Value('SUBSCRIPTION'),
               occurredAt: (occurredAt ?? DateTime.now()).millisecondsSinceEpoch,
               note: Value('${row.name} 订阅扣费'),
+              accountId: Value(account?.id),
             ),
           );
+      if (account != null) {
+        await (_database.update(_database.financeAccounts)
+              ..where((item) => item.id.equals(account!.id)))
+            .write(FinanceAccountsCompanion(
+          balanceMinor: Value(account.balanceMinor - row.amountMinor),
+          updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
+          version: Value(account.version + 1),
+        ));
+      }
       await RelationRepository(_database).link(
         EntityReference(type: 'SUBSCRIPTION', id: row.id),
         EntityReference(type: 'FINANCE', id: finance.id),

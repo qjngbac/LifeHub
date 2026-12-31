@@ -256,16 +256,14 @@ class SavedItemRepository {
       return true;
     }).toList();
 
-    // 5. Filter by tag if specified
+    // 5. Filter by tag if specified (single batch query via tagsForMany)
     if (tag != null && tag.isNotEmpty && tag != '全部' && tag != 'ALL') {
-      final matchedIds = <String>{};
-      for (final item in filtered) {
-        final tags = await tagsFor(item.id);
-        if (tags.any((t) => t.name.toLowerCase() == tag.toLowerCase())) {
-          matchedIds.add(item.id);
-        }
-      }
-      filtered = filtered.where((item) => matchedIds.contains(item.id)).toList();
+      final tagsByNote = await tagsForMany(filtered.map((item) => item.id));
+      final targetLower = tag.toLowerCase();
+      filtered = filtered.where((item) {
+        final tags = tagsByNote[item.id] ?? const <TagEntry>[];
+        return tags.any((t) => t.name.toLowerCase() == targetLower);
+      }).toList();
     }
 
     // 6. Filter by pinned if requested
@@ -374,6 +372,11 @@ class SavedItemRepository {
     );
     return get(id);
   }
+
+  Future<List<TagEntry>> listAllTags() => (_database.select(_database.tags)
+        ..where((row) => row.deletedAt.isNull())
+        ..orderBy([(row) => OrderingTerm(expression: row.name)]))
+      .get();
 
   Future<List<TagEntry>> tagsFor(String id) async {
     final links =

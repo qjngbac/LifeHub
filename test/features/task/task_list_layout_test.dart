@@ -183,6 +183,12 @@ void main() {
       isFalse,
     );
     expect(find.text('${nextYear.year}/2/3 09:30'), findsOneWidget);
+    expect(find.byType(Checkbox), findsWidgets);
+    for (final target in find.byType(Checkbox).evaluate()) {
+      final size = (target.renderObject! as RenderBox).size;
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
     expectNoLayoutFailure(tester);
   });
 

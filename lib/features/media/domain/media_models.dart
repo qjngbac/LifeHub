@@ -8,9 +8,9 @@ enum MediaCategory {
   final String label;
 
   static MediaCategory fromDb(String value) => values.firstWhere(
-        (item) => item.dbValue == value,
-        orElse: () => throw ArgumentError.value(value, 'category'),
-      );
+    (item) => item.dbValue == value,
+    orElse: () => throw ArgumentError.value(value, 'category'),
+  );
 }
 
 enum MediaEntryType {
@@ -30,9 +30,9 @@ enum MediaEntryType {
   bool get usesEpisodeProgress => this != movie && this != documentary;
 
   static MediaEntryType fromDb(String value) => values.firstWhere(
-        (item) => item.dbValue == value,
-        orElse: () => throw ArgumentError.value(value, 'entryType'),
-      );
+    (item) => item.dbValue == value,
+    orElse: () => throw ArgumentError.value(value, 'entryType'),
+  );
 }
 
 enum MediaWatchStatus {
@@ -47,9 +47,24 @@ enum MediaWatchStatus {
   final String label;
 
   static MediaWatchStatus fromDb(String value) => values.firstWhere(
-        (item) => item.dbValue == value,
-        orElse: () => throw ArgumentError.value(value, 'watchStatus'),
-      );
+    (item) => item.dbValue == value,
+    orElse: () => throw ArgumentError.value(value, 'watchStatus'),
+  );
+}
+
+enum MediaSortMode {
+  recent('RECENT', '最近观看'),
+  rating('RATING', '评分最高'),
+  title('TITLE', '名称排序');
+
+  const MediaSortMode(this.dbValue, this.label);
+  final String dbValue;
+  final String label;
+
+  static MediaSortMode fromDb(String value) => values.firstWhere(
+    (item) => item.dbValue == value,
+    orElse: () => MediaSortMode.recent,
+  );
 }
 
 class MediaProgressUpdate {
@@ -104,11 +119,11 @@ abstract final class MediaProgressRules {
       status: complete
           ? MediaWatchStatus.completed
           : value > 0
-              ? MediaWatchStatus.watching
-              : status == MediaWatchStatus.paused ||
-                      status == MediaWatchStatus.dropped
-                  ? status
-                  : MediaWatchStatus.plan,
+          ? MediaWatchStatus.watching
+          : status == MediaWatchStatus.paused ||
+                status == MediaWatchStatus.dropped
+          ? status
+          : MediaWatchStatus.plan,
       lastWatchedAt: now,
       completedAt: complete ? now : null,
     );
@@ -125,7 +140,8 @@ abstract final class MediaProgressRules {
             (durationSeconds < 0 || positionSeconds > durationSeconds)) {
       throw RangeError('影视播放位置无效');
     }
-    final complete = durationSeconds != null &&
+    final complete =
+        durationSeconds != null &&
         durationSeconds > 0 &&
         positionSeconds == durationSeconds;
     return MediaProgressUpdate(
@@ -133,11 +149,11 @@ abstract final class MediaProgressRules {
       status: complete
           ? MediaWatchStatus.completed
           : positionSeconds > 0
-              ? MediaWatchStatus.watching
-              : status == MediaWatchStatus.paused ||
-                      status == MediaWatchStatus.dropped
-                  ? status
-                  : MediaWatchStatus.plan,
+          ? MediaWatchStatus.watching
+          : status == MediaWatchStatus.paused ||
+                status == MediaWatchStatus.dropped
+          ? status
+          : MediaWatchStatus.plan,
       lastWatchedAt: now,
       completedAt: complete ? now : null,
     );

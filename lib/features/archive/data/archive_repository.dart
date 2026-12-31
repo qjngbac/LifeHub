@@ -157,7 +157,7 @@ class ArchiveRepository {
               type: 'COURSE_SCHEDULE',
               id: row.id,
               title:
-                  '${coursesById[row.courseId]!.name} · 周${row.weekday} ${_minutes(row.startMinutes)}',
+                  '${coursesById[row.courseId]!.name} · 周${_weekdayLabel(row.weekday)} ${_minutes(row.startMinutes)}',
               updatedAt: row.updatedAt,
             ),
           ),
@@ -477,12 +477,65 @@ class ArchiveRepository {
           updatedAt: Value(now),
         ));
       case 'COURSE':
-        await (_database.update(_database.courses)
-              ..where((row) => row.id.equals(item.id)))
-            .write(CoursesCompanion(
-          deletedAt: const Value(null),
-          updatedAt: Value(now),
-        ));
+        await _database.transaction(() async {
+          final courseRow = await (_database.select(_database.courses)
+                ..where((row) => row.id.equals(item.id)))
+              .getSingleOrNull();
+          final cascadeDeletedAt = courseRow?.deletedAt ?? item.updatedAt;
+          await (_database.update(_database.courses)
+                ..where((row) => row.id.equals(item.id)))
+              .write(CoursesCompanion.custom(
+            deletedAt: const Constant(null),
+            updatedAt: Variable(now),
+            version: _database.courses.version + const Variable(1),
+          ));
+          await (_database.update(_database.courseSchedules)
+                ..where((row) =>
+                    row.courseId.equals(item.id) &
+                    row.deletedAt.equals(cascadeDeletedAt)))
+              .write(CourseSchedulesCompanion.custom(
+            deletedAt: const Constant(null),
+            updatedAt: Variable(now),
+            version: _database.courseSchedules.version + const Variable(1),
+          ));
+          final cascadedLinks = await (_database.select(_database.entityLinks)
+                ..where((row) =>
+                    row.deletedAt.equals(cascadeDeletedAt) &
+                    ((row.sourceType.equals('COURSE') &
+                            row.sourceId.equals(item.id) &
+                            row.targetType.equals('SAVED_ITEM')) |
+                        (row.targetType.equals('COURSE') &
+                            row.targetId.equals(item.id) &
+                            row.sourceType.equals('SAVED_ITEM')))))
+              .get();
+          if (cascadedLinks.isNotEmpty) {
+            final linkIds = cascadedLinks.map((link) => link.id).toList();
+            await (_database.update(_database.entityLinks)
+                  ..where((row) => row.id.isIn(linkIds)))
+                .write(EntityLinksCompanion.custom(
+              deletedAt: const Constant(null),
+              updatedAt: Variable(now),
+              version: _database.entityLinks.version + const Variable(1),
+            ));
+          }
+          final candidateMaterialIds = <String>{
+            for (final link in cascadedLinks)
+              link.sourceType == 'SAVED_ITEM' ? link.sourceId : link.targetId,
+          };
+          await (_database.update(_database.savedItems)
+                ..where((row) =>
+                    row.deletedAt.equals(cascadeDeletedAt) &
+                    ((row.associationType.equals('COURSE') &
+                            row.associationId.equals(item.id)) |
+                        (candidateMaterialIds.isEmpty
+                            ? const Constant(false)
+                            : row.id.isIn(candidateMaterialIds.toList())))))
+              .write(SavedItemsCompanion.custom(
+            deletedAt: const Constant(null),
+            updatedAt: Variable(now),
+            version: _database.savedItems.version + const Variable(1),
+          ));
+        });
       case 'COURSE_SCHEDULE':
         await (_database.update(_database.courseSchedules)
               ..where((row) => row.id.equals(item.id)))
@@ -565,6 +618,13 @@ class ArchiveRepository {
                 ..where((row) => row.id.equals(item.id)))
               .go();
         case 'PROJECT':
+          final trips = await (_database.select(_database.tripProfiles)
+                ..where((row) => row.projectId.equals(item.id)))
+              .get();
+          final hasActiveTrips = trips.any((trip) => trip.deletedAt == null);
+          if (hasActiveTrips) {
+            throw StateError('该项目仍有关联的活动行程，请先删除对应行程后再彻底删除项目。');
+          }
           await (_database.update(_database.tasks)
                 ..where((row) => row.projectId.equals(item.id)))
               .write(const TasksCompanion(projectId: Value(null)));
@@ -574,9 +634,6 @@ class ArchiveRepository {
           await (_database.update(_database.lists)
                 ..where((row) => row.projectId.equals(item.id)))
               .write(const ListsCompanion(projectId: Value(null)));
-          final trips = await (_database.select(_database.tripProfiles)
-                ..where((row) => row.projectId.equals(item.id)))
-              .get();
           for (final trip in trips) {
             await _purgeTrip(trip.id);
           }
@@ -773,12 +830,24 @@ class ArchiveRepository {
     final expired = (await deletedItems())
         .where((item) => item.updatedAt < threshold)
         .toList();
+    var purged = 0;
     for (final item in expired) {
-      await purgeDeleted(item);
+      try {
+        await purgeDeleted(item);
+        purged++;
+      } on StateError {
+        // Skip items blocked by active linked trips so remaining expired items still clean up.
+      }
     }
-    return expired.length;
+    return purged;
   }
 }
 
 String _minutes(int value) =>
     '${(value ~/ 60).toString().padLeft(2, '0')}:${(value % 60).toString().padLeft(2, '0')}';
+
+String _weekdayLabel(int weekday) {
+  const labels = ['一', '二', '三', '四', '五', '六', '日'];
+  if (weekday >= 1 && weekday <= 7) return labels[weekday - 1];
+  return '$weekday';
+}

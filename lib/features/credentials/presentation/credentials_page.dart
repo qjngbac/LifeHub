@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lifehub/core/database/app_database.dart';
-import 'package:lifehub/core/notifications/notification_service.dart';
+import 'package:lifehub/core/notifications/notification_actions.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/attachment/presentation/attachment_panel.dart';
 import 'package:lifehub/features/credentials/data/credential_repository.dart';
+import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 
 class CredentialsPage extends ConsumerStatefulWidget {
@@ -21,6 +22,7 @@ class _CredentialsPageState extends ConsumerState<CredentialsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = CredentialRepository(ref.read(databaseProvider));
     return Scaffold(
       appBar: AppBar(title: const Text('证件到期提醒')),
@@ -30,15 +32,42 @@ class _CredentialsPageState extends ConsumerState<CredentialsPage> {
         label: const Text('证件'),
       ),
       body: FutureBuilder<List<CredentialRecordEntry>>(
-        key: ValueKey(revision),
+        key: ValueKey('$revision:$globalRefresh'),
         future: repository.list(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 44,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('证件记录加载失败'),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: () => setState(() => revision++),
+                    child: const Text('重新加载'),
+                  ),
+                ],
+              ),
+            );
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final allItems = snapshot.data!;
           if (allItems.isEmpty) {
-            return const Center(child: Text('只建议填写名称和号码提示，不保存完整证件号'));
+            return ActionableEmptyState(
+              icon: Icons.badge_outlined,
+              title: '还没有证件记录',
+              message: '只建议填写名称和号码提示，不保存完整证件号；设置到期日期后将使用本机系统通知提醒。',
+              actionLabel: '添加第一份证件',
+              onAction: () => _edit(repository),
+            );
           }
 
           final holders =
@@ -50,10 +79,22 @@ class _CredentialsPageState extends ConsumerState<CredentialsPage> {
                   .toList()
                 ..sort();
 
-          final items = selectedHolder == null
+          final effectiveHolder =
+              selectedHolder != null && holders.contains(selectedHolder)
+              ? selectedHolder
+              : null;
+          if (selectedHolder != null && effectiveHolder == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && selectedHolder != null) {
+                setState(() => selectedHolder = null);
+              }
+            });
+          }
+
+          final items = effectiveHolder == null
               ? allItems
               : allItems
-                    .where((e) => e.holder?.trim() == selectedHolder)
+                    .where((e) => e.holder?.trim() == effectiveHolder)
                     .toList();
 
           return ListView(
@@ -61,15 +102,24 @@ class _CredentialsPageState extends ConsumerState<CredentialsPage> {
             children: [
               const Card(
                 child: ExpansionTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
-                  collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(20)),
+                  ),
+                  collapsedShape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(20)),
+                  ),
                   dense: true,
                   tilePadding: EdgeInsets.symmetric(horizontal: 12),
                   leading: Icon(Icons.shield_outlined, size: 20),
-                  title: Text('仅记录尾号，使用本机提醒', style: TextStyle(fontSize: 12.5)),
+                  title: Text(
+                    '仅记录尾号，使用本机提醒',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
                   childrenPadding: EdgeInsets.fromLTRB(12, 0, 12, 12),
                   children: [
-                    Text('号码字段用于“尾号 1234”等提示，请勿填写完整证件号码。到期提醒使用本地系统通知。'),
+                    Text(
+                      '号码字段用于“尾号 1234”等提示，请勿填写完整证件号码。到期提醒使用本地系统通知。',
+                    ),
                   ],
                 ),
               ),
@@ -80,16 +130,18 @@ class _CredentialsPageState extends ConsumerState<CredentialsPage> {
                   child: Row(
                     children: [
                       FilterChip(
+                        showCheckmark: false,
                         label: const Text('全部持有人'),
-                        selected: selectedHolder == null,
+                        selected: effectiveHolder == null,
                         onSelected: (_) =>
                             setState(() => selectedHolder = null),
                       ),
                       for (final h in holders) ...[
                         const SizedBox(width: 8),
                         FilterChip(
+                          showCheckmark: false,
                           label: Text(h),
-                          selected: selectedHolder == h,
+                          selected: effectiveHolder == h,
                           onSelected: (_) => setState(() => selectedHolder = h),
                         ),
                       ],
@@ -193,34 +245,50 @@ class _CredentialsPageState extends ConsumerState<CredentialsPage> {
   }
 
   Future<void> _edit(CredentialRepository repository) async {
-    final database = ref.read(databaseProvider);
     final draft = await _credentialForm(context);
     if (draft == null) return;
     await repository.create(draft);
-    await NotificationService.instance.rebuildFuture(database);
+    ref.read(refreshProvider.notifier).state++;
+    await refreshReminders(ref);
     if (mounted) setState(() => revision++);
   }
 }
 
 Widget _expiryBadge(BuildContext context, CredentialRecordEntry value) {
+  final colors = Theme.of(context).colorScheme;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+
   if (value.expiryDate == null) {
-    return const Chip(
-      label: Text('长期/未设', style: TextStyle(fontSize: 11)),
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        '长期/未设',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: colors.onSurfaceVariant,
+        ),
+      ),
     );
   }
+
   final expiry = DateKeys.fromLocalDateKey(value.expiryDate!);
   final today = DateTime.now();
   final days = DateTime(expiry.year, expiry.month, expiry.day)
       .difference(DateTime(today.year, today.month, today.day))
       .inDays;
+  // 预警窗口联动用户设置的提前提醒天数（关闭或设为 0 时默认按 30 天内预警）
+  final warnWindow = value.reminderDays > 0 ? value.reminderDays : 30;
 
   if (days < 0) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer,
+        color: colors.errorContainer,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -228,39 +296,45 @@ Widget _expiryBadge(BuildContext context, CredentialRecordEntry value) {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.onErrorContainer,
+          color: colors.onErrorContainer,
         ),
       ),
     );
-  } else if (days <= 30) {
+  } else if (days <= warnWindow) {
+    final accent = isDark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.2),
+        color: (isDark ? const Color(0xFFEA580C) : Colors.orange).withValues(
+          alpha: isDark ? 0.24 : 0.18,
+        ),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         days == 0 ? '今天到期' : '$days 天后到期',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.bold,
-          color: Colors.deepOrange,
+          color: accent,
         ),
       ),
     );
   } else {
+    final accent = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF15803D);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: Colors.green.withValues(alpha: 0.15),
+        color: (isDark ? const Color(0xFF10B981) : Colors.green).withValues(
+          alpha: isDark ? 0.2 : 0.14,
+        ),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         '还有 $days 天',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: Colors.green,
+          fontWeight: FontWeight.w600,
+          color: accent,
         ),
       ),
     );
@@ -276,78 +350,199 @@ class _CredentialDetail extends ConsumerStatefulWidget {
 
 class _CredentialDetailState extends ConsumerState<_CredentialDetail> {
   int revision = 0;
+
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = CredentialRepository(ref.read(databaseProvider));
     return FutureBuilder<CredentialRecordEntry>(
-      key: ValueKey(revision),
+      key: ValueKey('$revision:$globalRefresh'),
       future: repository.get(widget.recordId),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('证件详情')),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 44,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('该证件记录不存在或已删除'),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('返回'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
         final value = snapshot.data;
         if (value == null) {
           return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
+
+        final reminderDate = repository.reminderDate(value);
+        final reminderSubtitle = _reminderDescription(value, reminderDate);
+
         return Scaffold(
-          appBar: AppBar(title: Text(value.name), actions: [
-            PopupMenuButton<String>(
-              onSelected: (action) => _action(repository, value, action),
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('编辑')),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text('删除',
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
+          appBar: AppBar(
+            title: Text(value.name),
+            actions: [
+              IconButton(
+                tooltip: '编辑',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _action(repository, value, 'edit'),
+              ),
+              IconButton(
+                tooltip: '删除',
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: Theme.of(context).colorScheme.error,
                 ),
-              ],
-            )
-          ]),
-          body: ListView(padding: const EdgeInsets.all(16), children: [
-            Card(
-              child: Column(children: [
-                if (value.holder?.isNotEmpty == true)
-                  ListTile(
-                      title: const Text('持有人'),
-                      subtitle: Text(value.holder!)),
-                ListTile(
-                    title: const Text('号码提示'),
-                    subtitle: Text(value.numberHint ?? '未填写')),
-                ListTile(
-                    title: const Text('到期日期'),
-                    subtitle: Text(value.expiryDate == null
-                        ? '未设置'
-                        : DateFormat('yyyy年M月d日').format(
-                            DateKeys.fromLocalDateKey(value.expiryDate!)))),
-                if (value.expiryDate != null)
-                  ListTile(
-                      title: const Text('系统提醒'),
-                      subtitle: Text('提前 ${value.reminderDays} 天提醒')),
-                if (value.notes != null && value.notes!.isNotEmpty)
-                  ListTile(
-                      title: const Text('备注'), subtitle: Text(value.notes!)),
-              ]),
-            ),
-            AttachmentPanel(
-                entityType: 'CREDENTIAL', entityId: value.id, sensitive: true),
-          ]),
+                onPressed: () => _action(repository, value, 'delete'),
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // 顶部状态概览卡
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primaryContainer.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          Icons.badge_outlined,
+                          size: 24,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              value.name,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _expiryBadge(context, value),
+                                Text(
+                                  _credentialSubtitle(value),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    if (value.holder?.isNotEmpty == true)
+                      ListTile(
+                        title: const Text('持有人'),
+                        subtitle: Text(value.holder!),
+                      ),
+                    ListTile(
+                      title: const Text('号码提示'),
+                      subtitle: Text(value.numberHint ?? '未填写'),
+                    ),
+                    if (value.issuedDate != null)
+                      ListTile(
+                        title: const Text('签发日期'),
+                        subtitle: Text(
+                          DateFormat('yyyy年M月d日').format(
+                            DateKeys.fromLocalDateKey(value.issuedDate!),
+                          ),
+                        ),
+                      ),
+                    ListTile(
+                      title: const Text('到期日期'),
+                      subtitle: Text(
+                        value.expiryDate == null
+                            ? '未设置'
+                            : DateFormat('yyyy年M月d日').format(
+                                DateKeys.fromLocalDateKey(value.expiryDate!),
+                              ),
+                      ),
+                    ),
+                    if (value.expiryDate != null)
+                      ListTile(
+                        title: const Text('系统提醒'),
+                        subtitle: Text(reminderSubtitle),
+                      ),
+                    if (value.notes != null && value.notes!.isNotEmpty)
+                      ListTile(
+                        title: const Text('备注'),
+                        subtitle: Text(value.notes!),
+                      ),
+                  ],
+                ),
+              ),
+              AttachmentPanel(
+                entityType: 'CREDENTIAL',
+                entityId: value.id,
+                sensitive: value.sensitive,
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
-  Future<void> _action(CredentialRepository repository,
-      CredentialRecordEntry record, String action) async {
+  Future<void> _action(
+    CredentialRepository repository,
+    CredentialRecordEntry record,
+    String action,
+  ) async {
     if (action == 'edit') {
-      final database = ref.read(databaseProvider);
       final draft = await _credentialForm(context, current: record);
       if (draft == null) return;
       await repository.update(record.id, draft);
-      await NotificationService.instance.rebuildFuture(database);
+      ref.read(refreshProvider.notifier).state++;
+      await refreshReminders(ref);
       if (mounted) setState(() => revision++);
       return;
     }
-    final yes = await showDialog<bool>(
+    final yes =
+        await showDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
@@ -355,23 +550,38 @@ class _CredentialDetailState extends ConsumerState<_CredentialDetail> {
             content: const Text('对应的到期系统通知也会取消。'),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消')),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
               FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('删除')),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('删除'),
+              ),
             ],
           ),
         ) ??
         false;
     if (!yes) return;
     await repository.delete(record.id);
-    await _refreshNotifications();
+    ref.read(refreshProvider.notifier).state++;
+    await refreshReminders(ref);
     if (mounted) Navigator.pop(context);
   }
+}
 
-  Future<void> _refreshNotifications() =>
-      NotificationService.instance.rebuildFuture(ref.read(databaseProvider));
+String _reminderDescription(
+  CredentialRecordEntry value,
+  DateTime? reminderDate,
+) {
+  if (value.reminderDays < 0) return '已关闭到期提醒';
+  final lead = value.reminderDays == 0
+      ? '到期当天提醒'
+      : '提前 ${value.reminderDays} 天提醒';
+  if (reminderDate == null) return lead;
+  return '$lead（预计 ${DateFormat('yyyy年M月d日').format(reminderDate)}）';
 }
 
 Future<CredentialDraft?> _credentialForm(
@@ -382,14 +592,21 @@ Future<CredentialDraft?> _credentialForm(
   final hint = TextEditingController(text: current?.numberHint);
   final holder = TextEditingController(text: current?.holder);
   final notes = TextEditingController(text: current?.notes);
-  final days = TextEditingController(text: '${current?.reminderDays ?? 30}');
+  final initialReminderDays =
+      (current != null && current.reminderDays >= 0) ? current.reminderDays : 30;
+  final days = TextEditingController(text: '$initialReminderDays');
+  final issuedDate = current?.issuedDate == null
+      ? null
+      : DateKeys.fromLocalDateKey(current!.issuedDate!);
   DateTime? expiry = current?.expiryDate == null
       ? null
       : DateKeys.fromLocalDateKey(current!.expiryDate!);
   var reminderEnabled = current == null ? true : current.reminderDays >= 0;
   String? nameError;
+  String? daysError;
+  String? expiryError;
 
-  final templates = const [
+  const templates = [
     ('居民身份证', 90, '身份证'),
     ('机动车驾驶证', 90, '驾驶证'),
     ('普通护照', 180, '护照'),
@@ -397,6 +614,8 @@ Future<CredentialDraft?> _credentialForm(
     ('居住证', 30, '居住证'),
     ('社会保障卡', 60, '社保卡'),
   ];
+
+  const presetDays = [30, 60, 90, 180];
 
   final route = DialogRoute<CredentialDraft>(
     context: context,
@@ -428,6 +647,7 @@ Future<CredentialDraft?> _credentialForm(
                           days.text = '${t.$2}';
                           reminderEnabled = true;
                           nameError = null;
+                          daysError = null;
                         });
                       },
                     ),
@@ -468,7 +688,9 @@ Future<CredentialDraft?> _credentialForm(
             Container(
               decoration: BoxDecoration(
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
+                  color: expiryError != null
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.outlineVariant,
                 ),
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -493,7 +715,10 @@ Future<CredentialDraft?> _credentialForm(
                     ? const Icon(Icons.chevron_right, size: 20)
                     : IconButton(
                         tooltip: '清除到期日期',
-                        onPressed: () => setDialogState(() => expiry = null),
+                        onPressed: () => setDialogState(() {
+                          expiry = null;
+                          expiryError = null;
+                        }),
                         icon: const Icon(Icons.clear),
                       ),
                 onTap: () async {
@@ -506,11 +731,25 @@ Future<CredentialDraft?> _credentialForm(
                     barrierDismissible: false,
                   );
                   if (picked != null && context.mounted) {
-                    setDialogState(() => expiry = picked);
+                    setDialogState(() {
+                      expiry = picked;
+                      expiryError = null;
+                    });
                   }
                 },
               ),
             ),
+            if (expiryError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text(
+                  expiryError!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
@@ -524,18 +763,50 @@ Future<CredentialDraft?> _credentialForm(
               value: reminderEnabled && expiry != null,
               onChanged: expiry == null
                   ? null
-                  : (value) => setDialogState(() => reminderEnabled = value),
+                  : (value) => setDialogState(() {
+                      reminderEnabled = value;
+                      daysError = null;
+                    }),
             ),
-            if (reminderEnabled && expiry != null)
+            if (reminderEnabled && expiry != null) ...[
               TextField(
                 controller: days,
                 keyboardType: TextInputType.number,
+                onChanged: (_) {
+                  if (daysError != null) setDialogState(() => daysError = null);
+                },
                 decoration: _credentialFieldDecoration(
                   context,
                   '提前提醒',
                   suffixText: '天',
+                  errorText: daysError,
                 ),
               ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final preset in presetDays)
+                    ChoiceChip(
+                      label: Text(
+                        '$preset 天',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      selected: days.text.trim() == '$preset',
+                      onSelected: (selected) {
+                        if (!selected) return;
+                        setDialogState(() {
+                          days.text = '$preset';
+                          daysError = null;
+                        });
+                      },
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             TextField(
               controller: notes,
@@ -555,18 +826,35 @@ Future<CredentialDraft?> _credentialForm(
                 setDialogState(() => nameError = '请输入证件名称');
                 return;
               }
-              final reminderDays = reminderEnabled && expiry != null
-                  ? int.tryParse(days.text.trim()) ?? 30
-                  : -1;
+              if (issuedDate != null &&
+                  expiry != null &&
+                  expiry!.isBefore(issuedDate)) {
+                setDialogState(
+                  () => expiryError = '到期日期不能早于签发日期',
+                );
+                return;
+              }
+              int reminderDays = -1;
+              if (reminderEnabled && expiry != null) {
+                final parsed = int.tryParse(days.text.trim());
+                if (parsed == null || parsed < 0 || parsed > 3650) {
+                  setDialogState(() => daysError = '请输入 0–3650 的整数');
+                  return;
+                }
+                reminderDays = parsed;
+              }
               Navigator.pop(
                 context,
                 CredentialDraft(
                   name: name.text,
+                  credentialType: current?.credentialType ?? 'OTHER',
                   holder: holder.text,
                   numberHint: hint.text,
+                  issuedDate: issuedDate,
                   expiryDate: expiry,
                   reminderDays: reminderDays,
                   notes: notes.text,
+                  sensitive: current?.sensitive ?? true,
                 ),
               );
             },

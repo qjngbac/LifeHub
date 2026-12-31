@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/automation/application/automation_engine.dart';
 import 'package:lifehub/features/automation/data/automation_repository.dart';
@@ -26,9 +28,18 @@ class AutomationPage extends ConsumerWidget {
           IconButton(
             tooltip: '立即检查规则',
             onPressed: () async {
-              await AutomationEngine(ref.read(databaseProvider))
+              final count = await AutomationEngine(ref.read(databaseProvider))
                   .runDue(DateTime.now());
               ref.read(refreshProvider.notifier).state++;
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      count > 0 ? '已执行 $count 条到期规则' : '已检查所有规则，暂无待执行项',
+                    ),
+                  ),
+                );
+              }
             },
             icon: const Icon(Icons.play_arrow),
           ),
@@ -39,24 +50,47 @@ class AutomationPage extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('新建规则'),
       ),
-      body: FutureBuilder(
+      body: FutureBuilder<List<AutomationRuleEntry>>(
         future: repository.list(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline, size: 48),
+                  const SizedBox(height: 12),
+                  const Text('规则加载失败'),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: () => ref.read(refreshProvider.notifier).state++,
+                    child: const Text('重试'),
+                  ),
+                ],
+              ),
+            );
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final rules = snapshot.data!;
           if (rules.isEmpty) {
             return const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.auto_awesome_outlined, size: 64),
-                  SizedBox(height: 16),
-                  Text('还没有自动化规则'),
-                  SizedBox(height: 8),
-                  Text('这里只支持可预览、可关闭的本地规则，不执行任意脚本。'),
-                ],
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_awesome_outlined, size: 64),
+                    SizedBox(height: 16),
+                    Text('还没有自动化规则'),
+                    SizedBox(height: 8),
+                    Text(
+                      '这里只支持可预览、可关闭的本地规则，不执行任意脚本。',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -66,14 +100,14 @@ class AutomationPage extends ConsumerWidget {
             itemBuilder: (context, index) {
               final rule = rules[index];
               return Card(
-                child: InkWell(
-                  onTap: () => _preview(context, rule),
-                  child: SwitchListTile(
+                child: ListTile(
+                  onTap: () => _preview(context, ref, repository, rule),
+                  title: Text(rule.name),
+                  subtitle: Text(
+                    '${_triggerLabel(rule.triggerType, rule.triggerJson)} → ${_actionLabel(rule.actionType, rule.actionJson)}',
+                  ),
+                  trailing: Switch(
                     value: rule.enabled,
-                    title: Text(rule.name),
-                    subtitle: Text(
-                      '${_triggerLabel(rule.triggerType, rule.triggerJson)} → ${_actionLabel(rule.actionType, rule.actionJson)}',
-                    ),
                     onChanged: (value) async {
                       await repository.setEnabled(rule.id, value);
                       ref.read(refreshProvider.notifier).state++;
@@ -99,48 +133,66 @@ class AutomationPage extends ConsumerWidget {
       enableDrag: false,
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text('选择规则模板'),
-              subtitle: Text('创建前可以确认触发条件和结果'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.event_repeat),
-              title: const Text('每周创建任务'),
-              subtitle: const Text('适合周复盘、每周整理等固定任务'),
-              onTap: () => Navigator.pop(context, 'WEEKLY'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.school_outlined),
-              title: const Text('课程结束后复习'),
-              subtitle: const Text('在指定星期和时间后创建复习任务'),
-              onTap: () => Navigator.pop(context, 'COURSE'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.celebration_outlined),
-              title: const Text('纪念日前准备'),
-              subtitle: const Text('提前若干天创建准备任务'),
-              onTap: () => Navigator.pop(context, 'ANNIVERSARY'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.update),
-              title: const Text('未完成任务顺延'),
-              subtitle: const Text('每天把逾期未完成任务移动到当天'),
-              onTap: () => Navigator.pop(context, 'ROLLOVER'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.close),
-              title: const Text('取消'),
-              onTap: () => Navigator.pop(context),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ListTile(
+                title: Text('选择规则模板'),
+                subtitle: Text('创建前可以确认触发条件和结果'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.shopping_cart_checkout_outlined),
+                title: const Text('低库存自动补货'),
+                subtitle: const Text('家庭消耗品低于安全库存或用完时，自动加入购物清单'),
+                onTap: () => Navigator.pop(context, 'LOW_STOCK'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.autorenew),
+                title: const Text('订阅续费前提醒'),
+                subtitle: const Text('订阅即将扣费前自动创建核对任务，避免忘记取消'),
+                onTap: () => Navigator.pop(context, 'SUBSCRIPTION'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.event_repeat),
+                title: const Text('每周创建任务'),
+                subtitle: const Text('适合周复盘、每周整理等固定任务'),
+                onTap: () => Navigator.pop(context, 'WEEKLY'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.school_outlined),
+                title: const Text('课程结束后复习'),
+                subtitle: const Text('在指定星期和时间后创建复习任务'),
+                onTap: () => Navigator.pop(context, 'COURSE'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.celebration_outlined),
+                title: const Text('纪念日前准备'),
+                subtitle: const Text('提前若干天创建准备任务'),
+                onTap: () => Navigator.pop(context, 'ANNIVERSARY'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.update),
+                title: const Text('未完成任务顺延'),
+                subtitle: const Text('每天把逾期未完成任务移动到当天'),
+                onTap: () => Navigator.pop(context, 'ROLLOVER'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.close),
+                title: const Text('取消'),
+                onTap: () => Navigator.pop(context),
+              ),
+            ],
+          ),
         ),
       ),
     );
     if (!context.mounted || template == null) return;
     switch (template) {
+      case 'LOW_STOCK':
+        await _createLowStock(context, ref, repository);
+      case 'SUBSCRIPTION':
+        await _createSubscription(context, ref, repository);
       case 'WEEKLY':
         await _createWeekly(context, ref, repository);
       case 'COURSE':
@@ -152,126 +204,76 @@ class AutomationPage extends ConsumerWidget {
     }
   }
 
-  Future<void> _createWeekly(
+  Future<void> _createLowStock(
     BuildContext context,
     WidgetRef ref,
     AutomationRepository repository,
   ) async {
-    final name = TextEditingController(text: '每周复盘');
-    final title = TextEditingController(text: '完成本周复盘');
-    var weekday = DateTime.sunday;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: const Text('低库存自动补货'),
+            content: const Text(
+              '检测到家庭物品中的消耗品余量为 0 或低于安全库存时，自动将物品名称加入「购物」清单（已存在未勾选条目不会重复添加）。',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('创建'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
+    await repository.create(const AutomationRuleDraft(
+      name: '低库存自动补货',
+      triggerType: 'LOW_STOCK',
+      triggerJson: '{}',
+      actionType: 'ADD_TO_SHOPPING_LIST',
+      actionJson: '{}',
+    ));
+    ref.read(refreshProvider.notifier).state++;
+  }
+
+  Future<void> _createSubscription(
+    BuildContext context,
+    WidgetRef ref,
+    AutomationRepository repository,
+  ) async {
+    var days = 3;
     final confirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (context) => StatefulBuilder(
             builder: (context, setState) => AlertDialog(
-              title: const Text('创建每周任务规则'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: name,
-                    decoration: const InputDecoration(labelText: '规则名称'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: title,
-                    decoration: const InputDecoration(labelText: '任务标题'),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue: weekday,
-                    decoration: const InputDecoration(labelText: '每周'),
-                    items: List.generate(
-                      7,
-                      (index) => DropdownMenuItem(
-                        value: index + 1,
-                        child: Text('周${'一二三四五六日'[index]}'),
-                      ),
-                    ),
-                    onChanged: (value) =>
-                        setState(() => weekday = value ?? weekday),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('取消')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('创建')),
-              ],
-            ),
-          ),
-        ) ??
-        false;
-    if (confirmed &&
-        name.text.trim().isNotEmpty &&
-        title.text.trim().isNotEmpty) {
-      await repository.create(AutomationRuleDraft(
-        name: name.text,
-        triggerType: 'WEEKLY',
-        triggerJson: jsonEncode({'weekday': weekday}),
-        actionType: 'CREATE_TASK',
-        actionJson: jsonEncode({'title': title.text.trim()}),
-      ));
-      ref.read(refreshProvider.notifier).state++;
-    }
-    name.dispose();
-    title.dispose();
-  }
-
-  Future<void> _createCourse(
-    BuildContext context,
-    WidgetRef ref,
-    AutomationRepository repository,
-  ) async {
-    final name = TextEditingController(text: '课程结束后复习');
-    final title = TextEditingController(text: '复习今天的课程');
-    var weekday = DateTime.monday;
-    var time = const TimeOfDay(hour: 18, minute: 0);
-    final confirmed = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => StatefulBuilder(
-            builder: (context, setState) => AlertDialog(
-              title: const Text('课程复习规则'),
+              title: const Text('订阅续费前提醒'),
               content: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextField(
-                    controller: name,
-                    decoration: const InputDecoration(labelText: '规则名称'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: title,
-                    decoration: const InputDecoration(labelText: '任务标题'),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue: weekday,
-                    decoration: const InputDecoration(labelText: '课程所在星期'),
-                    items: _weekdays,
-                    onChanged: (value) =>
-                        setState(() => weekday = value ?? weekday),
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('课程结束时间'),
-                    subtitle: Text(time.format(context)),
-                    trailing: const Icon(Icons.schedule),
-                    onTap: () async {
-                      final picked = await showTimePicker(
-                        context: context,
-                        initialTime: time,
-                      );
-                      if (picked != null) setState(() => time = picked);
-                    },
-                  ),
-                  Text(
-                      '预览：每周${_weekday(weekday)} ${time.format(context)} 后创建“${title.text}”'),
-                ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<int>(
+                      initialValue: days,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: '提前检查天数'),
+                      items: const [1, 3, 7, 14]
+                          .map((value) => DropdownMenuItem(
+                                value: value,
+                                child: Text('提前 $value 天内'),
+                              ))
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => days = value ?? days),
+                    ),
+                    const SizedBox(height: 12),
+                    Text('预览：有订阅在 $days 天内续费时，自动创建「确认续费：订阅名」任务。'),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -287,23 +289,45 @@ class AutomationPage extends ConsumerWidget {
           ),
         ) ??
         false;
-    if (confirmed &&
-        name.text.trim().isNotEmpty &&
-        title.text.trim().isNotEmpty) {
-      await repository.create(AutomationRuleDraft(
-        name: name.text,
-        triggerType: 'COURSE_REVIEW',
-        triggerJson: jsonEncode({
-          'weekday': weekday,
-          'afterMinutes': time.hour * 60 + time.minute,
-        }),
-        actionType: 'CREATE_TASK',
-        actionJson: jsonEncode({'title': title.text.trim()}),
-      ));
-      ref.read(refreshProvider.notifier).state++;
-    }
-    name.dispose();
-    title.dispose();
+    if (!confirmed) return;
+    await repository.create(AutomationRuleDraft(
+      name: '订阅续费前提醒',
+      triggerType: 'SUBSCRIPTION_BEFORE',
+      triggerJson: jsonEncode({'daysBefore': days}),
+      actionType: 'CREATE_TASK',
+      actionJson: jsonEncode({'title': '确认续费：{subscription}'}),
+    ));
+    ref.read(refreshProvider.notifier).state++;
+  }
+
+  Future<void> _createWeekly(
+    BuildContext context,
+    WidgetRef ref,
+    AutomationRepository repository,
+  ) async {
+    final draft = await showDialog<AutomationRuleDraft>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _WeeklyRuleDialog(),
+    );
+    if (draft == null) return;
+    await repository.create(draft);
+    ref.read(refreshProvider.notifier).state++;
+  }
+
+  Future<void> _createCourse(
+    BuildContext context,
+    WidgetRef ref,
+    AutomationRepository repository,
+  ) async {
+    final draft = await showDialog<AutomationRuleDraft>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _CourseRuleDialog(),
+    );
+    if (draft == null) return;
+    await repository.create(draft);
+    ref.read(refreshProvider.notifier).state++;
   }
 
   Future<void> _createAnniversary(
@@ -328,34 +352,42 @@ class AutomationPage extends ConsumerWidget {
           builder: (context) => StatefulBuilder(
             builder: (context, setState) => AlertDialog(
               title: const Text('纪念日前准备'),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                DropdownButtonFormField<String>(
-                  initialValue: selected,
-                  decoration: const InputDecoration(labelText: '纪念日'),
-                  items: values
-                      .map((value) => DropdownMenuItem(
-                            value: value.id,
-                            child: Text(value.title),
-                          ))
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => selected = value ?? selected),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: days,
-                  decoration: const InputDecoration(labelText: '提前'),
-                  items: const [1, 3, 7, 14]
-                      .map((value) => DropdownMenuItem(
-                            value: value,
-                            child: Text('$value 天'),
-                          ))
-                      .toList(),
-                  onChanged: (value) => setState(() => days = value ?? days),
-                ),
-                const SizedBox(height: 12),
-                const Text('预览：到期时创建“准备＋纪念日名称”任务。'),
-              ]),
+              content: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: selected,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '纪念日'),
+                    items: values
+                        .map((value) => DropdownMenuItem(
+                              value: value.id,
+                              child: Text(
+                                value.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => selected = value ?? selected),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: days,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '提前'),
+                    items: const [1, 3, 7, 14]
+                        .map((value) => DropdownMenuItem(
+                              value: value,
+                              child: Text('$value 天'),
+                            ))
+                        .toList(),
+                    onChanged: (value) => setState(() => days = value ?? days),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('预览：到期时创建“准备＋纪念日名称”任务。'),
+                ]),
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
@@ -427,6 +459,7 @@ class AutomationPage extends ConsumerWidget {
     final runs = await repository.runs();
     if (!context.mounted) return;
     final names = {for (final rule in rules) rule.id: rule.name};
+    final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -442,10 +475,14 @@ class AutomationPage extends ConsumerWidget {
                         run.status == 'SUCCESS'
                             ? Icons.check_circle_outline
                             : Icons.error_outline,
+                        color: run.status == 'SUCCESS'
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.error,
                       ),
                       title: Text(names[run.ruleId] ?? '已删除规则'),
                       subtitle: Text(
-                          '${run.status} · ${DateTime.fromMillisecondsSinceEpoch(run.executedAt, isUtc: true).toLocal()}'),
+                        '${run.status == 'SUCCESS' ? '执行成功' : '执行失败'} · ${dateFmt.format(DateTime.fromMillisecondsSinceEpoch(run.executedAt, isUtc: true).toLocal())}',
+                      ),
                     ),
                 ],
               ),
@@ -453,42 +490,352 @@ class AutomationPage extends ConsumerWidget {
     );
   }
 
-  void _preview(BuildContext context, dynamic rule) {
-    showDialog<void>(
+  Future<void> _preview(
+    BuildContext context,
+    WidgetRef ref,
+    AutomationRepository repository,
+    AutomationRuleEntry rule,
+  ) async {
+    String? dryRunText;
+    final action = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(rule.name as String),
-        content: Text(
-            '${_triggerLabel(rule.triggerType as String, rule.triggerJson as String)}\n→ ${_actionLabel(rule.actionType as String, rule.actionJson as String)}\n\n同一规则在同一天最多成功执行一次，可随时关闭。'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('关闭')),
-        ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(rule.name),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_triggerLabel(rule.triggerType, rule.triggerJson)}\n→ ${_actionLabel(rule.actionType, rule.actionJson)}\n\n同一规则在同一天最多成功执行一次，可随时关闭或删除。',
+                ),
+                if (dryRunText != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(dialogContext)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      dryRunText!,
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(dialogContext).colorScheme.error,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, 'delete'),
+              child: const Text('删除规则'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final text = await AutomationEngine(ref.read(databaseProvider))
+                    .dryRunPreview(rule, DateTime.now());
+                if (dialogContext.mounted) {
+                  setDialogState(() => dryRunText = text);
+                }
+              },
+              child: const Text('试运行预览'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action != 'delete' || !context.mounted) return;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: const Text('删除自动化规则？'),
+            content: Text('确定删除「${rule.name}」吗？删除后将不再自动执行。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
+                ),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('删除'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
+    await repository.delete(rule.id);
+    ref.read(refreshProvider.notifier).state++;
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已删除规则「${rule.name}」')),
+      );
+    }
+  }
+}
+
+class _WeeklyRuleDialog extends StatefulWidget {
+  const _WeeklyRuleDialog();
+
+  @override
+  State<_WeeklyRuleDialog> createState() => _WeeklyRuleDialogState();
+}
+
+class _WeeklyRuleDialogState extends State<_WeeklyRuleDialog> {
+  final TextEditingController _name = TextEditingController(text: '每周复盘');
+  final TextEditingController _title = TextEditingController(text: '完成本周复盘');
+  int _weekday = DateTime.sunday;
+  String? _nameError;
+  String? _titleError;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _title.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    final title = _title.text.trim();
+    setState(() {
+      _nameError = name.isEmpty ? '请输入规则名称' : null;
+      _titleError = title.isEmpty ? '请输入任务标题' : null;
+    });
+    if (name.isEmpty || title.isEmpty) return;
+    Navigator.pop(
+      context,
+      AutomationRuleDraft(
+        name: name,
+        triggerType: 'WEEKLY',
+        triggerJson: jsonEncode({'weekday': _weekday}),
+        actionType: 'CREATE_TASK',
+        actionJson: jsonEncode({'title': title}),
       ),
     );
   }
 
-  static List<DropdownMenuItem<int>> get _weekdays => List.generate(
-        7,
-        (index) => DropdownMenuItem(
-            value: index + 1, child: Text('周${'一二三四五六日'[index]}')),
-      );
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('创建每周任务规则'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              decoration: InputDecoration(
+                labelText: '规则名称',
+                errorText: _nameError,
+              ),
+              onChanged: (_) {
+                if (_nameError != null) setState(() => _nameError = null);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _title,
+              decoration: InputDecoration(
+                labelText: '任务标题',
+                errorText: _titleError,
+              ),
+              onChanged: (_) {
+                if (_titleError != null) setState(() => _titleError = null);
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _weekday,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: '每周'),
+              items: _weekdayItems,
+              onChanged: (value) =>
+                  setState(() => _weekday = value ?? _weekday),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('创建'),
+        ),
+      ],
+    );
+  }
+}
+
+class _CourseRuleDialog extends StatefulWidget {
+  const _CourseRuleDialog();
+
+  @override
+  State<_CourseRuleDialog> createState() => _CourseRuleDialogState();
+}
+
+class _CourseRuleDialogState extends State<_CourseRuleDialog> {
+  final TextEditingController _name = TextEditingController(text: '课程结束后复习');
+  final TextEditingController _title = TextEditingController(text: '复习今天的课程');
+  int _weekday = DateTime.monday;
+  TimeOfDay _time = const TimeOfDay(hour: 18, minute: 0);
+  String? _nameError;
+  String? _titleError;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _title.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    final title = _title.text.trim();
+    setState(() {
+      _nameError = name.isEmpty ? '请输入规则名称' : null;
+      _titleError = title.isEmpty ? '请输入任务标题' : null;
+    });
+    if (name.isEmpty || title.isEmpty) return;
+    Navigator.pop(
+      context,
+      AutomationRuleDraft(
+        name: name,
+        triggerType: 'COURSE_REVIEW',
+        triggerJson: jsonEncode({
+          'weekday': _weekday,
+          'afterMinutes': _time.hour * 60 + _time.minute,
+        }),
+        actionType: 'CREATE_TASK',
+        actionJson: jsonEncode({'title': title}),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final previewTitle = _title.text.trim().isEmpty ? '（未填写）' : _title.text.trim();
+    return AlertDialog(
+      title: const Text('课程复习规则'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: _name,
+            decoration: InputDecoration(
+              labelText: '规则名称',
+              errorText: _nameError,
+            ),
+            onChanged: (_) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _title,
+            decoration: InputDecoration(
+              labelText: '任务标题',
+              errorText: _titleError,
+            ),
+            onChanged: (_) => setState(() => _titleError = null),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: _weekday,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: '课程所在星期'),
+            items: _weekdayItems,
+            onChanged: (value) => setState(() => _weekday = value ?? _weekday),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('课程结束时间'),
+            subtitle: Text(_time.format(context)),
+            trailing: const Icon(Icons.schedule),
+            onTap: () async {
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: _time,
+              );
+              if (picked != null && mounted) setState(() => _time = picked);
+            },
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '预览：每周${_weekdayLabel(_weekday)} ${_time.format(context)} 后创建“$previewTitle”',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('创建'),
+        ),
+      ],
+    );
+  }
+}
+
+List<DropdownMenuItem<int>> get _weekdayItems => List.generate(
+      7,
+      (index) => DropdownMenuItem(
+        value: index + 1,
+        child: Text('周${'一二三四五六日'[index]}'),
+      ),
+    );
+
+Map<String, dynamic> _safeJsonMap(String source) {
+  try {
+    final decoded = jsonDecode(source);
+    if (decoded is Map<String, dynamic>) return decoded;
+    if (decoded is Map) return decoded.map((k, v) => MapEntry('$k', v));
+  } catch (_) {}
+  return const {};
 }
 
 String _triggerLabel(String type, String source) {
-  final value = jsonDecode(source);
-  final trigger = value is Map ? value : const {};
+  final trigger = _safeJsonMap(source);
   switch (type) {
     case 'WEEKLY':
-      return '每周${_weekday(trigger['weekday'] as int?)}';
+      return '每周${_weekdayLabel(trigger['weekday'] as int?)}';
     case 'DAILY':
       return '每天首次检查';
     case 'COURSE_REVIEW':
       final minutes = trigger['afterMinutes'] as int? ?? 0;
-      return '每周${_weekday(trigger['weekday'] as int?)} ${_clock(minutes)} 后';
+      return '每周${_weekdayLabel(trigger['weekday'] as int?)} ${_clock(minutes)} 后';
     case 'ANNIVERSARY_BEFORE':
       return '纪念日前 ${trigger['daysBefore'] ?? '?'} 天';
+    case 'LOW_STOCK':
+      return '消耗品低于安全库存或用完时';
+    case 'SUBSCRIPTION_BEFORE':
+      return '订阅续费前 ${trigger['daysBefore'] ?? 3} 天内';
     default:
       return type;
   }
@@ -496,12 +843,14 @@ String _triggerLabel(String type, String source) {
 
 String _actionLabel(String type, String source) {
   if (type == 'ROLLOVER_TASKS') return '顺延逾期未完成任务';
+  if (type == 'ADD_TO_SHOPPING_LIST') return '加入「购物」清单';
   if (type != 'CREATE_TASK') return type;
-  final value = jsonDecode(source);
-  return value is Map ? '创建任务“${value['title']}”' : '创建任务';
+  final map = _safeJsonMap(source);
+  final title = map['title'];
+  return title != null ? '创建任务“$title”' : '创建任务';
 }
 
-String _weekday(int? value) =>
+String _weekdayLabel(int? value) =>
     value != null && value >= 1 && value <= 7 ? '一二三四五六日'[value - 1] : '?';
 
 String _clock(int minutes) =>

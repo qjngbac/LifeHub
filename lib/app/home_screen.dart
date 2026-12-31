@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/providers.dart';
+import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:lifehub/features/calendar/presentation/calendar_page.dart';
 import 'package:lifehub/core/platform/course_shortcut_service.dart';
 import 'package:lifehub/core/platform/share_capture_service.dart';
@@ -68,6 +69,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _captureShare(String value) async {
+    if (value.trim().isEmpty) return;
     // 1. Check if value is a local file path
     final maybeFile = File(value);
     if (await maybeFile.exists()) {
@@ -178,20 +180,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       color: fg.withValues(alpha: 0.85),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '再按一次退出 LifeHub',
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
+                    Flexible(
+                      child: Text(
+                        '再按一次退出 LifeHub',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 duration: const Duration(seconds: 2),
                 behavior: SnackBarBehavior.floating,
-                width: 220,
+                margin: const EdgeInsets.fromLTRB(32, 0, 32, 16),
                 shape: StadiumBorder(
                   side: BorderSide(color: border, width: 1),
                 ),
@@ -209,33 +215,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: _selectedIndex,
             onDestinationSelected: (index) async {
+              final haptics = ref.read(appSettingsProvider).hapticFeedback;
               if (index == 2) {
+                if (haptics) HapticFeedback.lightImpact();
+                FocusManager.instance.primaryFocus?.unfocus();
                 await showQuickCreateSheet(context, ref);
+                if (mounted) FocusManager.instance.primaryFocus?.unfocus();
                 return;
               }
-              setState(() => _selectedIndex = index);
+              if (index != _selectedIndex) {
+                if (haptics) HapticFeedback.selectionClick();
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _selectedIndex = index);
+              }
             },
-            destinations: const [
-              NavigationDestination(
+            destinations: [
+              const NavigationDestination(
                 icon: Icon(Icons.today_outlined),
                 selectedIcon: Icon(Icons.today),
                 label: '今天',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.calendar_month_outlined),
                 selectedIcon: Icon(Icons.calendar_month),
                 label: '日程',
               ),
               NavigationDestination(
-                icon: Icon(Icons.add_circle, size: 32),
+                icon: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
                 label: '＋',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.storage_outlined),
                 selectedIcon: Icon(Icons.storage),
                 label: '数据',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.person_outline),
                 selectedIcon: Icon(Icons.person),
                 label: '我的',

@@ -240,49 +240,63 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
             ),
             const SizedBox(height: 20),
 
-            // 历法选择
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '历法类型',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  segments: const [
-                    ButtonSegment<bool>(
-                      value: false,
-                      label: Text('公历 (阳历)', style: TextStyle(fontSize: 13)),
+            // 历法选择（窄屏大字号自动折行，防止溢出）
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    '历法类型',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
-                    ButtonSegment<bool>(
-                      value: true,
-                      label: Text('农历 (阴历)', style: TextStyle(fontSize: 13)),
+                  ),
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                  ],
-                  selected: {_isLunar},
-                  onSelectionChanged: (set) {
-                    final selected = set.first;
-                    setState(() {
-                      _isLunar = selected;
-                      if (_isLunar) {
-                        final l = LunarDateHelper.solarToLunar(_date);
-                        _lunarYear = l.getYear();
-                        _lunarMonth = l.getMonth().abs();
-                        _isLeapMonth = l.getMonth() < 0;
-                        _lunarDay = l.getDay();
-                      }
-                    });
-                  },
-                ),
-              ],
+                    segments: const [
+                      ButtonSegment<bool>(
+                        value: false,
+                        label: Text('公历 (阳历)', style: TextStyle(fontSize: 13)),
+                      ),
+                      ButtonSegment<bool>(
+                        value: true,
+                        label: Text('农历 (阴历)', style: TextStyle(fontSize: 13)),
+                      ),
+                    ],
+                    selected: {_isLunar},
+                    onSelectionChanged: (set) {
+                      final selected = set.first;
+                      if (selected == _isLunar) return;
+                      setState(() {
+                        _isLunar = selected;
+                        if (_isLunar) {
+                          final l = LunarDateHelper.solarToLunar(_date);
+                          _lunarYear = l.getYear();
+                          _lunarMonth = l.getMonth().abs();
+                          _isLeapMonth = l.getMonth() < 0;
+                          _lunarDay = l.getDay();
+                        } else {
+                          _date = LunarDateHelper.lunarToSolar(
+                            year: _lunarYear,
+                            month: _lunarMonth,
+                            day: _lunarDay,
+                            isLeapMonth: _isLeapMonth,
+                          );
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
 
@@ -312,7 +326,7 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '对应农历：${LunarDateHelper.getLunarSummary(_date)}',
+                    '对应${LunarDateHelper.getLunarSummary(_date)}',
                     style: TextStyle(
                       color: theme.colorScheme.outline,
                       fontSize: 12,

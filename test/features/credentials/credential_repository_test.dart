@@ -59,4 +59,20 @@ void main() {
     await repository.delete(record.id);
     expect(await repository.list(), isEmpty);
   });
+
+  test('lists credentials with expiry dates first and undated records last',
+      () async {
+    await repository.create(const CredentialDraft(name: '长期身份证'));
+    await repository.create(CredentialDraft(
+      name: '远期护照',
+      expiryDate: DateTime(2030, 5, 1),
+    ));
+    await repository.create(CredentialDraft(
+      name: '近期居住证',
+      expiryDate: DateTime(2027, 1, 15),
+    ));
+
+    final ordered = await repository.list();
+    expect(ordered.map((e) => e.name).toList(), ['近期居住证', '远期护照', '长期身份证']);
+  });
 }

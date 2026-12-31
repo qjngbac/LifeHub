@@ -280,12 +280,27 @@ class EventRepository {
         }
         continue;
       }
-      final starts = Recurrence.expandStarts(
-        sourceStart: sourceStart,
-        rule: event.repeatRule,
-        windowStart: start.subtract(duration),
-        windowEnd: end,
-      );
+      final List<DateTime> starts;
+      try {
+        starts = Recurrence.expandStarts(
+          sourceStart: sourceStart,
+          rule: event.repeatRule,
+          windowStart: start.subtract(duration),
+          windowEnd: end,
+        );
+      } catch (e) {
+        if (e is! FormatException && e is! StateError) rethrow;
+        if (sourceStart.isBefore(end) &&
+            sourceStart.add(duration).isAfter(start)) {
+          result.add(EventOccurrence(
+            id: '${event.id}:${sourceStart.toUtc().millisecondsSinceEpoch}',
+            event: event,
+            start: sourceStart,
+            end: sourceStart.add(duration),
+          ));
+        }
+        continue;
+      }
       for (final occurrenceStart in starts) {
         final occurrenceEnd = occurrenceStart.add(duration);
         if (occurrenceStart.isBefore(end) && occurrenceEnd.isAfter(start)) {

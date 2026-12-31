@@ -46,11 +46,49 @@ class InboxRepository {
 
   Future<List<InboxItemEntry>> list({
     String state = InboxState.newItem,
-  }) =>
-      (_database.select(_database.inboxItems)
-            ..where((row) => row.deletedAt.isNull() & row.state.equals(state))
-            ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
-          .get();
+    String query = '',
+  }) {
+    final trimmed = query.trim();
+    final pattern = trimmed.isEmpty
+        ? null
+        : '%${trimmed.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+    return (_database.select(_database.inboxItems)
+          ..where((row) {
+            var filter = row.deletedAt.isNull() & row.state.equals(state);
+            if (pattern != null) {
+              filter = filter & row.content.like(pattern, escapeChar: r'\');
+            }
+            return filter;
+          })
+          ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]))
+        .get();
+  }
+
+  Future<Map<String, int>> countByState({String query = ''}) async {
+    final trimmed = query.trim();
+    final pattern = trimmed.isEmpty
+        ? null
+        : '%${trimmed.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+    final rows = await (_database.select(_database.inboxItems)
+          ..where((row) {
+            var filter = row.deletedAt.isNull();
+            if (pattern != null) {
+              filter = filter & row.content.like(pattern, escapeChar: r'\');
+            }
+            return filter;
+          }))
+        .get();
+    final counts = <String, int>{
+      InboxState.newItem: 0,
+      InboxState.later: 0,
+      InboxState.processed: 0,
+      InboxState.archived: 0,
+    };
+    for (final row in rows) {
+      counts[row.state] = (counts[row.state] ?? 0) + 1;
+    }
+    return counts;
+  }
 
   Future<InboxItemEntry> updateContent(String id, String content) async {
     final value = content.trim();
@@ -75,10 +113,15 @@ class InboxRepository {
     };
     if (!allowed.contains(state)) throw ArgumentError.value(state, 'state');
     final current = await get(id);
+    final clearConversion =
+        state == InboxState.newItem || state == InboxState.later;
     await (_database.update(_database.inboxItems)
           ..where((row) => row.id.equals(id)))
         .write(InboxItemsCompanion(
       state: Value(state),
+      convertedType:
+          clearConversion ? const Value(null) : const Value.absent(),
+      convertedId: clearConversion ? const Value(null) : const Value.absent(),
       updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
       version: Value(current.version + 1),
     ));
@@ -132,10 +175,12 @@ class InboxRepository {
         }
         _ensureConvertible(current);
         final uri = Uri.tryParse(current.content);
-        final isLink = uri?.hasScheme == true;
+        final isLink = uri != null &&
+            (uri.scheme == 'http' || uri.scheme == 'https') &&
+            uri.host.isNotEmpty;
         final saved = await SavedItemRepository(_database).create(
           SavedItemDraft(
-            title: isLink && uri!.host.isNotEmpty ? uri.host : current.content,
+            title: isLink ? uri.host : current.content,
             itemType: isLink ? SavedItemType.link : SavedItemType.note,
             content: current.content,
             sourceUri: isLink ? current.content : current.sourceUri,

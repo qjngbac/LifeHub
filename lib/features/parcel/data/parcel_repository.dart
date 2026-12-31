@@ -98,12 +98,17 @@ class ParcelRepository {
   Future<ParcelEntry> update(String id, ParcelDraft draft) async {
     final title = draft.title.trim();
     if (title.isEmpty) throw ArgumentError.value(draft.title, 'title');
-    if (draft.arrivedAt != null &&
+    final current = await get(id);
+    final int? effectiveArrival = draft.arrivedAt?.millisecondsSinceEpoch ??
+        current.arrivedAt ??
+        (draft.status == ParcelStatus.ready
+            ? DateTime.now().millisecondsSinceEpoch
+            : null);
+    if (effectiveArrival != null &&
         draft.pickupDeadline != null &&
-        draft.pickupDeadline!.isBefore(draft.arrivedAt!)) {
+        draft.pickupDeadline!.millisecondsSinceEpoch < effectiveArrival) {
       throw ArgumentError('Pickup deadline cannot be before arrival.');
     }
-    final current = await get(id);
     await (_database.update(_database.parcels)
           ..where((item) => item.id.equals(id)))
         .write(ParcelsCompanion(
@@ -112,10 +117,11 @@ class ParcelRepository {
       trackingNumber: Value(_optional(draft.trackingNumber)),
       pickupCode: Value(_optional(draft.pickupCode)),
       status: Value(draft.status.dbValue),
-      expectedAt: Value(draft.expectedAt?.millisecondsSinceEpoch),
-      arrivedAt: Value(draft.arrivedAt?.millisecondsSinceEpoch),
+      expectedAt:
+          Value(draft.expectedAt?.millisecondsSinceEpoch ?? current.expectedAt),
+      arrivedAt: Value(effectiveArrival),
       pickupDeadline: Value(draft.pickupDeadline?.millisecondsSinceEpoch),
-      locationId: Value(draft.locationId),
+      locationId: Value(draft.locationId ?? current.locationId),
       notes: Value(_optional(draft.notes)),
       sensitive: Value(draft.sensitive),
       updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
@@ -153,6 +159,22 @@ class ParcelRepository {
     return get(id);
   }
 
+  Future<ParcelEntry> markReady(String id, {DateTime? at}) async {
+    final row = await get(id);
+    final now = (at ?? DateTime.now()).millisecondsSinceEpoch;
+    await (_database.update(_database.parcels)
+          ..where((item) => item.id.equals(id)))
+        .write(ParcelsCompanion(
+      status: Value(ParcelStatus.ready.dbValue),
+      arrivedAt: row.arrivedAt == null
+          ? Value<int?>(now)
+          : const Value<int?>.absent(),
+      updatedAt: Value(now),
+      version: Value(row.version + 1),
+    ));
+    return get(id);
+  }
+
   Future<ParcelEntry> markReturned(String id, {DateTime? at}) =>
       _setStatus(id, ParcelStatus.returned, at: at);
 
@@ -162,28 +184,43 @@ class ParcelRepository {
         ..orderBy([(row) => OrderingTerm.asc(row.pickupDeadline)]))
       .get();
 
-  /// 检索：标题、快递公司、单号、取件码之外，**也覆盖物品信息**。
-  ///
-  /// 用户常把"顺丰到付 3 件"这类信息写在物品信息里，此前完全搜不到。
-  Future<List<ParcelEntry>> search(String query) {
+  /// 检索：标题、快递公司、单号、取件码之外，**也覆盖物品信息**，并与 list() 一致默认排除已归档。
+  Future<List<ParcelEntry>> search(
+    String query, {
+    bool includeArchived = false,
+  }) {
     final value = query.trim();
-    if (value.isEmpty) return list();
+    if (value.isEmpty) return list(includeArchived: includeArchived);
     final pattern =
         '%${value.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
     return (_database.select(_database.parcels)
-          ..where((row) =>
-              row.deletedAt.isNull() &
-              (row.title.like(pattern, escapeChar: r'\') |
-                  row.carrier.like(pattern, escapeChar: r'\') |
-                  row.trackingNumber.like(pattern, escapeChar: r'\') |
-                  row.pickupCode.like(pattern, escapeChar: r'\') |
-                  row.notes.like(pattern, escapeChar: r'\')))
+          ..where((row) {
+            var base = row.deletedAt.isNull();
+            if (!includeArchived) {
+              base = base & row.status.equals('ARCHIVED').not();
+            }
+            return base &
+                (row.title.like(pattern, escapeChar: r'\') |
+                    row.carrier.like(pattern, escapeChar: r'\') |
+                    row.trackingNumber.like(pattern, escapeChar: r'\') |
+                    row.pickupCode.like(pattern, escapeChar: r'\') |
+                    row.notes.like(pattern, escapeChar: r'\'));
+          })
           ..orderBy([(row) => OrderingTerm.desc(row.updatedAt)]))
         .get();
   }
 
   Future<ParcelEntry> markCollected(String id, {DateTime? at}) =>
       _setStatus(id, ParcelStatus.collected, at: at);
+
+  Future<void> markIdsCollected(
+    Iterable<String> ids, {
+    DateTime? at,
+  }) async {
+    for (final id in ids) {
+      await markCollected(id, at: at);
+    }
+  }
 
   Future<void> markAllCollected({DateTime? at}) async {
     final items = await pendingPickup();

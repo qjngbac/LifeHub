@@ -163,4 +163,132 @@ void main() {
     final updated = tasks.firstWhere((t) => t.id == created.id);
     expect(updated.dueAt, isNotNull);
   });
+
+  testWidgets(
+    'editing task preserves description, allows clearing date, and supports weekly repeat',
+    (tester) async {
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = TaskRepository(database);
+      final created = await repository.create(
+        TaskDraft(
+          title: '周报整理',
+          description: '同步本周数据与风险项',
+          priority: 2,
+          category: TaskCategory.work,
+          dueAt: DateTime(2026, 12, 20, 23, 59),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(database)],
+          child: const MaterialApp(home: TasksPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 列表卡片展示备注摘要
+      expect(find.text('同步本周数据与风险项'), findsOneWidget);
+
+      // 打开编辑弹窗并选择每周重复，不改备注直接保存
+      await tester.tap(find.text('周报整理'));
+      await tester.pumpAndSettle();
+      final weeklyChip = find.widgetWithText(ChoiceChip, '每周');
+      await tester.ensureVisible(weeklyChip);
+      await tester.tap(weeklyChip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.get(created.id);
+      expect(saved.description, '同步本周数据与风险项');
+      expect(saved.repeatRule, 'FREQ=WEEKLY;INTERVAL=1');
+
+      // 再次编辑并清除日期，保存为无截止日期任务
+      await tester.tap(find.text('周报整理'));
+      await tester.pumpAndSettle();
+      final clearDate = find.byTooltip('清除日期');
+      await tester.ensureVisible(clearDate);
+      await tester.tap(clearDate);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+
+      final undated = await repository.get(created.id);
+      expect(undated.dueAt, isNull);
+      expect(undated.repeatRule, isNull);
+    },
+  );
+
+  testWidgets(
+    'tasks page supports search, sort, active filter bar, empty filter state, and collapsible completed group',
+    (tester) async {
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = TaskRepository(database);
+      await repository.create(
+        const TaskDraft(
+          title: '普通待办',
+          priority: 3,
+          category: TaskCategory.life,
+        ),
+      );
+      await repository.create(
+        const TaskDraft(
+          title: '紧急学习任务',
+          description: '包含关键词火箭',
+          priority: 1,
+          category: TaskCategory.study,
+        ),
+      );
+      final doneTask = await repository.create(
+        const TaskDraft(title: '已完成归拢项', category: TaskCategory.work),
+      );
+      await repository.setStatus(doneTask.id, TaskStatus.done);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(database)],
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: const TasksPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 已完成分组可折叠和展开
+      expect(find.text('已完成 (1)'), findsOneWidget);
+      expect(find.text('已完成归拢项'), findsOneWidget);
+      await tester.tap(find.text('已完成 (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('已完成归拢项'), findsNothing);
+
+      // 按优先级排序：P1 排在 P3 之前
+      await tester.tap(find.byTooltip('排序方式'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('按优先级'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('紧急学习任务')).dy,
+        lessThan(tester.getTopLeft(find.text('普通待办')).dy),
+      );
+
+      // 搜索命中备注并支持空筛选提示与一键清空
+      await tester.tap(find.byTooltip('搜索任务'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(SearchBar), '火箭');
+      await tester.pumpAndSettle();
+      expect(find.text('紧急学习任务'), findsOneWidget);
+      expect(find.text('普通待办'), findsNothing);
+
+      await tester.enterText(find.byType(SearchBar), '不存在的关键词xyz');
+      await tester.pumpAndSettle();
+      expect(find.text('没有符合条件的任务'), findsOneWidget);
+      await tester.tap(find.text('清空筛选'));
+      await tester.pumpAndSettle();
+      expect(find.text('普通待办'), findsOneWidget);
+    },
+  );
 }

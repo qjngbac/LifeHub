@@ -24,6 +24,17 @@ class WeatherRepository {
   final String forecastBaseUrl;
   final String airQualityBaseUrl;
 
+  static const Duration _memoryCacheTtl = Duration(minutes: 5);
+  final Map<String, ({DateTime fetchedAt, Future<CurrentWeather> future})>
+      _currentCache = {};
+
+  void clearMemoryCache() => _currentCache.clear();
+
+  void dispose() {
+    _currentCache.clear();
+    _client.close();
+  }
+
   Future<WeatherLocationEntry?> defaultLocation() async {
     final values = await locations();
     if (values.isEmpty) return null;
@@ -205,7 +216,21 @@ class WeatherRepository {
         }
       });
 
-  Future<CurrentWeather> current(WeatherLocationEntry location) async {
+  Future<CurrentWeather> current(WeatherLocationEntry location) {
+    final now = DateTime.now();
+    final cached = _currentCache[location.id];
+    if (cached != null && now.difference(cached.fetchedAt) < _memoryCacheTtl) {
+      return cached.future;
+    }
+    final future = _fetchCurrent(location).catchError((Object error, StackTrace stack) {
+      _currentCache.remove(location.id);
+      Error.throwWithStackTrace(error, stack);
+    });
+    _currentCache[location.id] = (fetchedAt: now, future: future);
+    return future;
+  }
+
+  Future<CurrentWeather> _fetchCurrent(WeatherLocationEntry location) async {
     final today = DateTime.now();
     try {
       final uri = Uri.parse(forecastBaseUrl).replace(queryParameters: {

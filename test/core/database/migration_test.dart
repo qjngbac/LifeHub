@@ -6,6 +6,113 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifehub/core/database/app_database.dart';
 
 void main() {
+  test('SQLite schema 12 preserves finance entries when upgrading to 13',
+      () async {
+    final directory =
+        await Directory.systemTemp.createTemp('lifehub_migrate_finance_');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/legacy.sqlite');
+    final current = AppDatabase.forTesting(NativeDatabase(file));
+    try {
+      await current.customSelect('SELECT 1').get();
+    } finally {
+      await current.close();
+    }
+
+    const entries = [
+      FinanceEntry(
+        id: 'v12-expense',
+        createdAt: 1700000000123,
+        updatedAt: 1710000000456,
+        version: 7,
+        syncState: 2,
+        metadata: '{"offsetMinutes":-330,"origin":"测试"}',
+        direction: 'EXPENSE',
+        amountMinor: 123456,
+        currency: 'HKD',
+        category: 'OTHER',
+        occurredAt: 1699999999789,
+        note: '历史流水备注',
+        sensitive: true,
+        expenseNature: 'NEED',
+        isReimbursable: false,
+      ),
+      FinanceEntry(
+        id: 'v12-deleted',
+        createdAt: 1700000000000,
+        updatedAt: 1720000000000,
+        deletedAt: 1720000000000,
+        version: 4,
+        syncState: 0,
+        metadata: '{}',
+        direction: 'INCOME',
+        amountMinor: -25,
+        currency: 'CNY',
+        category: 'OTHER_INCOME',
+        occurredAt: -86400000,
+        sensitive: false,
+        expenseNature: 'NEED',
+        isReimbursable: false,
+      ),
+    ];
+    final database = AppDatabase.forTesting(NativeDatabase(
+      file,
+      setup: (raw) {
+        // The other table definitions are unchanged since v12. Replace the
+        // finance DDL with its shape from 219717a's generated Drift schema.
+        raw.execute('DROP TABLE finance_accounts');
+        raw.execute('DROP TABLE finance_entries');
+        raw.execute('''
+          CREATE TABLE finance_entries (
+            id TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1,
+            deleted_at INTEGER,
+            sync_state INTEGER NOT NULL DEFAULT 0,
+            metadata TEXT NOT NULL DEFAULT '{}',
+            direction TEXT NOT NULL,
+            amount_minor INTEGER NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'CNY',
+            category TEXT NOT NULL DEFAULT 'OTHER',
+            occurred_at INTEGER NOT NULL,
+            note TEXT,
+            sensitive INTEGER NOT NULL DEFAULT 0 CHECK (sensitive IN (0, 1)),
+            PRIMARY KEY (id)
+          )
+        ''');
+        raw.execute('CREATE INDEX idx_finance_date '
+            'ON finance_entries(occurred_at, direction, category)');
+        for (final row in entries) {
+          raw.execute('''
+            INSERT INTO finance_entries (
+              id, created_at, updated_at, version, deleted_at, sync_state,
+              metadata, direction, amount_minor, currency, category,
+              occurred_at, note, sensitive
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ''', [
+            row.id, row.createdAt, row.updatedAt, row.version, row.deletedAt,
+            row.syncState, row.metadata, row.direction, row.amountMinor,
+            row.currency, row.category, row.occurredAt, row.note,
+            row.sensitive ? 1 : 0,
+          ]);
+        }
+        raw.execute('PRAGMA user_version = 12');
+      },
+    ));
+    addTearDown(database.close);
+
+    expect(await database.select(database.financeEntries).get(),
+        unorderedEquals(entries));
+    expect(await database.select(database.financeAccounts).get(), isEmpty);
+    final indexes =
+        await database.customSelect('PRAGMA index_list(finance_entries)').get();
+    expect(indexes.map((row) => row.read<String>('name')),
+        containsAll(['idx_finance_date', 'idx_finance_account']));
+    final version = await database.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 13);
+  });
+
   for (final version in [10, 11]) {
     test('schema $version rolls back failed DDL and can retry the upgrade',
         () async {

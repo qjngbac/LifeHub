@@ -12,6 +12,7 @@ class FoodNutritionProfile {
     required this.potassium, // mg / 100g
     required this.gi, // GI score
     required this.dietTip,
+    this.isEstimated = false,
   });
 
   final String name;
@@ -22,6 +23,7 @@ class FoodNutritionProfile {
   final double potassium;
   final int gi;
   final String dietTip;
+  final bool isEstimated;
 
   String get giLevel {
     if (gi < 55) return '低 GI (控糖友好)';
@@ -29,11 +31,18 @@ class FoodNutritionProfile {
     return '高 GI (快升糖慎食)';
   }
 
-  Color get giColor {
-    if (gi < 55) return Colors.green.shade700;
-    if (gi <= 69) return Colors.orange.shade800;
-    return Colors.red.shade700;
+  Color giColorFor(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    if (gi < 55) {
+      return isDark ? const Color(0xFF4ADE80) : Colors.green.shade700;
+    }
+    if (gi <= 69) {
+      return isDark ? const Color(0xFFFB923C) : Colors.orange.shade800;
+    }
+    return isDark ? const Color(0xFFF87171) : Colors.red.shade700;
   }
+
+  Color get giColor => giColorFor(Brightness.light);
 
   static const List<FoodNutritionProfile> defaults = [
     FoodNutritionProfile(
@@ -218,11 +227,19 @@ class FoodNutritionProfile {
     ),
   ];
 
+  static double? parseLeadingCalories(String raw) {
+    final match = RegExp(r'\d+(?:\.\d+)?').firstMatch(raw);
+    if (match == null) return null;
+    return double.tryParse(match.group(0)!);
+  }
+
   static FoodNutritionProfile fromItem(dynamic item) {
     if (item is FruitItem) {
-      final matched = defaults.where((p) => item.name.contains(p.name) || p.name.contains(item.name));
+      final matched = defaults.where(
+        (p) => item.name.contains(p.name) || p.name.contains(item.name),
+      );
       if (matched.isNotEmpty) return matched.first;
-      final calNum = double.tryParse(item.calories.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 50.0;
+      final calNum = parseLeadingCalories(item.calories) ?? 50.0;
       return FoodNutritionProfile(
         name: item.name,
         category: '水果',
@@ -231,12 +248,17 @@ class FoodNutritionProfile {
         vitaminC: 15.0,
         potassium: 130.0,
         gi: 40,
-        dietTip: item.precautions.isNotEmpty ? item.precautions : '天然水果营养均衡，建议适量食用。',
+        dietTip: item.precautions.isNotEmpty
+            ? item.precautions
+            : '天然水果营养均衡，建议适量食用。',
+        isEstimated: true,
       );
     } else if (item is VegetableItem) {
-      final matched = defaults.where((p) => item.name.contains(p.name) || p.name.contains(item.name));
+      final matched = defaults.where(
+        (p) => item.name.contains(p.name) || p.name.contains(item.name),
+      );
       if (matched.isNotEmpty) return matched.first;
-      final calNum = double.tryParse(item.calories.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 25.0;
+      final calNum = parseLeadingCalories(item.calories) ?? 25.0;
       return FoodNutritionProfile(
         name: item.name,
         category: '蔬菜',
@@ -245,7 +267,10 @@ class FoodNutritionProfile {
         vitaminC: 25.0,
         potassium: 200.0,
         gi: 15,
-        dietTip: item.cookingAdvice.isNotEmpty ? item.cookingAdvice : '深色蔬菜富含植化素，极低升糖，提倡天天多吃。',
+        dietTip: item.cookingAdvice.isNotEmpty
+            ? item.cookingAdvice
+            : '深色蔬菜富含植化素，极低升糖，提倡天天多吃。',
+        isEstimated: true,
       );
     }
     return defaults.first;
@@ -307,8 +332,9 @@ class _FoodNutritionComparisonSheetState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    final isDark = theme.brightness == Brightness.dark;
     final colorA = colorScheme.primary;
-    final colorB = Colors.deepOrange.shade600;
+    final colorB = isDark ? const Color(0xFFFB923C) : Colors.deepOrange.shade600;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.88,
@@ -419,7 +445,9 @@ class _FoodNutritionComparisonSheetState
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '注：雷达向外延展代表该维度越具优势（热量与GI越低越占优，纤维、维C、钾越高越占优）',
+                      _itemA.isEstimated || _itemB.isEstimated
+                          ? '注：雷达向外延展代表该维度越具优势；标注外品种的纤维/维C/钾/GI 采用同类估算参考值，热量以图鉴实测为准'
+                          : '注：雷达向外延展代表该维度越具优势（热量与GI越低越占优，纤维、维C、钾越高越占优）',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontSize: 10,
@@ -455,8 +483,8 @@ class _FoodNutritionComparisonSheetState
               subtitle: '<55为低GI升糖平稳；≥70为高GI升糖迅猛',
               valA: 'GI ${_itemA.gi} (${_itemA.giLevel})',
               valB: 'GI ${_itemB.gi} (${_itemB.giLevel})',
-              colorA: _itemA.giColor,
-              colorB: _itemB.giColor,
+              colorA: _itemA.giColorFor(theme.brightness),
+              colorB: _itemB.giColorFor(theme.brightness),
               aWins: _itemA.gi < _itemB.gi,
               bWins: _itemB.gi < _itemA.gi,
               winNote: _itemA.gi < _itemB.gi
@@ -633,70 +661,18 @@ class _FoodNutritionComparisonSheetState
     FoodNutritionProfile current,
     ValueChanged<FoodNutritionProfile> onSelected,
   ) {
-    final searchCtrl = TextEditingController();
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final query = searchCtrl.text.trim().toLowerCase();
-            final filtered = query.isEmpty
-                ? _allProfiles
-                : _allProfiles.where((p) => p.name.toLowerCase().contains(query)).toList();
-
-            return DraggableScrollableSheet(
-              initialChildSize: 0.7,
-              minChildSize: 0.4,
-              maxChildSize: 0.9,
-              expand: false,
-              builder: (context, scrollCtrl) {
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: TextField(
-                        controller: searchCtrl,
-                        decoration: InputDecoration(
-                          hintText: '搜索果蔬名称（如：西瓜、苹果、菠菜）',
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.search, size: 20),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onChanged: (_) => setModalState(() {}),
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView.builder(
-                        controller: scrollCtrl,
-                        itemCount: filtered.length,
-                        itemBuilder: (context, i) {
-                          final p = filtered[i];
-                          final isCurrent = p.name == current.name;
-                          return ListTile(
-                            title: Text(p.name,
-                                style: TextStyle(
-                                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal)),
-                            subtitle: Text('热量：${p.calories}kcal | 纤维：${p.dietaryFiber}g | GI：${p.gi}'),
-                            trailing: isCurrent ? const Icon(Icons.check, color: Colors.teal) : null,
-                            onTap: () {
-                              onSelected(p);
-                              Navigator.pop(ctx);
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-        );
-      },
+      builder: (ctx) => _FoodPickerSheet(
+        profiles: _allProfiles,
+        currentName: current.name,
+        onSelected: (p) {
+          onSelected(p);
+          Navigator.pop(ctx);
+        },
+      ),
     );
   }
 
@@ -962,5 +938,97 @@ class _NutritionRadarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _NutritionRadarPainter oldDelegate) {
     return oldDelegate.profileA != profileA || oldDelegate.profileB != profileB;
+  }
+}
+
+class _FoodPickerSheet extends StatefulWidget {
+  const _FoodPickerSheet({
+    required this.profiles,
+    required this.currentName,
+    required this.onSelected,
+  });
+
+  final List<FoodNutritionProfile> profiles;
+  final String currentName;
+  final ValueChanged<FoodNutritionProfile> onSelected;
+
+  @override
+  State<_FoodPickerSheet> createState() => _FoodPickerSheetState();
+}
+
+class _FoodPickerSheetState extends State<_FoodPickerSheet> {
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? widget.profiles
+        : widget.profiles
+            .where((p) => p.name.toLowerCase().contains(query))
+            .toList();
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.7,
+      minChildSize: 0.4,
+      maxChildSize: 0.9,
+      expand: false,
+      builder: (context, scrollCtrl) {
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                controller: _searchCtrl,
+                decoration: InputDecoration(
+                  hintText: '搜索果蔬名称（如：西瓜、苹果、菠菜）',
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollCtrl,
+                itemCount: filtered.length,
+                itemBuilder: (context, i) {
+                  final p = filtered[i];
+                  final isCurrent = p.name == widget.currentName;
+                  return ListTile(
+                    title: Text(
+                      p.name,
+                      style: TextStyle(
+                        fontWeight:
+                            isCurrent ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '热量：${p.calories}kcal | 纤维：${p.dietaryFiber}g | GI：${p.gi}',
+                    ),
+                    trailing: isCurrent
+                        ? Icon(
+                            Icons.check,
+                            color: Theme.of(context).colorScheme.primary,
+                          )
+                        : null,
+                    onTap: () => widget.onSelected(p),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }

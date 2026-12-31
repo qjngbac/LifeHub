@@ -19,7 +19,8 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final repository = MedicationRepository(ref.read(databaseProvider));
+    ref.watch(refreshProvider);
+    final repository = MedicationRepository(ref.watch(databaseProvider));
     return Scaffold(
       appBar: AppBar(title: const Text('本地急救卡')),
       floatingActionButton: FloatingActionButton.extended(
@@ -32,14 +33,36 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
         future: repository.emergencyCard(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('急救卡加载失败，请稍后重试'));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('急救卡加载失败，请稍后重试'),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => setState(() => revision++),
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
-          if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) {
+          if (!snapshot.hasData &&
+              snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
           final value = snapshot.data;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
             children: [
               const _EmergencyNotice(),
               if (value == null || _isEmpty(value))
@@ -106,24 +129,39 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
       if (_clean(value.notes) == null) '备注',
     ];
 
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return [
       // ① 概览：急救时最先要看的三件事
       Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: scheme.error.withValues(alpha: isDark ? 0.12 : 0.06),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: scheme.error.withValues(alpha: isDark ? 0.34 : 0.25),
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
+                  color: scheme.errorContainer.withValues(
+                    alpha: isDark ? 0.65 : 0.9,
+                  ),
+                  borderRadius: BorderRadius.circular(15),
                 ),
+                alignment: Alignment.center,
                 child: Icon(
                   Icons.contact_emergency_outlined,
-                  color: theme.colorScheme.onPrimaryContainer,
+                  color: scheme.onErrorContainer,
+                  size: 24,
                 ),
               ),
               const SizedBox(width: 14),
@@ -134,7 +172,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                     Text(
                       name ?? '未填写姓名',
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -143,7 +181,6 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        // 血型单独做成醒目的块：急救现场最需要一眼看到
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -151,8 +188,8 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                           ),
                           decoration: BoxDecoration(
                             color: blood == null
-                                ? theme.colorScheme.surfaceContainerHighest
-                                : theme.colorScheme.errorContainer,
+                                ? scheme.surfaceContainerHighest
+                                : scheme.errorContainer,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -162,8 +199,8 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                                 Icons.bloodtype_outlined,
                                 size: 14,
                                 color: blood == null
-                                    ? theme.colorScheme.outline
-                                    : theme.colorScheme.onErrorContainer,
+                                    ? scheme.outline
+                                    : scheme.onErrorContainer,
                               ),
                               const SizedBox(width: 4),
                               Text(
@@ -172,8 +209,8 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: blood == null
-                                      ? theme.colorScheme.outline
-                                      : theme.colorScheme.onErrorContainer,
+                                      ? scheme.outline
+                                      : scheme.onErrorContainer,
                                 ),
                               ),
                             ],
@@ -181,7 +218,6 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
                         ),
                         if (value.birthDate != null)
                           MedicationMiniTag(
-                            // 出生年月必须是独立的 Text，方便"复制/朗读"时单独取用
                             text: _formatDate(
                               DateKeys.fromLocalDateKey(value.birthDate!),
                             ),
@@ -291,7 +327,7 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
     final contactName = TextEditingController(text: contact.name);
     final contactPhone = TextEditingController(text: contact.phone);
     final notes = TextEditingController(text: current?.notes);
-    final save = await showDialog<bool>(
+    final route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
@@ -466,28 +502,23 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
         ),
       ),
     );
-    if (save == true) {
-      await repository.saveEmergencyCard(
-        EmergencyCardDraft(
-          name: name.text,
-          birthDate: birthDate,
-          bloodType: blood.text,
-          allergies: allergies.text,
-          conditions: conditions.text,
-          medications: medications.text,
-          emergencyContacts: MedicationRepository.joinEmergencyContact(
-            contactName.text,
-            contactPhone.text,
-          ),
-          notes: notes.text,
-        ),
-      );
-      if (!mounted) return;
-      setState(() => revision++);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('急救卡已保存')),
-      );
-    }
+    final save = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
+    final draft = save == true
+        ? EmergencyCardDraft(
+            name: name.text,
+            birthDate: birthDate,
+            bloodType: blood.text,
+            allergies: allergies.text,
+            conditions: conditions.text,
+            medications: medications.text,
+            emergencyContacts: MedicationRepository.joinEmergencyContact(
+              contactName.text,
+              contactPhone.text,
+            ),
+            notes: notes.text,
+          )
+        : null;
     for (final controller in [
       name,
       birthDateController,
@@ -501,6 +532,13 @@ class _EmergencyCardPageState extends ConsumerState<EmergencyCardPage> {
     ]) {
       controller.dispose();
     }
+    if (draft == null) return;
+    await repository.saveEmergencyCard(draft);
+    if (!mounted) return;
+    setState(() => revision++);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('急救卡已保存')),
+    );
   }
 
   static String _formatDate(DateTime value) =>
@@ -527,8 +565,17 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Card(
+      elevation: 0,
       margin: const EdgeInsets.only(top: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: isDark ? 0.42 : 0.58),
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
@@ -536,12 +583,23 @@ class _SectionCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 18, color: theme.colorScheme.primary),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(
+                      alpha: isDark ? 0.18 : 0.12,
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(icon, size: 17, color: scheme.primary),
+                ),
                 const SizedBox(width: 8),
                 Text(
                   title,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -643,22 +701,33 @@ class _EmergencyNoticeState extends State<_EmergencyNotice> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: isDark ? 0.42 : 0.55),
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: () => setState(() => _expanded = !_expanded),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.info_outline,
-                size: 18,
-                color: theme.colorScheme.primary,
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.info_outline,
+                  size: 17,
+                  color: scheme.primary,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -666,13 +735,16 @@ class _EmergencyNoticeState extends State<_EmergencyNotice> {
                   _text,
                   maxLines: _expanded ? null : 2,
                   overflow: _expanded ? null : TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.48,
+                  ),
                 ),
               ),
               Icon(
                 _expanded ? Icons.expand_less : Icons.expand_more,
                 size: 20,
-                color: theme.colorScheme.outline,
+                color: scheme.outline,
               ),
             ],
           ),
@@ -689,32 +761,50 @@ class _EmptyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 44),
+        padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.contact_emergency_outlined,
-              size: 56,
-              color: theme.colorScheme.outlineVariant,
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: scheme.errorContainer.withValues(
+                  alpha: isDark ? 0.45 : 0.7,
+                ),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.contact_emergency_outlined,
+                size: 32,
+                color: scheme.onErrorContainer,
+              ),
             ),
             const SizedBox(height: 14),
-            Text('还没有急救卡', style: theme.textTheme.titleMedium),
+            Text(
+              '还没有急救卡',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 6),
             Text(
               '填好血型、过敏与紧急联系人，\n紧急时别人可以一眼看到关键信息。',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
+                color: scheme.onSurfaceVariant,
                 height: 1.5,
               ),
             ),
             const SizedBox(height: 16),
             FilledButton.tonalIcon(
               onPressed: onPressed,
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Icons.edit_outlined, size: 18),
               label: const Text('填写急救卡'),
             ),
           ],

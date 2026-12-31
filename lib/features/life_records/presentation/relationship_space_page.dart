@@ -11,6 +11,7 @@ import 'package:lifehub/features/life_records/data/relationship_repository.dart'
 import 'package:lifehub/features/life_records/domain/mood_catalog.dart';
 import 'package:lifehub/features/life_records/presentation/life_month_calendar.dart';
 import 'package:lifehub/features/life_records/presentation/life_record_dialogs.dart';
+import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 
 class RelationshipSpacePage extends ConsumerStatefulWidget {
   const RelationshipSpacePage({super.key});
@@ -22,6 +23,7 @@ class RelationshipSpacePage extends ConsumerStatefulWidget {
 
 class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
   String? selectedRelationshipId;
+  bool _hasActiveProfile = false;
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   DateTime selectedDate = DateTime(
     DateTime.now().year,
@@ -32,7 +34,14 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
 
   @override
   Widget build(BuildContext context) {
-    final database = ref.read(databaseProvider);
+    ref.watch(refreshProvider);
+    final database = ref.watch(databaseProvider);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final now = DateTime.now();
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('关系空间'),
@@ -41,10 +50,10 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
             tooltip: '回到今天',
             icon: const Icon(Icons.today_outlined),
             onPressed: () {
-              final now = DateTime.now();
+              final today = DateTime.now();
               setState(() {
-                month = DateTime(now.year, now.month);
-                selectedDate = DateTime(now.year, now.month, now.day);
+                month = DateTime(today.year, today.month);
+                selectedDate = DateTime(today.year, today.month, today.day);
               });
             },
           ),
@@ -55,13 +64,13 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
           ),
         ],
       ),
-      floatingActionButton: selectedRelationshipId == null
-          ? null
-          : FloatingActionButton.extended(
+      floatingActionButton: _hasActiveProfile
+          ? FloatingActionButton.extended(
               onPressed: () => _chooseAdd(database),
               icon: const Icon(Icons.add),
               label: const Text('记录'),
-            ),
+            )
+          : null,
       body: FutureBuilder<_RelationshipPageData>(
         key: ValueKey(
           '$selectedRelationshipId-${month.year}-${month.month}-$revision',
@@ -69,12 +78,34 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
         future: _load(database),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('加载失败：${snapshot.error}'));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: colorScheme.error,
+                    ),
+                    const SizedBox(height: 10),
+                    Text('加载失败：${snapshot.error}', textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: _refresh,
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final data = snapshot.data!;
+          _syncLoadedSelection(data);
           if (data.profiles.isEmpty) return _empty(database);
           final profile = data.profile!;
           final selectedKey = DateKeys.toLocalDateKey(selectedDate);
@@ -89,150 +120,74 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
           final anniversaries = data.anniversaries
               .where((value) => _occursOn(value, selectedDate))
               .toList();
+
+          final roseAccent =
+              isDark ? const Color(0xFFF472B6) : const Color(0xFFDB2777);
+          final eventAccent =
+              isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
+          final anniAccent =
+              isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
             children: [
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                    width: 1,
+              if (data.profiles.length > 1) ...[
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: data.profiles.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (_, idx) {
+                      final p = data.profiles[idx];
+                      final isSel = p.id == profile.id;
+                      return ChoiceChip(
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                        selected: isSel,
+                        label: Text(
+                          p.nickname?.trim().isNotEmpty == true
+                              ? '${p.name} · ${p.nickname!.trim()}'
+                              : p.name,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        onSelected: (_) => setState(() {
+                          selectedRelationshipId = p.id;
+                          revision++;
+                        }),
+                      );
+                    },
                   ),
                 ),
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.22),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFDDE9),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFFFF80AB).withValues(alpha: 0.3),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: const Icon(Icons.favorite, color: Color(0xFFE91E63), size: 22),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        profile.name,
-                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (profile.nickname?.isNotEmpty == true) ...[
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          profile.nickname!,
-                                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                if (profile.startDate != null) ...[
-                                  const SizedBox(height: 6),
-                                  _companionshipWidget(context, profile.startDate!),
-                                ],
-                              ],
-                            ),
-                          ),
-                          if (data.profiles.length > 1)
-                            PopupMenuButton<String>(
-                              tooltip: '切换档案',
-                              icon: const Icon(Icons.swap_horiz_rounded),
-                              onSelected: (id) => setState(() {
-                                selectedRelationshipId = id;
-                                revision++;
-                              }),
-                              itemBuilder: (_) => [
-                                for (final p in data.profiles)
-                                  PopupMenuItem(
-                                    value: p.id,
-                                    child: Row(
-                                      children: [
-                                        if (p.id == profile.id)
-                                          const Icon(Icons.check, size: 16, color: Colors.pink)
-                                        else
-                                          const SizedBox(width: 16),
-                                        const SizedBox(width: 8),
-                                        Text(p.nickname?.isNotEmpty == true
-                                            ? '${p.name} (${p.nickname})'
-                                            : p.name),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          PopupMenuButton<String>(
-                            onSelected: (action) {
-                              if (action == 'edit') {
-                                _editProfile(database, profile);
-                              } else {
-                                _archiveProfile(database, profile);
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('修改档案')),
-                              PopupMenuItem(value: 'archive', child: Text('归档档案')),
-                            ],
-                          ),
-                        ],
-                      ),
-                      if (_cycleCareBanner(context, database, data.cycles) != null) ...[
-                        const SizedBox(height: 10),
-                        _cycleCareBanner(context, database, data.cycles)!,
-                      ],
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 8),
+              ],
+              _buildProfileCard(
+                context,
+                theme,
+                colorScheme,
+                isDark,
+                roseAccent,
+                database,
+                profile,
+                data.allCycles,
+                now,
               ),
-              Row(children: [
-                IconButton(
-                  onPressed: () => _setMonth(-1),
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: _chooseDate,
-                    child: Text(
-                      '${month.year}年${month.month}月',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _setMonth(1),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ]),
+              const SizedBox(height: 10),
+              _MonthSelectorBar(
+                month: month,
+                showReturnCurrentMonth: !isCurrentMonth,
+                onReturnCurrentMonth: () {
+                  final today = DateTime.now();
+                  setState(() {
+                    month = DateTime(today.year, today.month);
+                    selectedDate = DateTime(today.year, today.month, today.day);
+                  });
+                },
+                onPrevious: () => _setMonth(-1),
+                onNext: () => _setMonth(1),
+                onPickDate: _chooseDate,
+              ),
+              const SizedBox(height: 8),
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onHorizontalDragEnd: (details) {
@@ -244,11 +199,22 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                   }
                 },
                 child: Card(
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(
+                        alpha: isDark ? 0.45 : 0.6,
+                      ),
+                    ),
+                  ),
                   child: Padding(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
                     child: LifeMonthCalendar(
                       month: month,
                       selectedDate: selectedDate,
+                      showLegend: true,
                       onSelected: (value) => setState(() {
                         selectedDate = value;
                         if (value.year != month.year ||
@@ -276,210 +242,199 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
                 padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
                 child: Row(
                   children: [
-                    const Icon(Icons.event_note_outlined, size: 18),
+                    Icon(
+                      Icons.event_note_outlined,
+                      size: 18,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(width: 6),
-                    Text(
-                      '${selectedDate.month}月${selectedDate.day}日 · 共同记录',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                    Expanded(
+                      child: Text(
+                        _selectedDayTitle(selectedDate, now),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    width: 0.8,
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            mood == null ? '😶' : MoodCatalog.emoji(mood.moodCode),
-                            style: const TextStyle(fontSize: 28),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  mood == null
-                                      ? '对方心情（暂未记录）'
-                                      : '${MoodCatalog.label(mood.moodCode)} · 强度 ${mood.intensity}/5',
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                ),
-                                if (mood?.note?.isNotEmpty == true) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    mood!.note!,
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                            onPressed: () => _recordMood(database, profile.id, mood),
-                            icon: Icon(mood == null ? Icons.edit_note : Icons.edit, size: 16),
-                            label: Text(mood == null ? '写备注' : '修改'),
-                          ),
-                        ],
-                      ),
-                      if (mood == null) ...[
-                        const SizedBox(height: 8),
-                        const Divider(height: 1),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            for (final opt in [
-                              MoodCatalog.values.firstWhere((o) => o.code == MoodCatalog.happy),
-                              MoodCatalog.values.firstWhere((o) => o.code == MoodCatalog.calm),
-                              MoodCatalog.values.firstWhere((o) => o.code == MoodCatalog.hopeful),
-                              MoodCatalog.values.firstWhere((o) => o.code == MoodCatalog.tired),
-                              MoodCatalog.values.firstWhere((o) => o.code == MoodCatalog.sad),
-                            ])
-                              InkWell(
-                                borderRadius: BorderRadius.circular(20),
-                                onTap: () => _quickSaveMood(database, profile.id, opt.code),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  child: Column(
-                                    children: [
-                                      Text(opt.emoji, style: const TextStyle(fontSize: 22)),
-                                      const SizedBox(height: 2),
-                                      Text(opt.label, style: const TextStyle(fontSize: 10)),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+              _buildMoodCard(
+                context,
+                theme,
+                colorScheme,
+                isDark,
+                database,
+                profile.id,
+                mood,
               ),
               if (cycles.isNotEmpty)
                 Card(
                   elevation: 0,
-                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  margin: const EdgeInsets.only(top: 8),
+                  color: roseAccent.withValues(alpha: isDark ? 0.14 : 0.12),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     side: BorderSide(
-                      color: const Color(0xFFFF80AB).withValues(alpha: 0.25),
-                      width: 0.8,
+                      color: roseAccent.withValues(
+                        alpha: isDark ? 0.36 : 0.42,
+                      ),
                     ),
                   ),
-                  color: const Color(0xFFFFF0F5),
                   child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFFFD8E6),
-                      child: Icon(Icons.water_drop_outlined, color: Color(0xFFE91E63)),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: roseAccent.withValues(
+                          alpha: isDark ? 0.22 : 0.18,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.water_drop_outlined,
+                        color: roseAccent,
+                        size: 20,
+                      ),
                     ),
                     title: const Text(
                       '生理期记录',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: const Text('当天在手动记录的生理周期范围内'),
+                    subtitle: Text(_cycleSubtitle(cycles.first)),
                     trailing: PopupMenuButton<String>(
-                      onSelected: (_) => _deleteCycle(database, cycles.first),
-                      itemBuilder: (_) => const [
+                      onSelected: (action) async {
+                        if (action == 'edit') {
+                          await _editCycle(database, profile.id, cycles.first);
+                        } else if (action == 'delete') {
+                          await _deleteCycle(database, cycles.first);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Text('编辑 / 补结束日'),
+                        ),
                         PopupMenuItem(
                           value: 'delete',
-                          child: Text('删除', style: TextStyle(color: Colors.red)),
+                          child: Text(
+                            '删除',
+                            style: TextStyle(color: colorScheme.error),
+                          ),
                         ),
                       ],
                     ),
+                    onTap: () => _editCycle(database, profile.id, cycles.first),
                   ),
                 ),
-              ...events.map((value) => Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
-                        width: 0.8,
+              ...events.map(
+                (value) => Card(
+                  elevation: 0,
+                  margin: const EdgeInsets.only(top: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(
+                        alpha: isDark ? 0.45 : 0.6,
                       ),
                     ),
-                    child: ListTile(
-                      leading: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCE9FF),
-                          borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: eventAccent.withValues(
+                          alpha: isDark ? 0.18 : 0.13,
                         ),
-                        child: const Icon(Icons.auto_stories_outlined, color: Color(0xFF1976D2), size: 20),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      title: Text(
-                        value.title,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.auto_stories_outlined,
+                        color: eventAccent,
+                        size: 20,
                       ),
-                      subtitle: Text(value.note ?? '共同事件'),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (action) {
-                          if (action == 'edit') {
-                            _editEvent(database, profile.id, value);
-                          } else {
-                            _deleteEvent(database, value);
-                          }
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('修改')),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text('删除', style: TextStyle(color: Colors.red)),
+                    ),
+                    title: Text(
+                      value.title,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(_eventSubtitle(value)),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (action) {
+                        if (action == 'edit') {
+                          _editEvent(database, profile.id, value);
+                        } else {
+                          _deleteEvent(database, value);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(value: 'edit', child: Text('修改')),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            '删除',
+                            style: TextStyle(color: colorScheme.error),
                           ),
-                        ],
-                      ),
-                      onTap: () => _editEvent(database, profile.id, value),
-                    ),
-                  )),
-              ...anniversaries.map((value) => Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: const Color(0xFFFFB300).withValues(alpha: 0.3),
-                        width: 0.8,
-                      ),
-                    ),
-                    color: const Color(0xFFFFFDF5),
-                    child: ListTile(
-                      leading: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFEDBF),
-                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.celebration_outlined, color: Color(0xFFF57F17), size: 20),
-                      ),
-                      title: Text(
-                        value.title,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(value.repeatYearly ? '每年重复纪念' : '重要日期记录'),
+                      ],
                     ),
-                  )),
+                    onTap: () => _editEvent(database, profile.id, value),
+                  ),
+                ),
+              ),
+              ...anniversaries.map(
+                (value) => Card(
+                  elevation: 0,
+                  margin: const EdgeInsets.only(top: 8),
+                  color: anniAccent.withValues(alpha: isDark ? 0.12 : 0.10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: anniAccent.withValues(
+                        alpha: isDark ? 0.36 : 0.42,
+                      ),
+                    ),
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: anniAccent.withValues(
+                          alpha: isDark ? 0.22 : 0.18,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.celebration_outlined,
+                        color: anniAccent,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      value.title,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(value.repeatYearly ? '每年重复纪念' : '重要日期记录'),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -487,30 +442,356 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
     );
   }
 
-  Widget _empty(AppDatabase database) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.favorite_outline, size: 64),
-            const SizedBox(height: 16),
-            Text(
-              '先建立一个关系档案，再记录每天的心情与共同事件',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () => _editProfile(database, null),
-              icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('建立关系档案'),
-            ),
-          ]),
+  Widget _buildProfileCard(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme colorScheme,
+    bool isDark,
+    Color roseAccent,
+    AppDatabase database,
+    RelationshipProfileEntry profile,
+    List<CycleRecordEntry> allCycles,
+    DateTime now,
+  ) {
+    final careBanner = _cycleCareBanner(
+      context,
+      database,
+      allCycles,
+      roseAccent,
+      isDark,
+    );
+    final birthdayText = profile.birthday == null
+        ? null
+        : _birthdayCountdownText(profile.birthday!, now);
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: roseAccent.withValues(alpha: isDark ? 0.34 : 0.28),
         ),
+      ),
+      color: roseAccent.withValues(alpha: isDark ? 0.12 : 0.08),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: roseAccent.withValues(alpha: isDark ? 0.22 : 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: roseAccent.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(Icons.favorite, color: roseAccent, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            profile.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (profile.nickname?.trim().isNotEmpty == true)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.8),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                profile.nickname!.trim(),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (profile.startDate != null) ...[
+                        const SizedBox(height: 6),
+                        _companionshipWidget(
+                          context,
+                          profile.startDate!,
+                          roseAccent,
+                          isDark,
+                        ),
+                      ],
+                      if (birthdayText != null) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.cake_outlined,
+                                size: 14,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                birthdayText,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: '档案操作',
+                  onSelected: (action) {
+                    if (action == 'edit') {
+                      _editProfile(database, profile);
+                    } else {
+                      _archiveProfile(database, profile);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('修改档案')),
+                    PopupMenuItem(value: 'archive', child: Text('归档档案')),
+                  ],
+                ),
+              ],
+            ),
+            if (careBanner != null) ...[
+              const SizedBox(height: 10),
+              careBanner,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMoodCard(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme colorScheme,
+    bool isDark,
+    AppDatabase database,
+    String relationshipId,
+    MoodLogEntry? mood,
+  ) {
+    const quickCodes = [
+      MoodCatalog.happy,
+      MoodCatalog.calm,
+      MoodCatalog.hopeful,
+      MoodCatalog.tired,
+      MoodCatalog.sad,
+    ];
+    final cardBg = mood == null
+        ? colorScheme.surface
+        : MoodCatalog.color(mood.moodCode).withValues(
+            alpha: isDark ? 0.16 : 0.22,
+          );
+    final borderColor = mood == null
+        ? colorScheme.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.6)
+        : MoodCatalog.color(mood.moodCode).withValues(
+            alpha: isDark ? 0.45 : 0.65,
+          );
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: borderColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  mood == null ? '😶' : MoodCatalog.emoji(mood.moodCode),
+                  style: const TextStyle(fontSize: 28),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        mood == null
+                            ? '对方心情（暂未记录）'
+                            : '${MoodCatalog.label(mood.moodCode)} · 强度 ${mood.intensity}/5',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (mood?.note?.trim().isNotEmpty == true) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          mood!.note!.trim(),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () => _recordMood(database, relationshipId, mood),
+                  icon: Icon(
+                    mood == null ? Icons.edit_note : Icons.edit,
+                    size: 16,
+                  ),
+                  label: Text(
+                    mood == null ? '写备注' : '修改',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                if (mood != null)
+                  IconButton(
+                    tooltip: '删除心情',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: colorScheme.error,
+                    ),
+                    onPressed: () async {
+                      final ok = await _confirm('删除这条心情记录？', '删除');
+                      if (!ok) return;
+                      await MoodRepository(database).delete(mood.id);
+                      _refresh();
+                    },
+                  ),
+              ],
+            ),
+            if (mood == null) ...[
+              const SizedBox(height: 8),
+              Divider(
+                height: 1,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (var i = 0; i < quickCodes.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: Builder(
+                        builder: (_) {
+                          final opt = MoodCatalog.option(quickCodes[i]);
+                          return InkWell(
+                            key: ValueKey('rel-quick-mood-${opt.code}'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () =>
+                                _quickSaveMood(database, relationshipId, opt),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 6,
+                                horizontal: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: opt.color.withValues(
+                                  alpha: isDark ? 0.16 : 0.22,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    opt.emoji,
+                                    style: const TextStyle(fontSize: 20),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    opt.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _empty(AppDatabase database) => ActionableEmptyState(
+        icon: Icons.favorite_outline,
+        title: '还没有关系档案',
+        message: '先建立一个关系档案，再记录每天的心情、共同事件、生理周期与纪念日。',
+        actionLabel: '建立关系档案',
+        onAction: () => _editProfile(database, null),
       );
+
+  void _syncLoadedSelection(_RelationshipPageData data) {
+    final nextHasProfile = data.profiles.isNotEmpty && data.profile != null;
+    final nextId = data.profile?.id;
+    if (_hasActiveProfile != nextHasProfile || selectedRelationshipId != nextId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _hasActiveProfile = nextHasProfile;
+          selectedRelationshipId = nextId;
+        });
+      });
+    }
+  }
 
   Future<_RelationshipPageData> _load(AppDatabase database) async {
     final profiles = await RelationshipRepository(database).list();
-    if (profiles.isEmpty) return const _RelationshipPageData(profiles: []);
+    if (profiles.isEmpty) {
+      return const _RelationshipPageData(profiles: []);
+    }
     var profile = profiles.first;
     if (selectedRelationshipId != null) {
       profile = profiles
@@ -518,25 +799,33 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
               .firstOrNull ??
           profiles.first;
     }
-    selectedRelationshipId = profile.id;
     final first = DateTime(month.year, month.month);
     // 覆盖 42 格日历网格的完整起止时间，让跨月溢出的前后月日期也能完整显示心情与事件
     final gridStart = first.subtract(Duration(days: first.weekday - 1));
     final gridEnd = gridStart.add(const Duration(days: 41));
+    final cycleRepo = CycleRepository(database);
     final moods = await MoodRepository(database)
         .listRange(gridStart, gridEnd, relationshipId: profile.id);
     final events = await LifeEventRepository(database)
         .listRange(gridStart, gridEnd, relationshipId: profile.id);
-    final cycles = await CycleRepository(database).forMonth(profile.id, month);
+    final cycles = await cycleRepo.forRange(profile.id, gridStart, gridEnd);
+    final allCycles = await cycleRepo.listForRelationship(profile.id);
     final anniversaries =
         await AnniversaryRepository(database).list(relationshipId: profile.id);
-    final cycleRepository = CycleRepository(database);
     final cycleKeys = <int>{};
     for (var date = gridStart;
         !date.isAfter(gridEnd);
         date = date.add(const Duration(days: 1))) {
-      if (cycles.any((value) => cycleRepository.containsDate(value, date))) {
+      if (cycles.any((value) => cycleRepo.containsDate(value, date))) {
         cycleKeys.add(DateKeys.toLocalDateKey(date));
+      }
+    }
+    final annivKeys = <int>{};
+    for (var date = gridStart;
+        !date.isAfter(gridEnd);
+        date = date.add(const Duration(days: 1))) {
+      if (anniversaries.any((value) => _occursOn(value, date))) {
+        annivKeys.add(DateKeys.toLocalDateKey(date));
       }
     }
     return _RelationshipPageData(
@@ -545,12 +834,10 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
       moods: {for (final value in moods) value.localDate: value},
       events: events,
       cycles: cycles,
+      allCycles: allCycles,
       anniversaries: anniversaries,
       cycleDateKeys: cycleKeys,
-      anniversaryDateKeys: {
-        for (final value in anniversaries)
-          if (_monthDateKey(value, month) case final int key) key,
-      },
+      anniversaryDateKeys: annivKeys,
     );
   }
 
@@ -562,28 +849,31 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text('记录 ${selectedDate.month}月${selectedDate.day}日'),
-        content: const Column(mainAxisSize: MainAxisSize.min, children: [
-          _AddTile(
-            icon: Icons.emoji_emotions_outlined,
-            title: '心情',
-            value: 'mood',
-          ),
-          _AddTile(
-            icon: Icons.auto_stories_outlined,
-            title: '共同事件',
-            value: 'event',
-          ),
-          _AddTile(
-            icon: Icons.water_drop_outlined,
-            title: '生理期日期',
-            value: 'cycle',
-          ),
-          _AddTile(
-            icon: Icons.celebration_outlined,
-            title: '纪念日',
-            value: 'anniversary',
-          ),
-        ]),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _AddTile(
+              icon: Icons.emoji_emotions_outlined,
+              title: '心情',
+              value: 'mood',
+            ),
+            _AddTile(
+              icon: Icons.auto_stories_outlined,
+              title: '共同事件',
+              value: 'event',
+            ),
+            _AddTile(
+              icon: Icons.water_drop_outlined,
+              title: '生理期日期',
+              value: 'cycle',
+            ),
+            _AddTile(
+              icon: Icons.celebration_outlined,
+              title: '纪念日',
+              value: 'anniversary',
+            ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -641,15 +931,24 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
   Future<void> _quickSaveMood(
     AppDatabase database,
     String relationshipId,
-    String moodCode,
+    MoodOption option,
   ) async {
-    await MoodRepository(database).save(MoodDraft(
-      date: selectedDate,
-      moodCode: moodCode,
-      intensity: 3,
-      relationshipId: relationshipId,
-    ));
+    await MoodRepository(database).save(
+      MoodDraft(
+        date: selectedDate,
+        moodCode: option.code,
+        intensity: 3,
+        relationshipId: relationshipId,
+      ),
+    );
     _refresh();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('已记录对方心情为 ${option.emoji} ${option.label}'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _editEvent(
@@ -668,6 +967,22 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
     current == null
         ? await repository.create(draft)
         : await repository.update(current.id, draft);
+    _refresh();
+  }
+
+  Future<void> _editCycle(
+    AppDatabase database,
+    String relationshipId,
+    CycleRecordEntry current,
+  ) async {
+    final draft = await showCycleDialog(
+      context,
+      relationshipId: relationshipId,
+      selectedDate: selectedDate,
+      current: current,
+    );
+    if (draft == null) return;
+    await CycleRepository(database).update(current.id, draft);
     _refresh();
   }
 
@@ -703,34 +1018,43 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
   }
 
   Future<void> _deleteCycle(
-      AppDatabase database, CycleRecordEntry value) async {
+    AppDatabase database,
+    CycleRecordEntry value,
+  ) async {
     if (!await _confirm('删除这段生理期记录？', '删除')) return;
     await CycleRepository(database).delete(value.id);
     _refresh();
   }
 
-  Future<bool> _confirm(String title, String action) async =>
-      await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              style: action == '删除'
-                  ? FilledButton.styleFrom(backgroundColor: Colors.red)
-                  : null,
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(action),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+  Future<bool> _confirm(String title, String action) async {
+    final isDelete = action == '删除';
+    final errorColor = Theme.of(context).colorScheme.error;
+    final onErrorColor = Theme.of(context).colorScheme.onError;
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                style: isDelete
+                    ? FilledButton.styleFrom(
+                        backgroundColor: errorColor,
+                        foregroundColor: onErrorColor,
+                      )
+                    : null,
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(action),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
 
   void _setMonth(int offset) => setState(() {
         month = DateTime(month.year, month.month + offset);
@@ -765,6 +1089,7 @@ class _RelationshipPageData {
     this.moods = const {},
     this.events = const [],
     this.cycles = const [],
+    this.allCycles = const [],
     this.anniversaries = const [],
     this.cycleDateKeys = const {},
     this.anniversaryDateKeys = const {},
@@ -775,9 +1100,93 @@ class _RelationshipPageData {
   final Map<int, MoodLogEntry> moods;
   final List<LifeEventEntry> events;
   final List<CycleRecordEntry> cycles;
+  final List<CycleRecordEntry> allCycles;
   final List<AnniversaryEntry> anniversaries;
   final Set<int> cycleDateKeys;
   final Set<int> anniversaryDateKeys;
+}
+
+class _MonthSelectorBar extends StatelessWidget {
+  const _MonthSelectorBar({
+    required this.month,
+    required this.showReturnCurrentMonth,
+    required this.onReturnCurrentMonth,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onPickDate,
+  });
+
+  final DateTime month;
+  final bool showReturnCurrentMonth;
+  final VoidCallback onReturnCurrentMonth;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback onPickDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: '上个月',
+            visualDensity: VisualDensity.compact,
+            onPressed: onPrevious,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: onPickDate,
+                    child: Text(
+                      '${month.year}年${month.month}月',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                  if (showReturnCurrentMonth) ...[
+                    const SizedBox(width: 6),
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      label: const Text('回本月', style: TextStyle(fontSize: 11)),
+                      onPressed: onReturnCurrentMonth,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '下个月',
+            visualDensity: VisualDensity.compact,
+            onPressed: onNext,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AddTile extends StatelessWidget {
@@ -800,6 +1209,57 @@ class _AddTile extends StatelessWidget {
       );
 }
 
+String _selectedDayTitle(DateTime date, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final yesterday = today.subtract(const Duration(days: 1));
+  const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  final suffix = date == today
+      ? ' · 今天'
+      : (date == yesterday ? ' · 昨天' : ' · ${weekDays[date.weekday - 1]}');
+  return '${date.month}月${date.day}日$suffix · 共同记录';
+}
+
+String _eventSubtitle(LifeEventEntry value) {
+  final parts = <String>[];
+  if (value.timeMinutes != null) {
+    parts.add(
+      '${(value.timeMinutes! ~/ 60).toString().padLeft(2, '0')}:'
+      '${(value.timeMinutes! % 60).toString().padLeft(2, '0')}',
+    );
+  }
+  if (value.note?.trim().isNotEmpty == true) parts.add(value.note!.trim());
+  return parts.isEmpty ? '共同事件' : parts.join(' · ');
+}
+
+String _cycleSubtitle(CycleRecordEntry cycle) {
+  final start = DateKeys.fromLocalDateKey(cycle.startDate);
+  final startLabel = '${start.month}/${start.day}';
+  if (cycle.endDate == null) {
+    return '$startLabel 起 · 进行中（可点按补录结束日）';
+  }
+  final end = DateKeys.fromLocalDateKey(cycle.endDate!);
+  final endLabel = '${end.month}/${end.day}';
+  final note = cycle.note?.trim().isNotEmpty == true ? ' · ${cycle.note!.trim()}' : '';
+  return '$startLabel – $endLabel$note';
+}
+
+String _birthdayCountdownText(int birthdayKey, DateTime now) {
+  final source = DateKeys.fromLocalDateKey(birthdayKey);
+  final today = DateTime(now.year, now.month, now.day);
+  final dayThisYear =
+      source.day.clamp(1, DateTime(today.year, source.month + 1, 0).day);
+  var next = DateTime(today.year, source.month, dayThisYear);
+  if (next.isBefore(today)) {
+    final dayNextYear =
+        source.day.clamp(1, DateTime(today.year + 1, source.month + 1, 0).day);
+    next = DateTime(today.year + 1, source.month, dayNextYear);
+  }
+  final diff = next.difference(today).inDays;
+  final dateText = '${source.month}月${source.day}日';
+  if (diff == 0) return '生日 $dateText · 就是今天';
+  return '生日 $dateText · 还有 $diff 天';
+}
+
 int _daysTogether(int startKey) {
   final start = DateKeys.fromLocalDateKey(startKey);
   final now = DateTime.now();
@@ -807,25 +1267,15 @@ int _daysTogether(int startKey) {
   return today.difference(start).inDays + 1;
 }
 
-bool _occursOn(AnniversaryEntry value, DateTime date) {
-  final source = DateKeys.fromLocalDateKey(value.date);
-  if (!value.repeatYearly) return value.date == DateKeys.toLocalDateKey(date);
-  final day = source.day.clamp(1, DateTime(date.year, source.month + 1, 0).day);
-  return source.month == date.month && day == date.day;
-}
+bool _occursOn(AnniversaryEntry value, DateTime date) =>
+    AnniversaryRepository.occursOn(value, date);
 
-int? _monthDateKey(AnniversaryEntry value, DateTime month) {
-  final source = DateKeys.fromLocalDateKey(value.date);
-  if (!value.repeatYearly &&
-      (source.year != month.year || source.month != month.month)) {
-    return null;
-  }
-  if (source.month != month.month) return null;
-  final day = source.day.clamp(1, DateTime(month.year, month.month + 1, 0).day);
-  return DateKeys.toLocalDateKey(DateTime(month.year, month.month, day));
-}
-
-Widget _companionshipWidget(BuildContext context, int startDateKey) {
+Widget _companionshipWidget(
+  BuildContext context,
+  int startDateKey,
+  Color roseAccent,
+  bool isDark,
+) {
   final days = _daysTogether(startDateKey);
   const milestones = [
     100,
@@ -857,22 +1307,22 @@ Widget _companionshipWidget(BuildContext context, int startDateKey) {
       Text(
         '已经相伴 $days 天',
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
             ),
       ),
       if (nextMilestone != null)
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFDDE9),
+            color: roseAccent.withValues(alpha: isDark ? 0.22 : 0.15),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             '距 $nextMilestone 天还有 ${nextMilestone - days} 天',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: Color(0xFFC2185B),
-              fontWeight: FontWeight.w600,
+              color: roseAccent,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -884,6 +1334,8 @@ Widget? _cycleCareBanner(
   BuildContext context,
   AppDatabase database,
   List<CycleRecordEntry> cycles,
+  Color roseAccent,
+  bool isDark,
 ) {
   if (cycles.isEmpty) return null;
   final now = DateTime.now();
@@ -892,20 +1344,23 @@ Widget? _cycleCareBanner(
   final inCycle = cycles.any((c) => repo.containsDate(c, today));
   if (inCycle) {
     return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFEBF1),
-        borderRadius: BorderRadius.circular(8),
+        color: roseAccent.withValues(alpha: isDark ? 0.20 : 0.14),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.water_drop, size: 16, color: Color(0xFFE91E63)),
-          SizedBox(width: 6),
+          Icon(Icons.water_drop, size: 16, color: roseAccent),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(
               '当前处于生理周期关怀期，请多给予温暖与陪伴',
-              style: TextStyle(fontSize: 12, color: Color(0xFFC2185B)),
+              style: TextStyle(
+                fontSize: 12,
+                color: roseAccent,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -922,20 +1377,23 @@ Widget? _cycleCareBanner(
     final diff = estimatedNext.difference(today).inDays;
     if (diff <= 7) {
       return Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF0F5),
-          borderRadius: BorderRadius.circular(8),
+          color: roseAccent.withValues(alpha: isDark ? 0.16 : 0.12),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           children: [
-            const Icon(Icons.favorite, size: 16, color: Color(0xFFE91E63)),
+            Icon(Icons.favorite, size: 16, color: roseAccent),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 '预计生理期约 $diff 天后到来，多准备温水、避免受凉哦',
-                style: const TextStyle(fontSize: 12, color: Color(0xFFC2185B)),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: roseAccent,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],

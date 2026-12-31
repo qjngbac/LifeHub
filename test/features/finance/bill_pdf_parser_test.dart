@@ -1,13 +1,13 @@
 import 'dart:io';
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifehub/features/finance/application/bill_csv_parser.dart';
 import 'package:lifehub/features/finance/application/pdf_bill_parser.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 void main() {
-  const samplePdfPath =
-      r'd:\appDate\xwechat_files\wxid_1sqa6hldufdr22_e47c\msg\file\2026-10\招商银行交易流水(申请时间2026年10月07日15时17分45秒).pdf';
-
   group('PdfBillParser unit tests', () {
     test('identifies PDF signature', () {
       expect(PdfBillParser.isPdf([0x25, 0x50, 0x44, 0x46]), isTrue);
@@ -106,46 +106,63 @@ CNY
       expect(item6.amountMinor, 3);
     });
 
-    final realPdfFile = File(samplePdfPath);
-    if (realPdfFile.existsSync()) {
-      test('parses real 招商银行交易流水 PDF accurately', () async {
-        final bytes = await realPdfFile.readAsBytes();
-        final items = BillCsvParser.parseBytes(bytes, fileName: realPdfFile.path);
+    test('extracts synthetic bank statement transactions from PDF bytes', () {
+      final document = PdfDocument();
+      addTearDown(document.dispose);
+      final page = document.pages.add();
+      final font = PdfStandardFont(PdfFontFamily.helvetica, 12);
+      const lines = [
+        'China Merchants Bank',
+        '2026-09-15',
+        'CNY',
+        '-12.34',
+        '87.66',
+        'Debit',
+        'Sample store',
+        '2026-09-16',
+        'CNY',
+        '0.03',
+        '87.69',
+        'Interest',
+        'Sample bank',
+      ];
+      for (var i = 0; i < lines.length; i++) {
+        page.graphics.drawString(
+          lines[i],
+          font,
+          bounds: Rect.fromLTWH(0, i * 18, 300, 16),
+        );
+      }
+      final items = BillCsvParser.parseBytes(
+        document.saveSync(),
+        fileName: 'synthetic_statement.pdf',
+      );
+      expect(items, hasLength(2));
+      expect(items.map((item) => item.sourceType),
+          everyElement(BillSourceType.bank));
+      expect(items.first.transactionTime, DateTime(2026, 9, 15));
+      expect(items.first.direction, FinanceDirection.expense);
+      expect(items.first.amountMinor, 1234);
+      expect(items.first.counterparty, 'Sample store');
+      expect(items.last.direction, FinanceDirection.income);
+      expect(items.last.amountMinor, 3);
+      expect(items.last.counterparty, 'Sample bank');
+    });
 
-        expect(items.isNotEmpty, isTrue);
-        expect(items.length, 31);
-
-        // Verify that all items where counterparty is 李小辉 are TRANSFER
-        final liItems = items.where((i) => i.counterparty == '李小辉').toList();
-        expect(liItems.length, 8);
-        for (final item in liItems) {
-          expect(item.direction, FinanceDirection.transfer,
-              reason: '李小辉流水必须为转账: ${item.description} ${item.amountMinor}');
-          expect(item.category, 'TRANSFER');
-        }
-
-        // Verify normal expenses
-        final foodItem = items.firstWhere(
-            (i) => i.counterparty.contains('上海拉扎斯信息科技有限公司'));
-        expect(foodItem.direction, FinanceDirection.expense);
-        expect(foodItem.category, 'FOOD');
-
-        final schoolItem =
-            items.firstWhere((i) => i.counterparty.contains('昆明理工大学'));
-        expect(schoolItem.direction, FinanceDirection.expense);
-        expect(schoolItem.category, 'EDUCATION');
-
-        final chatGptItem = items.firstWhere(
-            (i) => i.counterparty.contains('CHATGPT'));
-        expect(chatGptItem.direction, FinanceDirection.expense);
-
-        // Verify income
-        final interestItem =
-            items.firstWhere((i) => i.description.contains('账户结息'));
-        expect(interestItem.direction, FinanceDirection.income);
-        expect(interestItem.category, 'INVESTMENT_INCOME');
-        expect(interestItem.amountMinor, 3);
-      });
-    }
+    final path = Platform.environment['LIFEHUB_TEST_BANK_PDF'];
+    final sample = path == null || path.isEmpty ? null : File(path);
+    test(
+      'parses an optional de-identified bank PDF',
+      () async {
+        final bytes = await sample!.readAsBytes();
+        final items = BillCsvParser.parseBytes(bytes, fileName: 'statement.pdf');
+        expect(items, isNotEmpty);
+        expect(items.map((item) => item.sourceType),
+            everyElement(BillSourceType.bank));
+      },
+      skip: sample?.existsSync() == true
+          ? false
+          : 'Set LIFEHUB_TEST_BANK_PDF to an existing de-identified fixture.',
+    );
   });
 }

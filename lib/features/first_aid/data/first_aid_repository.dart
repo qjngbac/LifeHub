@@ -39,16 +39,14 @@ class FirstAidRepository {
 
   /// 同步过滤：页面在已加载的知识库上直接筛，避免每次重建都造一个新 Future。
   ///
-  /// 覆盖条目正文 + **场景名 / 适用子环境 / 条目编号**：
-  /// 此前只搜正文字段，用户搜"洪水""地震""雷暴"这类词时，只能命中正文里
-  /// 恰好出现该词的条目，"灾害环境"场景下其余条目全都看不到。
+  /// 覆盖条目正文 + **场景名 / 适用子环境 / 条目编号**，并按风险等级优先、场景顺序与编号排序。
   static List<FirstAidItem> filter(
     FirstAidKnowledge knowledge, {
     String query = '',
     FirstAidRisk? risk,
   }) {
     final term = query.trim().toLowerCase();
-    return knowledge.items.where((item) {
+    final filtered = knowledge.items.where((item) {
       if (risk != null && item.risk != risk) return false;
       if (term.isEmpty) return true;
       if (item.matches(query)) return true;
@@ -58,6 +56,16 @@ class FirstAidRepository {
           scene.subEnvironments.toLowerCase().contains(term) ||
           item.number.toString().contains(term);
     }).toList();
+    filtered.sort((a, b) {
+      final byRisk = a.risk.index.compareTo(b.risk.index);
+      if (byRisk != 0) return byRisk;
+      final byScene = knowledge
+          .sceneRank(a.sceneId)
+          .compareTo(knowledge.sceneRank(b.sceneId));
+      if (byScene != 0) return byScene;
+      return a.number.compareTo(b.number);
+    });
+    return filtered;
   }
 
   Future<List<FirstAidItem>> search(String query) async =>

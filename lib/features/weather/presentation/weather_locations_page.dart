@@ -19,23 +19,39 @@ class WeatherLocationsPage extends ConsumerStatefulWidget {
 
 class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
   final locationService = DeviceLocationService();
+  WeatherRepository? _repository;
+  AppDatabase? _repositoryDb;
   int revision = 0;
   bool locating = false;
   String? message;
 
+  WeatherRepository _getRepository(AppDatabase db) {
+    if (_repository != null && identical(_repositoryDb, db)) {
+      return _repository!;
+    }
+    _repository?.dispose();
+    _repositoryDb = db;
+    _repository = WeatherRepository(db);
+    return _repository!;
+  }
+
+  @override
+  void dispose() {
+    _repository?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final repository = WeatherRepository(ref.read(databaseProvider));
+    ref.watch(refreshProvider);
+    final repository = _getRepository(ref.watch(databaseProvider));
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wb_sunny_outlined, size: 22),
-            SizedBox(width: 8),
-            Text('天气'),
-          ],
-        ),
+        title: const Text('天气'),
         actions: [
           IconButton(
             tooltip: '添加备用地区',
@@ -62,6 +78,30 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
         key: ValueKey(revision),
         future: repository.locations(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: colorScheme.error,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('天气地区加载失败，请重试'),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => setState(() => revision++),
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -74,53 +114,68 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                 );
 
           return RefreshIndicator(
-            onRefresh: () => _locate(repository),
+            onRefresh: () {
+              repository.clearMemoryCache();
+              return _locate(repository);
+            },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 if (values.isEmpty)
                   Card(
                     elevation: 0,
+                    margin: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                       side: BorderSide(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .outlineVariant
-                            .withValues(alpha: 0.5),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: isDark ? 0.45 : 0.6,
+                        ),
                       ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 36),
+                        horizontal: 24,
+                        vertical: 36,
+                      ),
                       child: Column(
                         children: [
-                          Icon(
-                            Icons.wb_sunny_outlined,
-                            size: 56,
-                            color: Theme.of(context).colorScheme.primary,
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer.withValues(
+                                alpha: isDark ? 0.4 : 0.65,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.wb_sunny_outlined,
+                              size: 34,
+                              color: colorScheme.primary,
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Text(
                             '暂未添加天气地区',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             '开启定位可自动获取当前城市天气，或手动搜索添加全国 3000+ 区县城市。',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.outline,
-                              fontSize: 13,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              height: 1.5,
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 22),
                           Wrap(
-                            spacing: 12,
+                            spacing: 10,
                             runSpacing: 8,
                             alignment: WrapAlignment.center,
                             children: [
@@ -158,14 +213,15 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                   const SizedBox(height: 20),
                   Row(
                     children: [
-                      Text(
-                        '地区管理 (${values.length})',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
+                      Expanded(
+                        child: Text(
+                          '地区管理 (${values.length})',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
                       ),
-                      const Spacer(),
                       FilledButton.tonalIcon(
                         onPressed: () => _search(repository),
                         icon: const Icon(Icons.add_rounded, size: 18),
@@ -180,20 +236,35 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                   if (values.length == 1)
                     Card(
                       elevation: 0,
-                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      color: colorScheme.surfaceContainerLow,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: isDark ? 0.4 : 0.5,
+                          ),
+                        ),
                       ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline, size: 18),
-                            SizedBox(width: 8),
+                            Icon(
+                              Icons.info_outline,
+                              size: 17,
+                              color: colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 '当前仅关注了 1 个地区，可点击右上角「添加地区」添加备用城市天气。',
-                                style: TextStyle(fontSize: 12.5),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],
@@ -205,54 +276,54 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Card(
                         elevation: 0,
+                        margin: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(18),
                           side: BorderSide(
                             color: value.isDefault
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.4)
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .outlineVariant
-                                    .withValues(alpha: 0.4),
-                            width: value.isDefault ? 1.4 : 0.8,
+                                ? colorScheme.primary.withValues(
+                                    alpha: isDark ? 0.55 : 0.45,
+                                  )
+                                : colorScheme.outlineVariant.withValues(
+                                    alpha: isDark ? 0.42 : 0.55,
+                                  ),
+                            width: value.isDefault ? 1.3 : 1.0,
                           ),
                         ),
+                        clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
                           onTap: () =>
                               _showLocationWeatherDialog(repository, value),
                           onLongPress: () =>
                               _confirmDeleteLocation(repository, value),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                             child: Row(
                               children: [
                                 Container(
-                                  width: 40,
-                                  height: 40,
+                                  width: 42,
+                                  height: 42,
                                   decoration: BoxDecoration(
                                     color: value.isDefault
-                                        ? Theme.of(context)
-                                            .colorScheme
-                                            .primaryContainer
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(12),
+                                        ? colorScheme.primaryContainer
+                                            .withValues(
+                                            alpha: isDark ? 0.5 : 0.75,
+                                          )
+                                        : colorScheme.surfaceContainerHighest
+                                            .withValues(alpha: 0.75),
+                                    borderRadius: BorderRadius.circular(13),
                                   ),
+                                  alignment: Alignment.center,
                                   child: Icon(
                                     value.isDefault
                                         ? Icons.home_rounded
                                         : Icons.location_city_rounded,
                                     color: value.isDefault
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurfaceVariant,
                                     size: 20,
                                   ),
                                 ),
@@ -263,33 +334,33 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                         CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Row(
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
                                         children: [
-                                          Flexible(
-                                            child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              alignment: Alignment.centerLeft,
-                                              child: Text(
-                                                value.name,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                ),
-                                              ),
+                                          Text(
+                                            value.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
-                                          if (value.isDefault) ...[
-                                            const SizedBox(width: 8),
+                                          if (value.isDefault)
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2),
+                                                horizontal: 6,
+                                                vertical: 2,
+                                              ),
                                               decoration: BoxDecoration(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary
-                                                    .withValues(alpha: 0.12),
+                                                color: colorScheme.primary
+                                                    .withValues(
+                                                  alpha: isDark ? 0.22 : 0.12,
+                                                ),
                                                 borderRadius:
                                                     BorderRadius.circular(6),
                                               ),
@@ -297,17 +368,13 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                                 '当前主城',
                                                 style: TextStyle(
                                                   fontSize: 10.5,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .primary,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: colorScheme.primary,
                                                 ),
                                               ),
                                             ),
-                                          ],
                                         ],
                                       ),
-                                      const SizedBox(height: 3),
                                       Builder(
                                         builder: (context) {
                                           final hierarchy =
@@ -315,16 +382,16 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                           if (hierarchy.isEmpty) {
                                             return const SizedBox.shrink();
                                           }
-                                          return FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            alignment: Alignment.centerLeft,
+                                          return Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 3),
                                             child: Text(
                                               hierarchy,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .outline,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                color: colorScheme.outline,
                                               ),
                                             ),
                                           );
@@ -334,20 +401,16 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                if (value.isDefault)
-                                  _WeatherTileSummary(
-                                    repository: repository,
-                                    location: value,
-                                  )
-                                else
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _WeatherTileSummary(
-                                        repository: repository,
-                                        location: value,
-                                      ),
-                                      const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _WeatherTileSummary(
+                                      repository: repository,
+                                      location: value,
+                                    ),
+                                    if (!value.isDefault) ...[
+                                      const SizedBox(height: 4),
                                       FilledButton.tonal(
                                         onPressed: () async {
                                           await repository.setDefault(value.id);
@@ -357,17 +420,23 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                                         },
                                         style: FilledButton.styleFrom(
                                           visualDensity: VisualDensity.compact,
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 0),
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
                                           textStyle: const TextStyle(
-                                            fontSize: 12.5,
+                                            fontSize: 11.5,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                         child: const Text('设为主城'),
                                       ),
                                     ],
-                                  ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
@@ -412,6 +481,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
       } else {
         location = await repository.saveLocation(draft, makeDefault: true);
       }
+      repository.clearMemoryCache();
       await repository.current(location);
       if (!mounted) return;
       setState(() {
@@ -452,11 +522,13 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
             content: const Text('天气需要“使用期间位置”权限。可前往系统设置开启，不需要后台定位。'),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消')),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
               FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('去设置')),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('去设置'),
+              ),
             ],
           ),
         ) ??
@@ -476,6 +548,10 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
+          final colorScheme = Theme.of(context).colorScheme;
+          final dialogHeight =
+              (MediaQuery.sizeOf(context).height * 0.56).clamp(280.0, 460.0);
+
           void doSearch(String query) {
             final val = query.trim();
             if (val.length < 2) {
@@ -491,12 +567,14 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
               error = null;
             });
             repository.searchDistricts(val).then((items) {
+              if (!context.mounted) return;
               setDialogState(() {
                 results = items;
                 loading = false;
                 error = items.isEmpty ? '没有找到，请尝试更简短或更完整的区县名称' : null;
               });
             }).catchError((_) {
+              if (!context.mounted) return;
               setDialogState(() {
                 results = const [];
                 loading = false;
@@ -515,7 +593,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
             ),
             content: SizedBox(
               width: double.maxFinite,
-              height: 460,
+              height: dialogHeight,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -552,7 +630,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                       child: Text(
                         error!,
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                          color: colorScheme.error,
                           fontSize: 12.5,
                         ),
                       ),
@@ -564,7 +642,9 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                       child: Text(
                         '🔥 热门及常查地区：',
                         style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold),
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     Wrap(
@@ -580,23 +660,30 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                         '柘城',
                         '呈贡',
                         '商丘',
-                        '昆明'
+                        '昆明',
                       ]
-                          .map((tag) => ActionChip(
-                                label: Text(tag,
-                                    style: const TextStyle(fontSize: 12)),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () {
-                                  controller.text = tag;
-                                  doSearch(tag);
-                                },
-                              ))
+                          .map(
+                            (tag) => ActionChip(
+                              label: Text(
+                                tag,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                controller.text = tag;
+                                doSearch(tag);
+                              },
+                            ),
+                          )
                           .toList(),
                     ),
                     const Divider(height: 20),
-                    const Text(
+                    Text(
                       '💡 提示：支持全国 3700+ 省市县区离线即刻检索，即使偏远区县亦能精准匹配。',
-                      style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                   Expanded(
@@ -608,14 +695,21 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
                         final item = results[index];
                         return ListTile(
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 4, vertical: 2),
-                          leading:
-                              const Icon(Icons.location_on_outlined, size: 20),
-                          title: Text(item.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(item.displayName,
-                              style: const TextStyle(fontSize: 11.5)),
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          leading: const Icon(
+                            Icons.location_on_outlined,
+                            size: 20,
+                          ),
+                          title: Text(
+                            item.name,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            item.displayName,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
                           onTap: () => Navigator.pop(context, item),
                         );
                       },
@@ -679,7 +773,7 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
               const SizedBox(height: 14),
               CircleAvatar(
                 radius: 20,
-                backgroundColor: Colors.black.withValues(alpha: 0.5),
+                backgroundColor: Colors.black.withValues(alpha: 0.55),
                 child: IconButton(
                   icon: const Icon(Icons.close, color: Colors.white, size: 20),
                   onPressed: () => Navigator.pop(dialogCtx),
@@ -708,14 +802,19 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
       return;
     }
 
+    final colorScheme = Theme.of(context).colorScheme;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.delete_outline_rounded, color: Colors.red, size: 22),
-            SizedBox(width: 8),
-            Text('删除地区'),
+            Icon(
+              Icons.delete_outline_rounded,
+              color: colorScheme.error,
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            const Text('删除地区'),
           ],
         ),
         content: Text('确定要删除备用地区「${location.name}」吗？\n删除后可随时通过右上角重新添加。'),
@@ -726,7 +825,8 @@ class _WeatherLocationsPageState extends ConsumerState<WeatherLocationsPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('删除'),
@@ -760,7 +860,6 @@ String formatLocationHierarchy(WeatherLocationEntry location) {
 
   final parts = <String>[];
 
-  // If outside China, include country name
   if (country != null && country.isNotEmpty && country != '中国') {
     parts.add(country);
   }
@@ -798,6 +897,7 @@ String formatLocationHierarchy(WeatherLocationEntry location) {
     }
     return '';
   }
+
   return parts.join(' · ');
 }
 
@@ -812,6 +912,7 @@ class _WeatherTileSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return FutureBuilder<CurrentWeather>(
       future: repository.current(location),
       builder: (context, snapshot) {
@@ -823,15 +924,16 @@ class _WeatherTileSummary extends StatelessWidget {
             Icon(
               _weatherIcon(weather.weatherCode),
               size: 16,
-              color: Theme.of(context).colorScheme.primary,
+              color: colorScheme.primary,
             ),
             const SizedBox(width: 4),
             Text(
               '${weather.temperature.round()}°',
               style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurface,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: colorScheme.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(width: 3),
@@ -839,7 +941,7 @@ class _WeatherTileSummary extends StatelessWidget {
               _weatherText(weather.weatherCode),
               style: TextStyle(
                 fontSize: 12,
-                color: Theme.of(context).colorScheme.outline,
+                color: colorScheme.outline,
               ),
             ),
           ],
@@ -866,6 +968,10 @@ class _WeatherHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return FutureBuilder<CurrentWeather>(
       future: repository.current(location),
       builder: (context, snapshot) {
@@ -873,35 +979,61 @@ class _WeatherHeroCard extends StatelessWidget {
         if (value == null) {
           return Card(
             elevation: 0,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: BorderSide(
+                color: colorScheme.outlineVariant.withValues(
+                  alpha: isDark ? 0.45 : 0.6,
+                ),
+              ),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.cloud_off_outlined, size: 36),
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: isDark ? 0.4 : 0.65,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      snapshot.hasError
+                          ? Icons.cloud_off_outlined
+                          : Icons.wb_cloudy_outlined,
+                      size: 24,
+                      color: colorScheme.primary,
+                    ),
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               location.name,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
+                                color: colorScheme.primaryContainer,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Row(
@@ -912,17 +1044,15 @@ class _WeatherHeroCard extends StatelessWidget {
                                         ? Icons.near_me
                                         : Icons.location_on_outlined,
                                     size: 11,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
+                                    color: colorScheme.primary,
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
                                     location.isDefault ? '当前主城' : '备用地区',
                                     style: TextStyle(
                                       fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                      color: colorScheme.primary,
                                     ),
                                   ),
                                 ],
@@ -933,38 +1063,42 @@ class _WeatherHeroCard extends StatelessWidget {
                         const SizedBox(height: 3),
                         Builder(
                           builder: (context) {
-                            final hierarchy =
-                                formatLocationHierarchy(location);
+                            final hierarchy = formatLocationHierarchy(location);
                             if (hierarchy.isEmpty) {
                               return const SizedBox.shrink();
                             }
                             return Text(
                               hierarchy,
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.outline,
+                                color: colorScheme.outline,
                                 fontSize: 12,
                               ),
                             );
                           },
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Text(
                           snapshot.hasError
                               ? '天气拉取失败，请检查网络后刷新'
                               : '正在获取实时气象数据...',
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.outline,
-                            fontSize: 13,
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 12.5,
                           ),
                         ),
+                        if (onSetDefault != null) ...[
+                          const SizedBox(height: 10),
+                          FilledButton.tonal(
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: onSetDefault,
+                            child: const Text('设为主城'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  if (onSetDefault != null)
-                    FilledButton.tonal(
-                      onPressed: onSetDefault,
-                      child: const Text('设为主城'),
-                    ),
                 ],
               ),
             ),
@@ -994,11 +1128,14 @@ class _WeatherHeroCard extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: _weatherGradient(value.weatherCode),
             borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.16),
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
+                color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.14),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
@@ -1014,20 +1151,24 @@ class _WeatherHeroCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 location.name,
                                 style: const TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
                               ),
-                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.22),
                                   borderRadius: BorderRadius.circular(10),
@@ -1047,7 +1188,7 @@ class _WeatherHeroCard extends StatelessWidget {
                                       location.isDefault ? '当前主城' : '备用地区',
                                       style: const TextStyle(
                                         fontSize: 10.5,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w700,
                                         color: Colors.white,
                                       ),
                                     ),
@@ -1056,7 +1197,7 @@ class _WeatherHeroCard extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Builder(
                             builder: (context) {
                               final hierarchy =
@@ -1067,7 +1208,7 @@ class _WeatherHeroCard extends StatelessWidget {
                               return Text(
                                 hierarchy,
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
+                                  color: Colors.white.withValues(alpha: 0.82),
                                   fontSize: 12,
                                 ),
                               );
@@ -1077,22 +1218,28 @@ class _WeatherHeroCard extends StatelessWidget {
                       ),
                     ),
                     if (onSetDefault != null) ...[
+                      const SizedBox(width: 8),
                       FilledButton.tonalIcon(
                         onPressed: onSetDefault,
                         icon: const Icon(Icons.home_outlined, size: 16),
                         label: const Text('设为主城'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.25),
+                          backgroundColor: Colors.white.withValues(alpha: 0.24),
                           foregroundColor: Colors.white,
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 0),
+                            horizontal: 10,
+                            vertical: 0,
+                          ),
                         ),
                       ),
-                    ] else if (value.stale)
+                    ] else if (value.stale) ...[
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(8),
@@ -1102,48 +1249,63 @@ class _WeatherHeroCard extends StatelessWidget {
                           style: TextStyle(fontSize: 11, color: Colors.white70),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 16),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
                       '${value.temperature.round()}°',
                       style: const TextStyle(
-                        fontSize: 54,
+                        fontSize: 52,
                         fontWeight: FontWeight.w300,
                         color: Colors.white,
                         height: 1.0,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(_weatherIcon(value.weatherCode),
-                                color: Colors.white, size: 26),
-                            const SizedBox(width: 6),
-                            Text(
-                              _weatherText(value.weatherCode),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                _weatherIcon(value.weatherCode),
                                 color: Colors.white,
+                                size: 24,
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '体感 ${value.apparentTemperature.round()}°  ·  最高 ${value.maximumTemperature.round()}° / 最低 ${value.minimumTemperature.round()}°',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 12,
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  _weatherText(value.weatherCode),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            '体感 ${value.apparentTemperature.round()}° · 高 ${value.maximumTemperature.round()}° / 低 ${value.minimumTemperature.round()}°',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 12,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -1209,50 +1371,70 @@ class _WeatherHeroCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: tips
-                        .map((tip) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(8),
+                        .map(
+                          (tip) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Text(
+                              tip,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
                               ),
-                              child: Text(
-                                tip,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ))
+                            ),
+                          ),
+                        )
                         .toList(),
                   ),
                 ],
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Icon(Icons.schedule_rounded,
-                        size: 12, color: Colors.white.withValues(alpha: 0.7)),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${value.stale ? '离线显示 · ' : ''}更新于 ${DateFormat('M月d日 HH:mm').format(value.fetchedAt.toLocal())}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.75),
-                      ),
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 12,
+                      color: Colors.white.withValues(alpha: 0.72),
                     ),
-                    if (statusMessage != null) ...[
-                      const Spacer(),
-                      Text(
-                        statusMessage!,
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        '${value.stale ? '离线显示 · ' : ''}更新于 ${DateFormat('M月d日 HH:mm').format(value.fetchedAt.toLocal())}',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.9),
+                          color: Colors.white.withValues(alpha: 0.78),
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
+                if (statusMessage != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      statusMessage!,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white.withValues(alpha: 0.94),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1263,15 +1445,18 @@ class _WeatherHeroCard extends StatelessWidget {
 
   Widget _metricCapsule(IconData icon, String label, String val) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.14),
+        ),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: Colors.white.withValues(alpha: 0.9)),
-          const SizedBox(width: 6),
+          Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.9)),
+          const SizedBox(width: 5),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1279,9 +1464,11 @@ class _WeatherHeroCard extends StatelessWidget {
               children: [
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 10,
-                    color: Colors.white.withValues(alpha: 0.75),
+                    color: Colors.white.withValues(alpha: 0.76),
                   ),
                 ),
                 Text(
@@ -1290,8 +1477,9 @@ class _WeatherHeroCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -1306,38 +1494,38 @@ class _WeatherHeroCard extends StatelessWidget {
 LinearGradient _weatherGradient(int weatherCode) {
   if (weatherCode == 0) {
     return const LinearGradient(
-      colors: [Color(0xFF2563EB), Color(0xFF60A5FA)],
+      colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6), Color(0xFF60A5FA)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     );
   } else if (weatherCode <= 3) {
     return const LinearGradient(
-      colors: [Color(0xFF475569), Color(0xFF64748B)],
+      colors: [Color(0xFF334155), Color(0xFF475569), Color(0xFF64748B)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     );
   } else if (weatherCode >= 51 && weatherCode <= 82) {
     return const LinearGradient(
-      colors: [Color(0xFF1E293B), Color(0xFF334155)],
+      colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF334155)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     );
   } else if (weatherCode >= 95) {
     return const LinearGradient(
-      colors: [Color(0xFF312E81), Color(0xFF4338CA)],
+      colors: [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4338CA)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     );
   } else if ((weatherCode >= 71 && weatherCode <= 77) ||
       (weatherCode >= 85 && weatherCode <= 86)) {
     return const LinearGradient(
-      colors: [Color(0xFF1E293B), Color(0xFF475569)],
+      colors: [Color(0xFF1E293B), Color(0xFF334155), Color(0xFF475569)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     );
   }
   return const LinearGradient(
-    colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
+    colors: [Color(0xFF1E40AF), Color(0xFF2563EB), Color(0xFF3B82F6)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

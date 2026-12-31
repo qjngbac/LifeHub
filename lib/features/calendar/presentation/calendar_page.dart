@@ -9,6 +9,7 @@ import 'package:lifehub/features/event/domain/departure_rules.dart';
 import 'package:lifehub/features/event/presentation/event_form.dart';
 import 'package:lifehub/shared/ui/create_dialogs.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
+import 'package:lifehub/shared/ui/narrow_safe_date_picker.dart';
 
 enum CalendarRange { day, week, month }
 
@@ -21,11 +22,12 @@ class CalendarPage extends ConsumerStatefulWidget {
 class _CalendarPageState extends ConsumerState<CalendarPage> {
   DateTime selected = DateTime.now();
   CalendarRange range = CalendarRange.day;
+  int? _monthFilterDay;
 
   @override
   Widget build(BuildContext context) {
     ref.watch(refreshProvider);
-    final window = _window(selected, range);
+    final window = _window(selected, range, monthFilterDay: _monthFilterDay);
     final unit = switch (range) {
       CalendarRange.day => '天',
       CalendarRange.week => '周',
@@ -36,7 +38,10 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         title: const Text('日程'),
         actions: [
           TextButton(
-            onPressed: () => setState(() => selected = DateTime.now()),
+            onPressed: () => setState(() {
+              selected = DateTime.now();
+              _monthFilterDay = null;
+            }),
             child: const Tooltip(message: '回到今天', child: Text('今天')),
           ),
           IconButton(
@@ -64,8 +69,10 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 ButtonSegment(value: CalendarRange.month, label: Text('月')),
               ],
               selected: {range},
-              onSelectionChanged: (value) =>
-                  setState(() => range = value.single),
+              onSelectionChanged: (value) => setState(() {
+                range = value.single;
+                _monthFilterDay = null;
+              }),
             ),
           ),
           Padding(
@@ -84,8 +91,15 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Text(
-                        _rangeTitle(window.$1, window.$2, range),
+                        _rangeTitle(
+                          window.$1,
+                          window.$2,
+                          range,
+                          monthFilterDay: _monthFilterDay,
+                        ),
                         textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
@@ -103,14 +117,45 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           if (range == CalendarRange.month)
             _MonthStrip(
               selected: selected,
-              onSelected: (date) => setState(() => selected = date),
+              activeDay: _monthFilterDay,
+              onSelectAllMonth: () => setState(() => _monthFilterDay = null),
+              onSelectDay: (date) => setState(() {
+                if (_monthFilterDay == date.day) {
+                  _monthFilterDay = null;
+                } else {
+                  selected = date;
+                  _monthFilterDay = date.day;
+                }
+              }),
             ),
           Expanded(
             child: FutureBuilder<List<_CalendarItem>>(
               future: _load(window.$1, window.$2),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(child: Text('日程加载失败，请稍后重试'));
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text('日程加载失败，请稍后重试'),
+                          const SizedBox(height: 12),
+                          FilledButton.tonal(
+                            onPressed: () =>
+                                ref.read(refreshProvider.notifier).state++,
+                            child: const Text('重试'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -133,6 +178,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                     final item = items[index];
                     final showDate =
                         range != CalendarRange.day &&
+                        _monthFilterDay == null &&
                         (index == 0 ||
                             !_sameDay(items[index - 1].start, item.start));
                     return Column(
@@ -167,6 +213,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
 
   void _shiftWindow(int direction) {
     setState(() {
+      _monthFilterDay = null;
       if (range == CalendarRange.month) {
         final month = DateTime(selected.year, selected.month + direction);
         final lastDay = DateTime(month.year, month.month + 1, 0).day;
@@ -222,14 +269,21 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   }
 
   Future<void> _pickDate() async {
-    final date = await showDatePicker(
+    final date = await showNarrowSafeDatePicker(
       context: context,
       initialDate: selected,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
       barrierDismissible: false,
     );
-    if (date != null && mounted) setState(() => selected = date);
+    if (date != null && mounted) {
+      setState(() {
+        selected = date;
+        if (range == CalendarRange.month) {
+          _monthFilterDay = date.day;
+        }
+      });
+    }
   }
 
   Future<void> _showEventActions(EventEntry event) async {
@@ -239,39 +293,41 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       isDismissible: false,
       enableDrag: false,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(event.title),
-              trailing: IconButton(
-                tooltip: '取消',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(event.title),
+                trailing: IconButton(
+                  tooltip: '取消',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
               ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('编辑日程'),
-              onTap: () => Navigator.pop(context, 'edit'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.archive_outlined),
-              title: const Text('归档日程'),
-              onTap: () => Navigator.pop(context, 'archive'),
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.delete_outline,
-                color: Theme.of(context).colorScheme.error,
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('编辑日程'),
+                onTap: () => Navigator.pop(context, 'edit'),
               ),
-              title: Text(
-                '删除日程',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ListTile(
+                leading: const Icon(Icons.archive_outlined),
+                title: const Text('归档日程'),
+                onTap: () => Navigator.pop(context, 'archive'),
               ),
-              onTap: () => Navigator.pop(context, 'delete'),
-            ),
-          ],
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                title: Text(
+                  '删除日程',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -309,23 +365,29 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           await showDialog<bool>(
             context: context,
             barrierDismissible: false,
-            builder: (context) => AlertDialog(
-              title: const Text('删除日程？'),
-              content: const Text('删除后不会出现在搜索或归档中。'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+            builder: (context) {
+              final scheme = Theme.of(context).colorScheme;
+              return AlertDialog(
+                title: const Text('删除日程？'),
+                content: Text(
+                  '“${event.title}”将移入“归档 → 最近删除”，可在 30 天内恢复。',
                 ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.error,
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('取消'),
                   ),
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('删除'),
-                ),
-              ],
-            ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
+                    ),
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('删除'),
+                  ),
+                ],
+              );
+            },
           ) ??
           false;
       if (!confirmed) return;
@@ -337,8 +399,18 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   }
 }
 
-(DateTime, DateTime) _window(DateTime date, CalendarRange range) {
+(DateTime, DateTime) _window(
+  DateTime date,
+  CalendarRange range, {
+  int? monthFilterDay,
+}) {
   final day = DateTime(date.year, date.month, date.day);
+  if (range == CalendarRange.month && monthFilterDay != null) {
+    final lastDay = DateTime(date.year, date.month + 1, 0).day;
+    final clampedDay = monthFilterDay.clamp(1, lastDay);
+    final filtered = DateTime(date.year, date.month, clampedDay);
+    return (filtered, filtered.add(const Duration(days: 1)));
+  }
   return switch (range) {
     CalendarRange.day => (day, day.add(const Duration(days: 1))),
     CalendarRange.week => (
@@ -354,12 +426,19 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   };
 }
 
-String _rangeTitle(DateTime start, DateTime end, CalendarRange range) =>
+String _rangeTitle(
+  DateTime start,
+  DateTime end,
+  CalendarRange range, {
+  int? monthFilterDay,
+}) =>
     switch (range) {
       CalendarRange.day => DateFormat('yyyy年M月d日', 'zh_CN').format(start),
       CalendarRange.week =>
         '${DateFormat('M月d日').format(start)} – ${DateFormat('M月d日').format(end.subtract(const Duration(days: 1)))}',
-      CalendarRange.month => DateFormat('yyyy年M月', 'zh_CN').format(start),
+      CalendarRange.month => monthFilterDay == null
+          ? DateFormat('yyyy年M月', 'zh_CN').format(start)
+          : '${DateFormat('yyyy年M月', 'zh_CN').format(start)} · $monthFilterDay日',
     };
 
 bool _sameDay(DateTime a, DateTime b) =>
@@ -512,27 +591,58 @@ class _CalendarEventCard extends StatelessWidget {
 }
 
 class _MonthStrip extends StatelessWidget {
-  const _MonthStrip({required this.selected, required this.onSelected});
+  const _MonthStrip({
+    required this.selected,
+    required this.activeDay,
+    required this.onSelectAllMonth,
+    required this.onSelectDay,
+  });
   final DateTime selected;
-  final ValueChanged<DateTime> onSelected;
+  final int? activeDay;
+  final VoidCallback onSelectAllMonth;
+  final ValueChanged<DateTime> onSelectDay;
+
   @override
   Widget build(BuildContext context) {
     final days = DateTime(selected.year, selected.month + 1, 0).day;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    final stripHeight = (50 + (scale - 1) * 26).toDouble();
     return SizedBox(
-      height: 58,
+      height: stripHeight,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: days,
+        itemCount: days + 1,
         itemBuilder: (context, index) {
-          final date = DateTime(selected.year, selected.month, index + 1);
-          final active = date.day == selected.day;
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Center(
+                child: ChoiceChip(
+                  label: const Text('全月'),
+                  selected: activeDay == null,
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onSelected: (_) => onSelectAllMonth(),
+                ),
+              ),
+            );
+          }
+          final date = DateTime(selected.year, selected.month, index);
+          final active = activeDay == date.day;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: ChoiceChip(
+            child: Center(
+              child: ChoiceChip(
                 label: Text('${date.day}'),
                 selected: active,
-                onSelected: (_) => onSelected(date)),
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onSelected: (_) => onSelectDay(date),
+              ),
+            ),
           );
         },
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/core/notifications/notification_actions.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/lifecycle_guide/application/family_checkup_service.dart';
 import 'package:lifehub/features/lifecycle_guide/domain/family_profile_model.dart';
@@ -95,7 +96,7 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
     final checkups = service.getRecommendedCheckups(
       stageIndex: _selectedIndex,
       memberName: member?.name ?? '',
-      roleLabel: member?.roleLabel ?? stage.codeLabel,
+      roleLabel: member?.roleLabel ?? '${stage.codeLabel} ${stage.name}',
       allCheckups: widget.checkupSchedule,
     );
 
@@ -170,14 +171,15 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    c.item,
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                Text(
+                                  c.item,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 Container(
@@ -267,8 +269,41 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
       helpText: '选择体检提醒日期',
       cancelText: '取消',
       confirmText: '确定创建',
+      builder: (ctx, child) {
+        if (child == null) return const SizedBox.shrink();
+        return LayoutBuilder(
+          builder: (layoutCtx, constraints) {
+            final media = MediaQuery.of(layoutCtx);
+            final effectiveWidth = constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : media.size.width;
+            if (effectiveWidth >= 360) return child;
+            final targetHeight = (constraints.maxHeight.isFinite
+                    ? constraints.maxHeight
+                    : media.size.height)
+                .clamp(560.0, 640.0);
+            return Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: MediaQuery(
+                  data: media.copyWith(
+                    size: Size(360, targetHeight),
+                    textScaler: media.textScaler.clamp(maxScaleFactor: 1.0),
+                  ),
+                  child: SizedBox(
+                    width: 360,
+                    height: targetHeight,
+                    child: child,
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
-    if (picked != null) selectedDate = picked;
+    if (picked == null) return;
+    selectedDate = picked;
 
     try {
       final db = ref.read(databaseProvider);
@@ -279,6 +314,8 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
         checkup: checkup,
         dueDate: selectedDate,
       );
+      ref.read(refreshProvider.notifier).state++;
+      await refreshReminders(ref);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -342,7 +379,8 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: SizedBox(
-            height: 40,
+            height: (40.0 * MediaQuery.textScalerOf(context).scale(1.0))
+                .clamp(40.0, 56.0),
             child: ListView.separated(
               controller: _chipsScrollCtrl,
               key: const PageStorageKey('lifecycle_stage_chips'),
@@ -419,25 +457,22 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            Expanded(
-                              child: FilledButton.tonalIcon(
-                                icon: const Icon(Icons.medical_services_outlined,
-                                    size: 15),
-                                label: const Text('体检路线与待办'),
-                                onPressed: () => _showCheckupRoutes(
-                                    context, activeMember, currentStage),
-                              ),
+                            FilledButton.tonalIcon(
+                              icon: const Icon(Icons.medical_services_outlined,
+                                  size: 15),
+                              label: const Text('体检路线与待办'),
+                              onPressed: () => _showCheckupRoutes(
+                                  context, activeMember, currentStage),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: FilledButton.tonalIcon(
-                                icon: const Icon(Icons.share_outlined, size: 15),
-                                label: const Text('导出避坑清单'),
-                                onPressed: () => _exportChecklist(
-                                    context, activeMember, currentStage),
-                              ),
+                            FilledButton.tonalIcon(
+                              icon: const Icon(Icons.share_outlined, size: 15),
+                              label: const Text('导出避坑清单'),
+                              onPressed: () => _exportChecklist(
+                                  context, activeMember, currentStage),
                             ),
                           ],
                         ),
@@ -494,25 +529,22 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.medical_services_outlined,
-                                    size: 14),
-                                label: const Text('推荐体检项目'),
-                                onPressed: () => _showCheckupRoutes(
-                                    context, null, currentStage),
-                              ),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.medical_services_outlined,
+                                  size: 14),
+                              label: const Text('推荐体检项目'),
+                              onPressed: () => _showCheckupRoutes(
+                                  context, null, currentStage),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.share_outlined, size: 14),
-                                label: const Text('导出避坑清单'),
-                                onPressed: () => _exportChecklist(
-                                    context, null, currentStage),
-                              ),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.share_outlined, size: 14),
+                              label: const Text('导出避坑清单'),
+                              onPressed: () => _exportChecklist(
+                                  context, null, currentStage),
                             ),
                           ],
                         ),
@@ -669,19 +701,25 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
                   ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                '点击快速定位阶段',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.outline,
-                  fontSize: 11,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '点击快速定位阶段',
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.outline,
+                    fontSize: 11,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 52,
+            height: (56.0 * MediaQuery.textScalerOf(context).scale(1.0))
+                .clamp(56.0, 76.0),
             child: ListView.separated(
               key: const PageStorageKey('family_member_avatar_list'),
               scrollDirection: Axis.horizontal,
@@ -823,117 +861,17 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
     );
   }
 
-  void _showAddMemberDialog(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final roleCtrl = TextEditingController();
-    int selectedStage = 0;
-
-    showDialog(
+  Future<void> _showAddMemberDialog(BuildContext context) async {
+    final newProfile = await showDialog<FamilyMemberProfile>(
       context: context,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            final theme = Theme.of(ctx);
-            return AlertDialog(
-              title: const Row(
-                children: [
-                  Icon(Icons.person_add_rounded),
-                  SizedBox(width: 8),
-                  Text('添加家庭成员画像'),
-                ],
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: '成员称呼',
-                        hintText: '如：妈妈、妻子、二宝、外公',
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: roleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: '角色 / 备注 (选填)',
-                        hintText: '如：备孕中、高血压老人、学龄儿童',
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      '对应人生阶段',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedStage,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        contentPadding:
-                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      ),
-                      items: [
-                        for (int i = 0; i < widget.stages.length; i++)
-                          DropdownMenuItem<int>(
-                            value: i,
-                            child: Text(
-                              widget.stages[i].codeLabel,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setDialogState(() => selectedStage = val);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogCtx),
-                  child: const Text('取消'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final name = nameCtrl.text.trim();
-                    if (name.isEmpty) return;
-                    final role = roleCtrl.text.trim();
-                    final newProfile = FamilyMemberProfile(
-                      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-                      name: name,
-                      stageIndex: selectedStage,
-                      stageCode: widget.stages[selectedStage].codeLabel,
-                      roleLabel: role.isNotEmpty
-                          ? role
-                          : widget.stages[selectedStage].codeLabel,
-                    );
-                    setState(() {
-                      _members.add(newProfile);
-                      _saveFamilyProfiles();
-                      _selectMember(newProfile);
-                    });
-                    Navigator.pop(dialogCtx);
-                  },
-                  child: const Text('添加'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _AddFamilyMemberDialog(stages: widget.stages),
     );
+    if (newProfile == null || !mounted) return;
+    setState(() {
+      _members.add(newProfile);
+      _saveFamilyProfiles();
+      _selectMember(newProfile);
+    });
   }
 
   void _showMemberOptionsDialog(
@@ -999,6 +937,123 @@ class _LifecycleStageViewState extends ConsumerState<LifecycleStageView> {
           ),
         );
       },
+    );
+  }
+}
+
+class _AddFamilyMemberDialog extends StatefulWidget {
+  const _AddFamilyMemberDialog({required this.stages});
+  final List<LifecycleStage> stages;
+
+  @override
+  State<_AddFamilyMemberDialog> createState() => _AddFamilyMemberDialogState();
+}
+
+class _AddFamilyMemberDialogState extends State<_AddFamilyMemberDialog> {
+  final _nameCtrl = TextEditingController();
+  final _roleCtrl = TextEditingController();
+  int _selectedStage = 0;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _roleCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(Icons.person_add_rounded),
+          SizedBox(width: 8),
+          Text('添加家庭成员画像'),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                labelText: '成员称呼',
+                hintText: '如：妈妈、妻子、二宝、外公',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _roleCtrl,
+              decoration: const InputDecoration(
+                labelText: '角色 / 备注 (选填)',
+                hintText: '如：备孕中、高血压老人、学龄儿童',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '对应人生阶段',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<int>(
+              initialValue: _selectedStage,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              items: [
+                for (int i = 0; i < widget.stages.length; i++)
+                  DropdownMenuItem<int>(
+                    value: i,
+                    child: Text(
+                      widget.stages[i].codeLabel,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+              ],
+              onChanged: (val) {
+                if (val != null) setState(() => _selectedStage = val);
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final name = _nameCtrl.text.trim();
+            if (name.isEmpty) return;
+            final role = _roleCtrl.text.trim();
+            Navigator.pop(
+              context,
+              FamilyMemberProfile(
+                id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+                name: name,
+                stageIndex: _selectedStage,
+                stageCode: widget.stages[_selectedStage].codeLabel,
+                roleLabel: role.isNotEmpty
+                    ? role
+                    : widget.stages[_selectedStage].codeLabel,
+              ),
+            );
+          },
+          child: const Text('添加'),
+        ),
+      ],
     );
   }
 }

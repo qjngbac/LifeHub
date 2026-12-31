@@ -86,17 +86,19 @@ void main() {
       title: '高数第一章',
       submissionMethod: '纸质版交给学习委员',
     );
+    final examYear = DateTime.now().year + 1;
     await repository.createExam(
       courseId: 'course',
       title: '高数考试',
-      start: DateTime(2026, 12, 5, 13, 30),
-      end: DateTime(2026, 12, 5, 15, 30),
+      start: DateTime(examYear, 12, 5, 13, 30),
+      end: DateTime(examYear, 12, 5, 15, 30),
     );
 
     final overview = await repository.overview('course');
     expect(overview.openAssignments.single.submissionMethod, '纸质版交给学习委员');
     expect(overview.openAssignments.single.submitted, isFalse);
-    expect(overview.futureExams.single.scheduleLabel, '2026年12月5日 13:30-15:30');
+    expect(overview.futureExams.single.scheduleLabel,
+        '$examYear年12月5日 13:30-15:30');
   });
 
   test('assignment can be submitted and all academic records can be deleted',

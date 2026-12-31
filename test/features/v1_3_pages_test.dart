@@ -31,7 +31,7 @@ void main() {
     expect(find.text('专注与计时'), findsOneWidget);
     expect(find.text('专注倒计时'), findsOneWidget);
     expect(find.text('正向计时'), findsOneWidget);
-    expect(find.text('45 分钟'), findsOneWidget);
+    expect(find.text('45分钟'), findsOneWidget);
     await tester.tap(find.text('开始专注'));
     await tester.pumpAndSettle();
     expect(find.text('暂停'), findsOneWidget);

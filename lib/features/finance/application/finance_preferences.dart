@@ -30,6 +30,94 @@ class UserMerchantRule {
       );
 }
 
+class FinanceQuickTemplate {
+  final String id;
+  final String label;
+  final String direction;
+  final String category;
+  final String? subCategory;
+  final int amountMinor;
+  final String? note;
+  final String? expenseNature;
+
+  const FinanceQuickTemplate({
+    required this.id,
+    required this.label,
+    required this.direction,
+    required this.category,
+    this.subCategory,
+    required this.amountMinor,
+    this.note,
+    this.expenseNature,
+  });
+
+  static const List<FinanceQuickTemplate> defaults = [
+    FinanceQuickTemplate(
+      id: 'tpl_breakfast',
+      label: '早餐',
+      direction: 'EXPENSE',
+      category: 'FOOD',
+      subCategory: '早餐',
+      amountMinor: 1000,
+      note: '早餐',
+      expenseNature: 'NEED',
+    ),
+    FinanceQuickTemplate(
+      id: 'tpl_lunch',
+      label: '午餐',
+      direction: 'EXPENSE',
+      category: 'FOOD',
+      subCategory: '正餐',
+      amountMinor: 2500,
+      note: '午餐',
+      expenseNature: 'NEED',
+    ),
+    FinanceQuickTemplate(
+      id: 'tpl_commute',
+      label: '通勤',
+      direction: 'EXPENSE',
+      category: 'TRANSPORT',
+      subCategory: '公交地铁',
+      amountMinor: 600,
+      note: '地铁公交',
+      expenseNature: 'NEED',
+    ),
+    FinanceQuickTemplate(
+      id: 'tpl_coffee',
+      label: '咖啡饮品',
+      direction: 'EXPENSE',
+      category: 'FOOD',
+      subCategory: '茶饮咖啡',
+      amountMinor: 1800,
+      note: '咖啡饮品',
+      expenseNature: 'WANT',
+    ),
+  ];
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'direction': direction,
+        'category': category,
+        if (subCategory != null) 'subCategory': subCategory,
+        'amountMinor': amountMinor,
+        if (note != null) 'note': note,
+        if (expenseNature != null) 'expenseNature': expenseNature,
+      };
+
+  factory FinanceQuickTemplate.fromJson(Map<String, dynamic> json) =>
+      FinanceQuickTemplate(
+        id: json['id'] as String,
+        label: json['label'] as String,
+        direction: json['direction'] as String,
+        category: json['category'] as String,
+        subCategory: json['subCategory'] as String?,
+        amountMinor: (json['amountMinor'] as num).toInt(),
+        note: json['note'] as String?,
+        expenseNature: json['expenseNature'] as String?,
+      );
+}
+
 class FinancePreferences {
   final SharedPreferences _preferences;
 
@@ -38,6 +126,7 @@ class FinancePreferences {
   static const _monthlyBudgetPrefix = 'finance.budget.';
   static const _defaultMonthlyBudget = 'finance.budget.default';
   static const _merchantRulesKey = 'finance.merchant_rules';
+  static const _quickTemplatesKey = 'finance.quick_templates';
 
   /// Get monthly budget in minor units (cents/分). Returns null if not set.
   int? getMonthlyBudget(int year, int month) {
@@ -107,5 +196,46 @@ class FinancePreferences {
       final encoded = jsonEncode(rules.map((k, v) => MapEntry(k, v.toJson())));
       await _preferences.setString(_merchantRulesKey, encoded);
     }
+  }
+
+  /// Load quick bookkeeping templates (falls back to built-in defaults if never customized).
+  List<FinanceQuickTemplate> getQuickTemplates() {
+    if (!_preferences.containsKey(_quickTemplatesKey)) {
+      return List<FinanceQuickTemplate>.of(FinanceQuickTemplate.defaults);
+    }
+    final raw = _preferences.getString(_quickTemplatesKey);
+    if (raw == null || raw.isEmpty) return const <FinanceQuickTemplate>[];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .map((e) => FinanceQuickTemplate.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return List<FinanceQuickTemplate>.of(FinanceQuickTemplate.defaults);
+    }
+  }
+
+  Future<void> saveQuickTemplates(List<FinanceQuickTemplate> templates) async {
+    final encoded = jsonEncode(templates.map((t) => t.toJson()).toList());
+    await _preferences.setString(_quickTemplatesKey, encoded);
+  }
+
+  Future<List<FinanceQuickTemplate>> addQuickTemplate(
+    FinanceQuickTemplate template,
+  ) async {
+    final current = getQuickTemplates();
+    final next = [
+      template,
+      ...current.where((t) => t.id != template.id && t.label != template.label),
+    ].take(12).toList();
+    await saveQuickTemplates(next);
+    return next;
+  }
+
+  Future<List<FinanceQuickTemplate>> removeQuickTemplate(String id) async {
+    final current = getQuickTemplates();
+    final next = current.where((t) => t.id != id).toList();
+    await saveQuickTemplates(next);
+    return next;
   }
 }

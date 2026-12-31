@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/finance/application/bill_csv_parser.dart';
 import 'package:lifehub/features/finance/data/account_repository.dart';
+import 'package:lifehub/features/finance/data/finance_entry_metadata.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
 
 class BillImportResult {
@@ -22,44 +23,89 @@ class BillImportResult {
 class BillImportService {
   BillImportService(this._database);
   final AppDatabase _database;
+  static final _orderIdPattern = RegExp(r'^[a-zA-Z0-9_-]+$');
+  static final _legacyOrderIdPattern = RegExp(r'\[单号:\s*([a-zA-Z0-9_-]+)\]');
 
   /// Check which items already exist in the database to prevent duplicate writes.
   Future<void> checkDuplicates(List<ParsedBillItem> items) async {
     if (items.isEmpty) return;
 
-    // Load recent finance entries (e.g. past 1-2 years or all)
-    final existingEntries = await (_database.select(_database.financeEntries)
-          ..where((row) => row.deletedAt.isNull()))
+    final seen = await _existingBillKeys();
+    for (final item in items) {
+      final key = _billKey(item);
+      if (key == null) continue;
+      if (_isDuplicate(item, key, seen)) {
+        item.isDuplicate = true;
+        item.selected = false;
+      } else if (item.selected) {
+        seen.add(key);
+      }
+    }
+  }
+
+  // Only these parsed channels provide an external order ID. Bank PDF parsers
+  // synthesize an ID from information that can change between exports.
+  static String? _billKey(ParsedBillItem item) {
+    if (item.sourceType != BillSourceType.wechat &&
+        item.sourceType != BillSourceType.alipay) {
+      return null;
+    }
+    final orderId = item.orderId.trim();
+    if (!_orderIdPattern.hasMatch(orderId)) return null;
+    return jsonEncode([item.sourceType.name, orderId, item.direction]);
+  }
+
+  static String _legacyBillKey(
+    String orderId,
+    String direction,
+    int occurredAt,
+    int amountMinor,
+  ) => jsonEncode(['legacy', orderId, direction, occurredAt, amountMinor]);
+
+  static bool _isDuplicate(ParsedBillItem item, String key, Set<String> seen) =>
+      seen.contains(key) ||
+      seen.contains(_legacyBillKey(
+        item.orderId.trim(),
+        item.direction,
+        item.transactionTime.millisecondsSinceEpoch,
+        item.amountMinor,
+      ));
+
+  Future<Set<String>> _existingBillKeys() async {
+    final table = _database.financeEntries;
+    final rows = await (_database.selectOnly(table)
+          ..addColumns([
+            table.metadata,
+            table.note,
+            table.direction,
+            table.occurredAt,
+            table.amountMinor,
+          ])
+          ..where(table.deletedAt.isNull() &
+              (table.metadata.like('%"$billImportKeyField"%') |
+                  table.note.like('%[单号:%'))))
         .get();
-
-    final existingOrderIds = <String>{};
-    final existingSignatures = <String>{};
-
-    for (final entry in existingEntries) {
-      if (entry.note != null && entry.note!.isNotEmpty) {
-        // Check orderId embedded in note
-        final match = RegExp(r'\[单号:\s*([a-zA-Z0-9_\-]+)\]').firstMatch(entry.note!);
-        if (match != null) {
-          existingOrderIds.add(match.group(1)!);
+    final keys = <String>{};
+    for (final row in rows) {
+      final metadata = readFinanceEntryMetadata(row.read(table.metadata)!);
+      final key = metadata[billImportKeyField];
+      if (key is String) {
+        keys.add(key);
+      } else {
+        final orderId = _legacyOrderIdPattern
+            .firstMatch(row.read(table.note) ?? '')
+            ?.group(1);
+        if (orderId != null) {
+          keys.add(_legacyBillKey(
+            orderId,
+            row.read(table.direction)!,
+            row.read(table.occurredAt)!,
+            row.read(table.amountMinor)!,
+          ));
         }
       }
-      // Signature: occurredAt_amountMinor
-      existingSignatures.add('${entry.occurredAt}_${entry.amountMinor}');
     }
-
-    for (final item in items) {
-      if (item.orderId.isNotEmpty && existingOrderIds.contains(item.orderId)) {
-        item.isDuplicate = true;
-        item.selected = false;
-        continue;
-      }
-
-      final sig = '${item.transactionTime.millisecondsSinceEpoch}_${item.amountMinor}';
-      if (existingSignatures.contains(sig)) {
-        item.isDuplicate = true;
-        item.selected = false;
-      }
-    }
+    return keys;
   }
 
   /// Match suggested account for parsed items based on existing accounts.
@@ -162,13 +208,29 @@ class BillImportService {
     }
 
     final accountRepo = AccountRepository(_database);
+    int importedCount = 0;
     int totalExpense = 0;
     int totalIncome = 0;
 
     await _database.transaction(() async {
+      final seen = await _existingBillKeys();
       for (final item in toImport) {
+        final key = _billKey(item);
+        if (key != null) {
+          if (_isDuplicate(item, key, seen)) continue;
+          seen.add(key);
+        }
         final accountId = item.assignedAccountId;
         final targetAccountId = item.assignedTargetAccountId;
+        final isTransfer = item.direction == FinanceDirection.transfer;
+        if (isTransfer) {
+          await accountRepo.validateTransferAccounts(accountId, targetAccountId);
+        }
+        final metadata = {
+          billImportKeyField: ?key,
+          if (isTransfer && accountId == null && targetAccountId != null)
+            transferTargetAppliedField: true,
+        };
 
         final descClean = item.description.trim();
         final partyClean = item.counterparty.trim();
@@ -205,6 +267,9 @@ class BillImportService {
                 subCategory: Value(item.subCategory),
                 accountId: Value(accountId),
                 targetAccountId: Value(targetAccountId),
+                metadata: metadata.isEmpty
+                    ? const Value.absent()
+                    : Value(jsonEncode(metadata)),
                 expenseNature: Value(item.expenseNature),
                 isReimbursable: const Value(false),
                 reimburseStatus: const Value(null),
@@ -215,7 +280,7 @@ class BillImportService {
             );
 
         // Atomically update account balances
-        if (item.direction == FinanceDirection.transfer) {
+        if (isTransfer) {
           if (accountId != null) {
             await accountRepo.adjustBalance(accountId, -item.amountMinor);
           }
@@ -233,12 +298,13 @@ class BillImportService {
             await accountRepo.adjustBalance(accountId, -item.amountMinor);
           }
         }
+        importedCount++;
       }
     });
 
     return BillImportResult(
-      importedCount: toImport.length,
-      skippedCount: items.length - toImport.length,
+      importedCount: importedCount,
+      skippedCount: items.length - importedCount,
       totalExpenseMinor: totalExpense,
       totalIncomeMinor: totalIncome,
     );

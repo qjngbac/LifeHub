@@ -47,7 +47,7 @@ class CredentialRepository {
         );
   }
 
-  Future<List<CredentialRecordEntry>> list({bool includeArchived = false}) {
+  Future<List<CredentialRecordEntry>> list({bool includeArchived = false}) async {
     final query = _database.select(_database.credentialRecords)
       ..where((row) {
         var expression = row.deletedAt.isNull();
@@ -55,9 +55,20 @@ class CredentialRepository {
           expression = expression & row.status.equals('ARCHIVED').not();
         }
         return expression;
-      })
-      ..orderBy([(row) => OrderingTerm(expression: row.expiryDate)]);
-    return query.get();
+      });
+    final rows = await query.get();
+    // 有到期日的按临近程度升序排列（已过期 -> 即将到期 -> 远期），长期/未设到期日的排在最后。
+    rows.sort((a, b) {
+      if (a.expiryDate == null && b.expiryDate == null) {
+        return a.name.compareTo(b.name);
+      }
+      if (a.expiryDate == null) return 1;
+      if (b.expiryDate == null) return -1;
+      final dateDiff = a.expiryDate!.compareTo(b.expiryDate!);
+      if (dateDiff != 0) return dateDiff;
+      return a.name.compareTo(b.name);
+    });
+    return rows;
   }
 
   Future<CredentialRecordEntry> get(String id) async {

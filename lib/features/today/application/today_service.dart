@@ -92,7 +92,7 @@ class TodayService {
               row.deletedAt.isNull() &
               row.status.isNotIn(
                   [TaskStatus.done, TaskStatus.canceled, TaskStatus.archived]) &
-              (row.dueAt.isBetweenValues(startMs, endMs - 1) |
+              (row.dueAt.isSmallerThanValue(endMs) |
                   row.startAt.isBetweenValues(startMs, endMs - 1) |
                   (row.dueAt.isNull() &
                       row.startAt.isNull() &

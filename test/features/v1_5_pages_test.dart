@@ -20,15 +20,18 @@ void main() {
     expect(find.text('记便签'), findsOneWidget);
   });
 
-  testWidgets('地点页说明不需要定位权限', (tester) async {
+  testWidgets('地点页无需先授权定位即可打开手工录入', (tester) async {
     final database = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.pumpWidget(ProviderScope(
       overrides: [databaseProvider.overrideWithValue(database)],
       child: const MaterialApp(home: LocationsPage()),
     ));
-    expect(find.text('地点'), findsOneWidget);
-    expect(find.textContaining('无需定位权限'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '地点'), findsOneWidget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加地点'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '名称'), findsOneWidget);
   });
 
   testWidgets('旅行页提供状态筛选和创建入口', (tester) async {

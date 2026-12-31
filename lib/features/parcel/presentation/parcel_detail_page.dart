@@ -21,11 +21,17 @@ class ParcelDetailPage extends ConsumerStatefulWidget {
 class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
   int revision = 0;
 
+  void _notifyRefresh() {
+    ref.read(refreshProvider.notifier).state++;
+    if (mounted) setState(() => revision++);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = ParcelRepository(ref.read(databaseProvider));
     return FutureBuilder<ParcelEntry>(
-      key: ValueKey(revision),
+      key: ValueKey('$revision-$globalRefresh'),
       future: repository.get(widget.parcelId),
       builder: (context, snapshot) {
         final parcel = snapshot.data;
@@ -38,9 +44,9 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(snapshot.hasError
-                      ? '加载失败，记录可能不存在或已删除'
-                      : '记录不存在或已删除'),
+                  Text(
+                    snapshot.hasError ? '加载失败，记录可能不存在或已删除' : '记录不存在或已删除',
+                  ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => setState(() => revision++),
@@ -58,6 +64,8 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
           );
         }
         final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
         final now = DateTime.now();
         final hint = pickupDeadlineHint(
           status: parcel.status,
@@ -67,22 +75,49 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
         );
         final canAdvance = parcel.status == ParcelStatus.inTransit.dbValue ||
             parcel.status == ParcelStatus.ready.dbValue;
+        final canRevertToReady =
+            parcel.status == ParcelStatus.collected.dbValue ||
+                parcel.status == ParcelStatus.returned.dbValue;
+        final hasDetailInfo = (parcel.pickupCode?.isNotEmpty == true) ||
+            (parcel.trackingNumber?.isNotEmpty == true) ||
+            (parcel.carrier?.isNotEmpty == true) ||
+            (parcel.notes?.isNotEmpty == true) ||
+            parcel.pickupDeadline != null ||
+            parcel.arrivedAt != null;
+
+        final collectedColor =
+            isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+        final statusColor = parcel.status == ParcelStatus.collected.dbValue
+            ? collectedColor
+            : parcel.status == ParcelStatus.returned.dbValue
+                ? scheme.error
+                : scheme.primary;
 
         return Scaffold(
           appBar: AppBar(
             title: Text(parcel.title),
             actions: [
+              IconButton(
+                tooltip: '编辑',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _action(repository, parcel, 'edit'),
+              ),
               PopupMenuButton<String>(
                 onSelected: (value) => _action(repository, parcel, value),
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'edit', child: Text('编辑')),
+                  if (canRevertToReady)
+                    const PopupMenuItem(
+                      value: 'revert_ready',
+                      child: Text('撤回为待取件'),
+                    ),
                   if (parcel.status != ParcelStatus.returned.dbValue)
                     const PopupMenuItem(value: 'return', child: Text('标记退回')),
                   PopupMenuItem(
                     value: 'delete',
                     child: Text(
                       '删除',
-                      style: TextStyle(color: theme.colorScheme.error),
+                      style: TextStyle(color: scheme.error),
                     ),
                   ),
                 ],
@@ -94,34 +129,49 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
             children: [
               // ① 状态 + 倒计时 + 主操作
               Card(
+                elevation: 0,
                 margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                    width: 0.8,
+                  ),
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Icon(
-                            parcel.status == ParcelStatus.ready.dbValue
-                                ? Icons.markunread_mailbox_outlined
-                                : parcel.status ==
-                                        ParcelStatus.collected.dbValue
-                                    ? Icons.check_circle_outline
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                parcel.status == ParcelStatus.ready.dbValue
+                                    ? Icons.markunread_mailbox_outlined
                                     : parcel.status ==
-                                            ParcelStatus.returned.dbValue
-                                        ? Icons.undo_outlined
-                                        : Icons.local_shipping_outlined,
-                            color: theme.colorScheme.primary,
+                                            ParcelStatus.collected.dbValue
+                                        ? Icons.check_circle_outline
+                                        : parcel.status ==
+                                                ParcelStatus.returned.dbValue
+                                            ? Icons.undo_outlined
+                                            : Icons.local_shipping_outlined,
+                                color: statusColor,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                parcelStatusLabel(parcel.status),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          Text(
-                            parcelStatusLabel(parcel.status),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const Spacer(),
                           if (hint != null)
                             ParcelStatusBadge(text: hint.text, tone: hint.tone),
                         ],
@@ -136,15 +186,25 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                               await NotificationService.instance.rebuildFuture(
                                 ref.read(databaseProvider),
                               );
-                              if (mounted) setState(() => revision++);
+                              _notifyRefresh();
                             },
                             icon: const Icon(Icons.arrow_forward),
                             label: Text(
-                              parcel.status ==
-                                      ParcelStatus.inTransit.dbValue
+                              parcel.status == ParcelStatus.inTransit.dbValue
                                   ? '到达取件点'
                                   : '标记已取件',
                             ),
+                          ),
+                        ),
+                      ] else if (canRevertToReady) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _action(repository, parcel, 'revert_ready'),
+                            icon: const Icon(Icons.restore, size: 18),
+                            label: const Text('撤回为待取件'),
                           ),
                         ),
                       ],
@@ -153,71 +213,81 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                 ),
               ),
               const SizedBox(height: 10),
-              // ② 明细：取件码与单号都能一键复制
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '取件信息',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      if (parcel.pickupCode?.isNotEmpty == true)
-                        _CopyRow(
-                          icon: Icons.qr_code_2,
-                          label: '取件码',
-                          value: parcel.pickupCode!,
-                          emphasize: true,
-                        ),
-                      if (parcel.trackingNumber?.isNotEmpty == true)
-                        _CopyRow(
-                          icon: Icons.confirmation_number_outlined,
-                          label: '快递单号',
-                          value: parcel.trackingNumber!,
-                        ),
-                      if (parcel.carrier?.isNotEmpty == true)
-                        _InfoRow(
-                          icon: Icons.local_shipping_outlined,
-                          label: '快递公司',
-                          value: parcel.carrier!,
-                        ),
-                      if (parcel.notes?.isNotEmpty == true)
-                        _InfoRow(
-                          icon: Icons.notes_outlined,
-                          label: '物品信息',
-                          value: parcel.notes!,
-                        ),
-                      if (parcel.pickupDeadline != null)
-                        _InfoRow(
-                          icon: Icons.event_outlined,
-                          label: '取件截止',
-                          value: DateFormat('yyyy-MM-dd HH:mm').format(
-                            DateTime.fromMillisecondsSinceEpoch(
-                              parcel.pickupDeadline!,
-                            ),
+              // ② 明细：仅当有明细时展示，避免空壳卡片
+              if (hasDetailInfo) ...[
+                Card(
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.45),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '取件信息',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      if (parcel.arrivedAt != null)
-                        _InfoRow(
-                          icon: Icons.login_outlined,
-                          label: '到达时间',
-                          value: DateFormat('yyyy-MM-dd HH:mm').format(
-                            DateTime.fromMillisecondsSinceEpoch(
-                              parcel.arrivedAt!,
+                        const SizedBox(height: 6),
+                        if (parcel.pickupCode?.isNotEmpty == true)
+                          _CopyRow(
+                            icon: Icons.qr_code_2,
+                            label: '取件码',
+                            value: parcel.pickupCode!,
+                            emphasize: true,
+                          ),
+                        if (parcel.trackingNumber?.isNotEmpty == true)
+                          _CopyRow(
+                            icon: Icons.confirmation_number_outlined,
+                            label: '快递单号',
+                            value: parcel.trackingNumber!,
+                          ),
+                        if (parcel.carrier?.isNotEmpty == true)
+                          _InfoRow(
+                            icon: Icons.local_shipping_outlined,
+                            label: '快递公司',
+                            value: parcel.carrier!,
+                          ),
+                        if (parcel.notes?.isNotEmpty == true)
+                          _InfoRow(
+                            icon: Icons.notes_outlined,
+                            label: '物品信息',
+                            value: parcel.notes!,
+                          ),
+                        if (parcel.pickupDeadline != null)
+                          _InfoRow(
+                            icon: Icons.event_outlined,
+                            label: '取件截止',
+                            value: DateFormat('yyyy-MM-dd HH:mm').format(
+                              DateTime.fromMillisecondsSinceEpoch(
+                                parcel.pickupDeadline!,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                        if (parcel.arrivedAt != null)
+                          _InfoRow(
+                            icon: Icons.login_outlined,
+                            label: '到达时间',
+                            value: DateFormat('yyyy-MM-dd HH:mm').format(
+                              DateTime.fromMillisecondsSinceEpoch(
+                                parcel.arrivedAt!,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
+              ],
               EntityRelationsPanel(
                 entity: EntityReference(type: 'PARCEL', id: parcel.id),
               ),
@@ -239,28 +309,41 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
         await repository.update(parcel.id, draft);
         await NotificationService.instance
             .rebuildFuture(ref.read(databaseProvider));
-        if (mounted) setState(() => revision++);
+        _notifyRefresh();
       }
+      return;
+    }
+    if (action == 'revert_ready') {
+      await repository.markReady(parcel.id);
+      await NotificationService.instance
+          .rebuildFuture(ref.read(databaseProvider));
+      _notifyRefresh();
       return;
     }
     if (action == 'return') {
       await repository.markReturned(parcel.id);
       await NotificationService.instance
           .rebuildFuture(ref.read(databaseProvider));
-      if (mounted) setState(() => revision++);
+      _notifyRefresh();
       return;
     }
+    final scheme = Theme.of(context).colorScheme;
     final yes = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
             title: const Text('删除这条快递记录？'),
+            content: Text('确定删除「${parcel.title}」吗？删除后将不再出现在快递列表与提醒中。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
                 child: const Text('取消'),
               ),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.error,
+                  foregroundColor: scheme.onError,
+                ),
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text('删除'),
               ),
@@ -272,6 +355,7 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
     await repository.delete(parcel.id);
     await NotificationService.instance
         .rebuildFuture(ref.read(databaseProvider));
+    ref.read(refreshProvider.notifier).state++;
     if (mounted) Navigator.pop(context);
   }
 }
@@ -297,11 +381,15 @@ class _InfoRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 17, color: theme.colorScheme.onSurfaceVariant),
+            child: Icon(
+              icon,
+              size: 17,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(width: 10),
-          SizedBox(
-            width: 72,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 68),
             child: Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -309,8 +397,14 @@ class _InfoRow extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
-            child: Text(value, style: theme.textTheme.bodyMedium),
+            child: Text(
+              value,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ],
       ),
@@ -349,8 +443,8 @@ class _CopyRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          SizedBox(
-            width: 72,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 68),
             child: Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
@@ -361,12 +455,14 @@ class _CopyRow extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
             child: SelectableText(
               value,
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: emphasize ? FontWeight.bold : null,
                 letterSpacing: emphasize ? 0.6 : null,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

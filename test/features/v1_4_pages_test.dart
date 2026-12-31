@@ -19,7 +19,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('灵感库'), findsOneWidget);
     expect(find.text('保存的文字'), findsOneWidget);
-    expect(find.text('整理'), findsOneWidget);
+    await tester.tap(find.text('整理为…'));
+    await tester.pumpAndSettle();
+    expect(find.text('任务'), findsOneWidget);
   });
 
   testWidgets('automation page describes bounded local rules', (tester) async {

@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppLockService {
   AppLockService(this._preferences);
 
+  static const _recordKey = 'app_lock.pin_record';
   static const _hashKey = 'app_lock.pin_hash';
   static const _saltKey = 'app_lock.pin_salt';
   static const _iterationsKey = 'app_lock.pin_iterations';
@@ -36,41 +37,87 @@ class AppLockService {
         bits: 256,
       );
 
+  ({String hash, String salt, int iterations})? _readRecord() {
+    final preferences = _preferences;
+    if (preferences == null) return null;
+    final raw = preferences.getString(_recordKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          final hash = decoded['hash'];
+          final salt = decoded['salt'];
+          final iterations = decoded['iterations'];
+          if (hash is String &&
+              hash.isNotEmpty &&
+              salt is String &&
+              salt.isNotEmpty) {
+            return (
+              hash: hash,
+              salt: salt,
+              iterations: iterations is int && iterations > 0
+                  ? iterations
+                  : _defaultIterations,
+            );
+          }
+        }
+      } on FormatException {
+        // Fall through to legacy keys if corrupted.
+      }
+    }
+    final legacyHash = preferences.getString(_hashKey);
+    final legacySalt = preferences.getString(_saltKey);
+    if (legacyHash == null ||
+        legacyHash.isEmpty ||
+        legacySalt == null ||
+        legacySalt.isEmpty) {
+      return null;
+    }
+    final legacyIterations =
+        preferences.getInt(_iterationsKey) ?? _defaultIterations;
+    return (
+      hash: legacyHash,
+      salt: legacySalt,
+      iterations: legacyIterations,
+    );
+  }
+
   /// 是否已经设置过二级密码（同步读取，SharedPreferences 内部有缓存）。
-  bool get isConfigured =>
-      (_preferences?.getString(_hashKey) ?? '').isNotEmpty;
+  bool get isConfigured => _readRecord() != null;
 
   /// 仅供测试与诊断：当前存储的哈希（base64）。业务代码不要依赖它做判断。
   @visibleForTesting
-  String get storedPinHash => _preferences?.getString(_hashKey) ?? '';
+  String get storedPinHash => _readRecord()?.hash ?? '';
 
   Future<void> setPin(String pin) async {
     final preferences = _preferences;
     if (preferences == null) return;
     final salt = randomBytes(16);
-    await preferences.setInt(_iterationsKey, _defaultIterations);
-    await preferences.setString(_saltKey, base64Encode(salt));
-    await preferences.setString(
-      _hashKey,
-      base64Encode(await _hash(pin, salt, _defaultIterations)),
-    );
+    final hash = base64Encode(await _hash(pin, salt, _defaultIterations));
+    final payload = jsonEncode({
+      'v': 1,
+      'iterations': _defaultIterations,
+      'salt': base64Encode(salt),
+      'hash': hash,
+    });
+    // 单次原子写入完整 JSON，避免中途进程被杀造成 salt 与 hash 失配
+    await preferences.setString(_recordKey, payload);
+    await preferences.remove(_hashKey);
+    await preferences.remove(_saltKey);
+    await preferences.remove(_iterationsKey);
   }
 
   Future<bool> verify(String pin) async {
-    final preferences = _preferences;
-    if (preferences == null) return false;
-    final stored = preferences.getString(_hashKey);
-    final saltBase64 = preferences.getString(_saltKey);
-    if (stored == null || stored.isEmpty || saltBase64 == null) return false;
-    final iterations =
-        preferences.getInt(_iterationsKey) ?? _defaultIterations;
-    final hash = await _hash(pin, base64Decode(saltBase64), iterations);
+    final record = _readRecord();
+    if (record == null) return false;
+    final hash = await _hash(pin, base64Decode(record.salt), record.iterations);
     // 常量时间比较，避免时序侧信道
-    return _constantTimeEquals(stored, base64Encode(hash));
+    return _constantTimeEquals(record.hash, base64Encode(hash));
   }
 
   /// 清除二级密码。调用方必须先校验旧密码。
   Future<void> clearPin() async {
+    await _preferences?.remove(_recordKey);
     await _preferences?.remove(_hashKey);
     await _preferences?.remove(_saltKey);
     await _preferences?.remove(_iterationsKey);

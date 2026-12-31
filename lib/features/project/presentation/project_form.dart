@@ -14,150 +14,197 @@ const List<String> projectColorPalette = [
   '#F97316', // 活力暖橙
 ];
 
-Color parseProjectColor(String? hex, [Color fallback = const Color(0xFF4F46E5)]) {
-  if (hex == null || hex.isEmpty) return fallback;
-  final clean = hex.replaceAll('#', '');
+Color parseProjectColor(
+  String? hex, [
+  Color fallback = const Color(0xFF4F46E5),
+]) {
+  if (hex == null || hex.trim().isEmpty) return fallback;
+  final clean = hex.trim().replaceAll('#', '');
   if (clean.length == 6) {
-    return Color(int.parse('FF$clean', radix: 16));
+    final parsed = int.tryParse('FF$clean', radix: 16);
+    if (parsed != null) return Color(parsed);
   } else if (clean.length == 8) {
-    return Color(int.parse(clean, radix: 16));
+    final parsed = int.tryParse(clean, radix: 16);
+    if (parsed != null) return Color(parsed);
   }
   return fallback;
+}
+
+/// 暗黑模式下自动提亮低明度项目主题色，保证图标与文字可读性。
+Color adaptiveProjectColor(Color base, Brightness brightness) {
+  if (brightness != Brightness.dark) return base;
+  final hsl = HSLColor.fromColor(base);
+  if (hsl.lightness < 0.66) {
+    return hsl
+        .withLightness(0.68)
+        .withSaturation((hsl.saturation * 0.95).clamp(0.45, 0.85))
+        .toColor();
+  }
+  return base;
 }
 
 Future<ProjectDraft?> showProjectForm(
   BuildContext context, {
   ProjectEntry? current,
-}) async {
-  final nameController = TextEditingController(text: current?.name);
-  final descController = TextEditingController(text: current?.description);
-  String selectedColor = current?.color ?? '#4F46E5';
-  String? error;
-
-  final result = await showDialog<ProjectDraft>(
+}) {
+  return showDialog<ProjectDraft>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setDialogState) {
-        final theme = Theme.of(context);
-        return KeyboardSafeFormDialog(
-          title: Text(current == null ? '新建项目' : '编辑项目'),
-          body: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameController,
-                  autofocus: current == null,
-                  decoration: const InputDecoration(
-                    labelText: '项目名称 *',
-                    hintText: '如 2026 生活重构与健康计划',
-                    prefixIcon: Icon(Icons.folder_outlined),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: descController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: '愿景与目标描述（可选）',
-                    hintText: '简要描述该项目期望达成的愿景…',
-                    prefixIcon: Icon(Icons.description_outlined),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '项目主题色',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: projectColorPalette.map((hex) {
-                    final color = parseProjectColor(hex);
-                    final isSelected =
-                        selectedColor.toUpperCase() == hex.toUpperCase();
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => setDialogState(() => selectedColor = hex),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isSelected
-                                ? theme.colorScheme.onSurface
-                                : Colors.transparent,
-                            width: isSelected ? 2.5 : 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.35),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: isSelected
-                            ? const Icon(Icons.check_rounded,
-                                size: 20, color: Colors.white)
-                            : null,
-                      ),
-                    );
-                  }).toList(),
-                ),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      error!,
-                      style: TextStyle(
-                        color: theme.colorScheme.error,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-              ],
+    builder: (context) => _ProjectFormDialog(current: current),
+  );
+}
+
+class _ProjectFormDialog extends StatefulWidget {
+  const _ProjectFormDialog({this.current});
+
+  final ProjectEntry? current;
+
+  @override
+  State<_ProjectFormDialog> createState() => _ProjectFormDialogState();
+}
+
+class _ProjectFormDialogState extends State<_ProjectFormDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _descController;
+  late String _selectedColor;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.current?.name);
+    _descController = TextEditingController(text: widget.current?.description);
+    _selectedColor = widget.current?.color ?? '#4F46E5';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = '请输入项目名称');
+      return;
+    }
+    Navigator.pop(
+      context,
+      ProjectDraft(
+        name: name,
+        description: _descController.text.trim().isEmpty
+            ? null
+            : _descController.text.trim(),
+        color: _selectedColor,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return KeyboardSafeFormDialog(
+      title: Text(widget.current == null ? '新建项目' : '编辑项目'),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _nameController,
+            autofocus: widget.current == null,
+            decoration: const InputDecoration(
+              labelText: '项目名称 *',
+              hintText: '如 2026 生活重构与健康计划',
+              prefixIcon: Icon(Icons.folder_outlined),
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _descController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: '愿景与目标描述（可选）',
+              hintText: '简要描述该项目期望达成的愿景…',
+              prefixIcon: Icon(Icons.description_outlined),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+          const SizedBox(height: 16),
+          Text(
+            '项目主题色',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                if (name.isEmpty) {
-                  setDialogState(() => error = '请输入项目名称');
-                  return;
-                }
-                Navigator.pop(
-                  context,
-                  ProjectDraft(
-                    name: name,
-                    description: descController.text.trim().isEmpty
-                        ? null
-                        : descController.text.trim(),
-                    color: selectedColor,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: projectColorPalette.map((hex) {
+              final color = parseProjectColor(hex);
+              final isSelected =
+                  _selectedColor.toUpperCase() == hex.toUpperCase();
+              return InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => _selectedColor = hex),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected
+                          ? theme.colorScheme.onSurface
+                          : Colors.transparent,
+                      width: isSelected ? 2.5 : 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.3),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                );
-              },
-              child: const Text('保存'),
+                  child: isSelected
+                      ? const Icon(
+                          Icons.check_rounded,
+                          size: 20,
+                          color: Colors.white,
+                        )
+                      : null,
+                ),
+              );
+            }).toList(),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                _error!,
+                style: TextStyle(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
-          ],
-        );
-      },
-    ),
-  );
-
-  nameController.dispose();
-  descController.dispose();
-  return result;
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: const Text('保存'),
+        ),
+      ],
+    );
+  }
 }

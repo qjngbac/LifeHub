@@ -427,17 +427,34 @@ class BillCsvParser {
       String direction = FinanceDirection.expense;
       if (rawDir.contains('不计') || rawDir == '/' || rawDir.isEmpty) {
         final combined = '$alipayCat $party $desc'.toLowerCase();
-        // Activity rewards / withdrawals to wallet / platform income / interest => INCOME
-        if (combined.contains('68元') ||
-            combined.contains('奖励') ||
-            combined.contains('收益') ||
+        final isWealthTransfer = combined.contains('买入') ||
+            combined.contains('申购') ||
+            combined.contains('转入') ||
+            combined.contains('定投') ||
+            combined.contains('赎回') ||
+            combined.contains('取出') ||
+            combined.contains('转出');
+        final hasIncomeSignal = combined.contains('收益') ||
             combined.contains('利息') ||
             combined.contains('分红') ||
-            combined.contains('理财') ||
+            combined.contains('派息') ||
+            combined.contains('奖励') ||
+            combined.contains('分成') ||
             combined.contains('红包') ||
-            combined.contains('快手') ||
-            combined.contains('抖音') ||
-            combined.contains('已到账')) {
+            combined.contains('提现') ||
+            combined.contains('已到账');
+        // Activity rewards / withdrawals to wallet / platform income / interest => INCOME
+        if (!isWealthTransfer &&
+            (combined.contains('68元') ||
+                combined.contains('奖励') ||
+                combined.contains('收益') ||
+                combined.contains('利息') ||
+                combined.contains('分红') ||
+                combined.contains('派息') ||
+                combined.contains('红包') ||
+                combined.contains('已到账') ||
+                ((combined.contains('快手') || combined.contains('抖音')) &&
+                    hasIncomeSignal))) {
           direction = FinanceDirection.income;
         } else if (combined.contains('还款') || combined.contains('月付')) {
           direction = FinanceDirection.expense;
@@ -487,8 +504,16 @@ class BillCsvParser {
       }
 
       // Special check: Platform withdrawals and campaign rewards
-      if (party.contains('快手') ||
-          party.contains('北京达佳互联') ||
+      final isKuaishouIncome =
+          (party.contains('快手') || party.contains('北京达佳互联')) &&
+              (desc.contains('提现') ||
+                  desc.contains('收益') ||
+                  desc.contains('奖励') ||
+                  desc.contains('分成') ||
+                  desc.contains('红包') ||
+                  rawDir.contains('收') ||
+                  rawDir.contains('入'));
+      if (isKuaishouIncome ||
           desc.contains('快手提现') ||
           desc.contains('平台收益') ||
           party.contains('蚂蚁森林') ||

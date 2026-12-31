@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,8 +9,8 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/attachment/presentation/attachment_panel.dart';
 import 'package:lifehub/features/media/data/media_repository.dart';
 import 'package:lifehub/features/media/domain/media_models.dart';
-import 'package:lifehub/features/media/presentation/media_category_page.dart';
 import 'package:lifehub/features/media/presentation/media_editors.dart';
+import 'package:lifehub/features/media/presentation/media_series_page.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
 
 class MediaEntryPage extends ConsumerStatefulWidget {
@@ -23,277 +25,383 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
   var revision = 0;
   MediaRepository get repository => MediaRepository(ref.read(databaseProvider));
 
+  void _bumpRefresh() {
+    if (!mounted) return;
+    setState(() => revision++);
+    ref.read(refreshProvider.notifier).state++;
+  }
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<_EntryData?>(
-        key: ValueKey(revision),
-        future: _load(),
-        builder: (context, snapshot) {
-          final data = snapshot.data;
-          return Scaffold(
-            appBar: AppBar(
-              title: Text(data?.entry.title ?? '影视作品'),
-              actions: data == null
-                  ? null
-                  : [
-                      IconButton(
-                        tooltip: '修改',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => _edit(data.entry),
+  Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
+    return FutureBuilder<_EntryData?>(
+      key: ValueKey('$revision-$globalRefresh'),
+      future: _load(),
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final category = data == null
+            ? null
+            : MediaCategory.fromDb(data.entry.category);
+        final coverPath = data == null
+            ? null
+            : data.entry.coverPath ?? data.series?.coverPath;
+        final hasCover =
+            coverPath != null &&
+            coverPath.trim().isNotEmpty &&
+            File(coverPath).existsSync();
+
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: MediaMarqueeText(data?.entry.title ?? '影视作品'),
+            actions: data == null
+                ? null
+                : [
+                    IconButton(
+                      tooltip: '修改',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
                       ),
-                      PopupMenuButton<String>(
-                        onSelected: (value) {
-                          if (value == 'delete') _delete(data.entry);
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'delete',
-                            child:
-                                Text('删除', style: TextStyle(color: Colors.red)),
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _edit(data.entry),
+                    ),
+                    PopupMenuButton<String>(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      onSelected: (value) {
+                        if (value == 'delete') _delete(data.entry);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            '删除',
+                            style: TextStyle(color: Colors.red),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ],
+          ),
+          body: snapshot.connectionState != ConnectionState.done
+              ? const Center(child: CircularProgressIndicator())
+              : data == null
+              ? const Center(child: Text('作品不存在或已删除'))
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    Card(
+                      elevation: 0,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                        ),
                       ),
-                    ],
-            ),
-            body: snapshot.connectionState != ConnectionState.done
-                ? const Center(child: CircularProgressIndicator())
-                : data == null
-                    ? const Center(child: Text('作品不存在或已删除'))
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Card(
-                            elevation: 0,
-                            clipBehavior: Clip.antiAlias,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .outlineVariant
-                                    .withValues(alpha: 0.5),
+                          Container(
+                            height: 4,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: mediaCategoryGradient(category!),
                               ),
                             ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: mediaCategoryGradient(
-                                          MediaCategory.fromDb(
-                                              data.entry.category)),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    MediaCoverThumbnail(
+                                      category: category,
+                                      coverPath: coverPath,
+                                      width: hasCover ? 60 : 44,
+                                      height: hasCover ? 86 : 44,
+                                      borderRadius: 12,
+                                      iconSize: 24,
+                                      onTap: hasCover
+                                          ? () => showMediaCoverPreview(
+                                              context,
+                                              coverPath: coverPath,
+                                              title: data.entry.title,
+                                            )
+                                          : null,
                                     ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(children: [
-                                        Container(
-                                          width: 44,
-                                          height: 44,
-                                          decoration: BoxDecoration(
-                                            color: mediaCategoryLightColor(
-                                                MediaCategory.fromDb(
-                                                    data.entry.category)),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          child: Icon(
-                                            mediaCategoryIcon(
-                                                MediaCategory.fromDb(
-                                                    data.entry.category)),
-                                            color: mediaCategoryColor(
-                                                MediaCategory.fromDb(
-                                                    data.entry.category)),
-                                            size: 24,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
                                             data.entry.title,
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .titleLarge
                                                 ?.copyWith(
-                                                    fontWeight:
-                                                        FontWeight.bold),
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                           ),
-                                        ),
-                                        ActionChip(
-                                          avatar: Container(
-                                            width: 8,
-                                            height: 8,
-                                            decoration: BoxDecoration(
-                                              color: mediaStatusColor(
-                                                  MediaWatchStatus.fromDb(
-                                                      data.entry.watchStatus)),
-                                              shape: BoxShape.circle,
+                                          if (data.entry.subtitle != null &&
+                                              data.entry.subtitle!
+                                                  .trim()
+                                                  .isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              data.entry.subtitle!,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
                                             ),
-                                          ),
-                                          label: Text(
-                                            '状态：${MediaWatchStatus.fromDb(data.entry.watchStatus).label}',
-                                          ),
-                                          onPressed: () =>
-                                              _changeStatus(data.entry),
-                                        ),
-                                      ]),
-                                      if (data.series != null)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                              top: 8, left: 2),
-                                          child: Row(
+                                          ],
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
                                             children: [
-                                              Icon(
-                                                Icons.collections_bookmark_outlined,
-                                                size: 14,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                '系列：${data.series!.title}',
-                                                style: TextStyle(
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .primary,
-                                                  fontWeight: FontWeight.w500,
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      mediaCategoryLightColor(
+                                                        category,
+                                                        context,
+                                                      ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  mediaEntryTypeBadgeLabel(
+                                                    data.entry,
+                                                  ),
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        mediaCategoryTextColor(
+                                                          category,
+                                                          context,
+                                                        ),
+                                                  ),
                                                 ),
                                               ),
+                                              if (data.entry.releaseYear !=
+                                                  null)
+                                                Text(
+                                                  '${data.entry.releaseYear}年',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                ),
                                             ],
                                           ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    ActionChip(
+                                      avatar: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: mediaStatusColor(
+                                            MediaWatchStatus.fromDb(
+                                              data.entry.watchStatus,
+                                            ),
+                                          ),
+                                          shape: BoxShape.circle,
                                         ),
-                                      const SizedBox(height: 12),
-                                      Text(mediaProgressText(data.entry)),
-                                      if (data.entry.lastWatchedAt != null)
-                                        Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 4),
-                                          child: Text(
-                                            '上次观看：${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.fromMillisecondsSinceEpoch(data.entry.lastWatchedAt!))}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .outline,
-                                                ),
+                                      ),
+                                      label: Text(
+                                        '状态：${MediaWatchStatus.fromDb(data.entry.watchStatus).label}',
+                                      ),
+                                      onPressed: () =>
+                                          _changeStatus(data.entry),
+                                    ),
+                                    if (data.series != null)
+                                      ActionChip(
+                                        key: const ValueKey(
+                                          'entry-series-link',
+                                        ),
+                                        avatar: Icon(
+                                          Icons.collections_bookmark_outlined,
+                                          size: 16,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                        ),
+                                        label: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 220,
+                                          ),
+                                          child: MediaMarqueeText(
+                                            '系列：${data.series!.title}',
                                           ),
                                         ),
-                                      const SizedBox(height: 12),
-                                      _ProgressActions(
-                                        entry: data.entry,
-                                        onEditEpisodes: () =>
-                                            _editEpisodes(data.entry),
-                                        onNextEpisode: (value) =>
-                                            _watchNextEpisode(
-                                                data.entry, value),
-                                        onMovie: _updateMovie,
-                                        onComplete: _complete,
+                                        onPressed: () =>
+                                            _openSeries(data.series!.id),
                                       ),
-                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(mediaProgressText(data.entry)),
+                                if (data.entry.lastWatchedAt != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      '上次观看：${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.fromMillisecondsSinceEpoch(data.entry.lastWatchedAt!))}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.outline,
+                                          ),
+                                    ),
                                   ),
+                                const SizedBox(height: 12),
+                                _ProgressActions(
+                                  entry: data.entry,
+                                  onEditEpisodes: () =>
+                                      _editEpisodes(data.entry),
+                                  onNextEpisode: (value) =>
+                                      _watchNextEpisode(data.entry, value),
+                                  onMovie: _updateMovie,
+                                  onComplete: _complete,
                                 ),
                               ],
                             ),
                           ),
-                          if (data.entry.description != null ||
-                              data.entry.note != null ||
-                              data.entry.rating != null)
-                            Card(
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: BorderSide(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant
-                                      .withValues(alpha: 0.5),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (data.entry.rating != null) ...[
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.star_rounded,
-                                              color: Colors.amber, size: 22),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '评分：${data.entry.rating} / 10',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                    if (data.entry.description != null) ...[
-                                      const SizedBox(height: 8),
-                                      Text(data.entry.description!),
-                                    ],
-                                    if (data.entry.note != null) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        '备注：${data.entry.note!}',
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ),
-                          if (data.next != null)
-                            Card(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .secondaryContainer,
-                              child: ListTile(
-                                leading: const Icon(Icons.skip_next_outlined),
-                                title: const Text('下一项'),
-                                subtitle: Text(data.next!.title),
-                                trailing: TextButton(
-                                  onPressed: () async {
-                                    await repository.setStatus(data.next!.id,
-                                        MediaWatchStatus.watching);
-                                    if (mounted) {
-                                      Navigator.pushReplacement(
-                                        this.context,
-                                        MaterialPageRoute(
-                                          builder: (_) => MediaEntryPage(
-                                              entryId: data.next!.id),
-                                        ),
-                                      );
-                                    }
-                                  },
-                                  child: const Text('开始'),
-                                ),
-                              ),
-                            ),
-                          AttachmentPanel(
-                            entityType: 'MEDIA_ENTRY',
-                            entityId: data.entry.id,
-                          ),
                         ],
                       ),
-          );
-        },
-      );
+                    ),
+                    if (data.entry.description != null ||
+                        data.entry.note != null ||
+                        data.entry.rating != null)
+                      Card(
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (data.entry.rating != null) ...[
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      color: Colors.amber,
+                                      size: 22,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '评分：${data.entry.rating} / 10',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              if (data.entry.description != null) ...[
+                                const SizedBox(height: 8),
+                                Text(data.entry.description!),
+                              ],
+                              if (data.entry.note != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  '备注：${data.entry.note!}',
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (data.next != null)
+                      Card(
+                        color: Theme.of(context).colorScheme.secondaryContainer,
+                        child: ListTile(
+                          leading: const Icon(Icons.skip_next_outlined),
+                          title: const Text('下一项'),
+                          subtitle: MediaMarqueeText(data.next!.title),
+                          trailing: TextButton(
+                            onPressed: () async {
+                              await repository.setStatus(
+                                data.next!.id,
+                                MediaWatchStatus.watching,
+                              );
+                              if (mounted) {
+                                ref.read(refreshProvider.notifier).state++;
+                                Navigator.pushReplacement(
+                                  this.context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        MediaEntryPage(entryId: data.next!.id),
+                                  ),
+                                );
+                              }
+                            },
+                            child: const Text('开始'),
+                          ),
+                        ),
+                      ),
+                    AttachmentPanel(
+                      entityType: 'MEDIA_ENTRY',
+                      entityId: data.entry.id,
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
 
   Future<_EntryData?> _load() async {
     final entry = await repository.getEntry(widget.entryId);
@@ -307,22 +415,29 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
     );
   }
 
+  Future<void> _openSeries(String seriesId) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => MediaSeriesPage(seriesId: seriesId)),
+    );
+    _bumpRefresh();
+  }
+
   Future<void> _edit(MediaEntry entry) async {
     await showMediaEntryEditor(context, repository, existing: entry);
-    if (mounted) setState(() => revision++);
+    _bumpRefresh();
   }
 
   Future<void> _editEpisodes(MediaEntry entry) async {
     final value = await showEpisodeProgressDialog(context, entry);
     if (value == null) return;
     await repository.updateEpisodeProgress(entry.id, value);
-    if (mounted) setState(() => revision++);
+    _bumpRefresh();
   }
 
   Future<void> _watchNextEpisode(MediaEntry entry, int value) async {
     await repository.updateEpisodeProgress(entry.id, value);
-    if (!mounted) return;
-    setState(() => revision++);
+    _bumpRefresh();
   }
 
   Future<void> _changeStatus(MediaEntry entry) async {
@@ -378,45 +493,20 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
       }
     }
     await repository.setStatus(entry.id, selected);
-    if (mounted) setState(() => revision++);
+    _bumpRefresh();
   }
 
   Future<void> _updateMovie(MediaEntry entry) async {
-    final controller = TextEditingController(
-        text: (entry.playbackPositionSeconds ~/ 60).toString());
-    final result = await showDialog<int>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('修改进度'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: '已观看分钟数'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-                dialogContext, int.tryParse(controller.text.trim())),
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
-    if (result == null) return;
+    final seconds = await showMovieProgressDialog(context, entry);
+    if (seconds == null || !mounted) return;
     try {
-      await repository.updateMoviePosition(entry.id, result * 60);
-      if (mounted) setState(() => revision++);
+      await repository.updateMoviePosition(entry.id, seconds);
+      _bumpRefresh();
     } on RangeError {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('播放位置不能超过总时长')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('播放位置不能超过总时长')));
       }
     }
   }
@@ -431,7 +521,7 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
     } else {
       await repository.setStatus(entry.id, MediaWatchStatus.completed);
     }
-    if (mounted) setState(() => revision++);
+    _bumpRefresh();
   }
 
   Future<void> _delete(MediaEntry entry) async {
@@ -455,7 +545,10 @@ class _MediaEntryPageState extends ConsumerState<MediaEntryPage> {
     );
     if (confirmed != true) return;
     await repository.deleteEntry(entry.id);
-    if (mounted) Navigator.pop(context, true);
+    if (mounted) {
+      ref.read(refreshProvider.notifier).state++;
+      Navigator.pop(context, true);
+    }
   }
 }
 
@@ -484,20 +577,74 @@ class _ProgressActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final episodes = MediaEntryType.fromDb(entry.entryType).usesEpisodeProgress;
     if (!episodes) {
-      return Wrap(spacing: 8, children: [
-        OutlinedButton.icon(
-          onPressed: () => onMovie(entry),
-          icon: const Icon(Icons.timelapse),
-          label: const Text('修改进度'),
-        ),
-        FilledButton.tonal(
-          onPressed: entry.watchStatus == MediaWatchStatus.completed.dbValue
-              ? null
-              : () => onComplete(entry),
-          child: const Text('标记看完'),
-        ),
-      ]);
+      final hasDuration =
+          entry.durationSeconds != null && entry.durationSeconds! > 0;
+      final fraction = hasDuration
+          ? (entry.playbackPositionSeconds / entry.durationSeconds!).clamp(
+              0.0,
+              1.0,
+            )
+          : 0.0;
+      final percent = (fraction * 100).toInt();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasDuration) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '播放进度',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+                Text(
+                  '$percent%',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                key: const ValueKey('movie-detail-progress-bar'),
+                value: fraction,
+                minHeight: 6,
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => onMovie(entry),
+                icon: const Icon(Icons.timelapse),
+                label: const Text('修改进度'),
+              ),
+              FilledButton.tonal(
+                onPressed:
+                    entry.watchStatus == MediaWatchStatus.completed.dbValue
+                    ? null
+                    : () => onComplete(entry),
+                child: const Text('标记看完'),
+              ),
+            ],
+          ),
+        ],
+      );
     }
+
     final next = MediaProgressRules.nextEpisode(
       completed: entry.completedEpisodes,
       total: entry.totalEpisodes,
@@ -508,87 +655,87 @@ class _ProgressActions extends StatelessWidget {
         : 0.0;
     final progressPercent = (progressFraction * 100).toInt();
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (hasTotal) ...[
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              '当前进度',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-            ),
-            Text(
-              '$progressPercent%',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: progressFraction,
-            minHeight: 6,
-            backgroundColor:
-                Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3),
-          ),
-        ),
-        const SizedBox(height: 8),
-      ],
-      if (next != null)
-        Row(
-          children: [
-            Icon(
-              Icons.play_circle_fill_rounded,
-              size: 16,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '下一集：第 $next 集',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasTotal) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '当前进度',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
               ),
+              Text(
+                '$progressPercent%',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progressFraction,
+              minHeight: 6,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (next != null)
+          Row(
+            children: [
+              Icon(
+                Icons.play_circle_fill_rounded,
+                size: 16,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '下一集：第 $next 集',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            OutlinedButton(
+              onPressed: onEditEpisodes,
+              child: const Text('修改进度'),
+            ),
+            const Spacer(),
+            FilledButton(
+              onPressed: next == null
+                  ? null
+                  : () {
+                      HapticFeedback.lightImpact();
+                      onNextEpisode(next);
+                    },
+              child: Text(next == null ? '已看完' : '看完第 $next 集'),
             ),
           ],
         ),
-      const SizedBox(height: 8),
-      Row(children: [
-        OutlinedButton(
-          onPressed: onEditEpisodes,
-          child: const Text('修改进度'),
-        ),
-        const Spacer(),
-        FilledButton(
-          onPressed: next == null
-              ? null
-              : () {
-                  HapticFeedback.lightImpact();
-                  onNextEpisode(next);
-                },
-          child: Text(next == null ? '已看完' : '看完第 $next 集'),
-        ),
-      ]),
-      if (hasTotal && entry.totalEpisodes! <= 60)
-        _EpisodePicker(
-          entry: entry,
-          onSelectEpisode: onNextEpisode,
-        ),
-    ]);
+        if (hasTotal)
+          _EpisodePicker(entry: entry, onSelectEpisode: onNextEpisode),
+      ],
+    );
   }
 }
 
 class _EpisodePicker extends StatefulWidget {
-  const _EpisodePicker({
-    required this.entry,
-    required this.onSelectEpisode,
-  });
+  const _EpisodePicker({required this.entry, required this.onSelectEpisode});
 
   final MediaEntry entry;
   final ValueChanged<int> onSelectEpisode;
@@ -598,13 +745,54 @@ class _EpisodePicker extends StatefulWidget {
 }
 
 class _EpisodePickerState extends State<_EpisodePicker> {
-  var expanded = false;
+  static const _segmentSize = 50;
+  var _expanded = false;
+  late int _segmentIndex;
+
+  int _defaultSegmentFor(MediaEntry entry) {
+    final total = entry.totalEpisodes ?? 1;
+    final focusEp = (entry.completedEpisodes + 1).clamp(1, total);
+    return (focusEp - 1) ~/ _segmentSize;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _segmentIndex = _defaultSegmentFor(widget.entry);
+  }
+
+  @override
+  void didUpdateWidget(covariant _EpisodePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final total = widget.entry.totalEpisodes ?? 1;
+    final maxSegment = (total - 1) ~/ _segmentSize;
+    if (_segmentIndex > maxSegment) {
+      _segmentIndex = maxSegment;
+    }
+    if (oldWidget.entry.id != widget.entry.id) {
+      _segmentIndex = _defaultSegmentFor(widget.entry);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final total = widget.entry.totalEpisodes!;
     final completed = widget.entry.completedEpisodes;
-    final showCount = (total <= 24 || expanded) ? total : 24;
+    final isSegmented = total > _segmentSize;
+    final segmentCount = (total + _segmentSize - 1) ~/ _segmentSize;
+    final startEpisode = isSegmented ? _segmentIndex * _segmentSize + 1 : 1;
+    final endEpisode = isSegmented
+        ? ((_segmentIndex + 1) * _segmentSize).clamp(1, total)
+        : (total <= 24 || _expanded)
+        ? total
+        : 24;
+    final itemCount = endEpisode - startEpisode + 1;
+    final itemWidth = endEpisode >= 1000
+        ? 64.0
+        : endEpisode >= 100
+        ? 56.0
+        : 48.0;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -618,43 +806,70 @@ class _EpisodePickerState extends State<_EpisodePicker> {
                 Icon(
                   Icons.grid_view_rounded,
                   size: 15,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: colorScheme.primary,
                 ),
                 const SizedBox(width: 4),
                 Text(
                   '选集打卡',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.primary,
+                  ),
                 ),
               ],
             ),
-            if (total > 24)
+            if (!isSegmented && total > 24)
               GestureDetector(
-                onTap: () => setState(() => expanded = !expanded),
+                onTap: () => setState(() => _expanded = !_expanded),
                 child: Text(
-                  expanded ? '收起' : '展开全部 ($total 集)',
+                  _expanded ? '收起' : '展开全部 ($total 集)',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colorScheme.primary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+              )
+            else if (isSegmented)
+              Text(
+                '共 $total 集',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
               ),
           ],
         ),
+        if (isSegmented) ...[
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var seg = 0; seg < segmentCount; seg++) ...[
+                  ChoiceChip(
+                    key: ValueKey('episode-segment-$seg'),
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      '${seg * _segmentSize + 1}-${((seg + 1) * _segmentSize).clamp(1, total)}',
+                    ),
+                    selected: _segmentIndex == seg,
+                    onSelected: (_) => setState(() => _segmentIndex = seg),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
         Wrap(
           spacing: 6,
           runSpacing: 6,
-          children: List.generate(showCount, (index) {
-            final ep = index + 1;
+          children: List.generate(itemCount, (index) {
+            final ep = startEpisode + index;
             final isCompleted = ep <= completed;
             final isNext = ep == completed + 1;
-
-            final theme = Theme.of(context);
-            final colorScheme = theme.colorScheme;
 
             Color bgColor;
             Color textColor;
@@ -668,7 +883,9 @@ class _EpisodePickerState extends State<_EpisodePicker> {
               textColor = colorScheme.primary;
               border = Border.all(color: colorScheme.primary, width: 2);
             } else {
-              bgColor = colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
+              bgColor = colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              );
               textColor = colorScheme.onSurfaceVariant;
             }
 
@@ -679,7 +896,7 @@ class _EpisodePickerState extends State<_EpisodePicker> {
                 widget.onSelectEpisode(ep);
               },
               child: Container(
-                width: 44,
+                width: itemWidth,
                 height: 38,
                 decoration: BoxDecoration(
                   color: bgColor,
@@ -718,7 +935,5 @@ class _EpisodePickerState extends State<_EpisodePicker> {
 
 bool _hasProgress(MediaEntry entry) =>
     MediaEntryType.fromDb(entry.entryType).usesEpisodeProgress
-        ? entry.completedEpisodes > 0
-        : entry.playbackPositionSeconds > 0;
-
-
+    ? entry.completedEpisodes > 0
+    : entry.playbackPositionSeconds > 0;

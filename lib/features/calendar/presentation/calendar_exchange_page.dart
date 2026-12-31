@@ -5,9 +5,48 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:lifehub/core/notifications/notification_actions.dart';
 import 'package:lifehub/core/providers.dart';
+import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/calendar/domain/ics_codec.dart';
 import 'package:lifehub/features/event/data/event_repository.dart';
+
+EventDraft buildImportedEventDraft(CalendarExchangeItem item) {
+  final localStart = item.start.toLocal();
+  final localEnd = item.end.toLocal();
+  return EventDraft(
+    title: item.title,
+    start: localStart,
+    end: localEnd,
+    allDay: item.allDay,
+    localDate: item.allDay ? DateKeys.toLocalDateKey(localStart) : null,
+    location: item.location,
+    notes: item.notes,
+  );
+}
+
+String formatExchangePreviewTime(CalendarExchangeItem item) {
+  final localStart = item.start.toLocal();
+  final localEnd = item.end.toLocal();
+  if (item.allDay) {
+    final startDay = DateTime(localStart.year, localStart.month, localStart.day);
+    final inclusiveEnd = DateTime(localEnd.year, localEnd.month, localEnd.day)
+        .subtract(const Duration(days: 1));
+    final startText = DateFormat('yyyy-MM-dd').format(startDay);
+    if (!inclusiveEnd.isAfter(startDay)) {
+      return '$startText · 全天';
+    }
+    return '$startText 至 ${DateFormat('yyyy-MM-dd').format(inclusiveEnd)} · 全天';
+  }
+  final sameDay = localStart.year == localEnd.year &&
+      localStart.month == localEnd.month &&
+      localStart.day == localEnd.day;
+  if (sameDay) {
+    return '${DateFormat('yyyy-MM-dd HH:mm').format(localStart)}–${DateFormat('HH:mm').format(localEnd)}';
+  }
+  return '${DateFormat('yyyy-MM-dd HH:mm').format(localStart)} – ${DateFormat('yyyy-MM-dd HH:mm').format(localEnd)}';
+}
 
 class CalendarExchangePage extends ConsumerWidget {
   const CalendarExchangePage({super.key});
@@ -53,7 +92,7 @@ class CalendarExchangePage extends ConsumerWidget {
         withData: false,
       );
       if (picked == null || picked.files.isEmpty) return;
-      final file = picked.files.single;
+      final file = picked.files.first;
       if (file.size > IcsCodec.maxImportBytes || file.path == null) {
         throw const FormatException('ICS 文件过大或无法读取');
       }
@@ -72,28 +111,44 @@ class CalendarExchangePage extends ConsumerWidget {
                   children: [
                     ...result.warnings.map(
                       (warning) => ListTile(
-                        leading: const Icon(Icons.warning_amber_outlined),
+                        leading: Icon(
+                          Icons.warning_amber_outlined,
+                          color: Theme.of(context).colorScheme.tertiary,
+                        ),
                         title: Text(warning),
                       ),
                     ),
                     ...result.items.take(20).map(
                           (item) => ListTile(
                             title: Text(item.title),
-                            subtitle: Text(item.start.toLocal().toString()),
+                            subtitle: Text(formatExchangePreviewTime(item)),
                           ),
                         ),
+                    if (result.items.length > 20)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          '仅预览前 20 项，确认后将导入全部 ${result.items.length} 项。',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
                   ],
                 ),
               ),
               actions: [
                 TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('取消')),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('取消'),
+                ),
                 FilledButton(
-                    onPressed: result.items.isEmpty
-                        ? null
-                        : () => Navigator.pop(context, true),
-                    child: const Text('确认导入')),
+                  onPressed: result.items.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, true),
+                  child: const Text('确认导入'),
+                ),
               ],
             ),
           ) ??
@@ -101,19 +156,7 @@ class CalendarExchangePage extends ConsumerWidget {
       if (!confirmed) return;
       final repository = EventRepository(ref.read(databaseProvider));
       for (final item in result.items) {
-        await repository.create(EventDraft(
-          title: item.title,
-          start: item.start.toLocal(),
-          end: item.end.toLocal(),
-          allDay: item.allDay,
-          localDate: item.allDay
-              ? item.start.year * 10000 +
-                  item.start.month * 100 +
-                  item.start.day
-              : null,
-          location: item.location,
-          notes: item.notes,
-        ));
+        await repository.create(buildImportedEventDraft(item));
       }
       ref.read(refreshProvider.notifier).state++;
       if (context.mounted) {
@@ -121,6 +164,7 @@ class CalendarExchangePage extends ConsumerWidget {
           SnackBar(content: Text('已导入 ${result.items.length} 项')),
         );
       }
+      await refreshReminders(ref);
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -165,9 +209,13 @@ class CalendarExchangePage extends ConsumerWidget {
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error is FormatException
-                ? error.message : '日历导出失败')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is FormatException ? error.message : '日历导出失败',
+            ),
+          ),
+        );
       }
     }
   }

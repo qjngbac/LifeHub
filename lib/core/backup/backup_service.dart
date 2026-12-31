@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:lifehub/core/database/app_database.dart';
+import 'package:lifehub/core/time/time_zone_resolver.dart';
 import 'package:lifehub/core/backup/encrypted_backup_codec.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/event/domain/recurrence.dart';
@@ -14,8 +15,19 @@ import 'package:lifehub/features/habit/domain/habit_rules.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 
 enum ImportMode { replace, merge }
+
+class BackupImportResult {
+  const BackupImportResult({
+    this.obsoleteNotificationIds = const {},
+    this.attachmentCleanupFailed = false,
+  });
+
+  final Set<int> obsoleteNotificationIds;
+  final bool attachmentCleanupFailed;
+}
 
 class BackupInspection {
   const BackupInspection({
@@ -322,7 +334,7 @@ class BackupService {
     return encrypted;
   }
 
-  Future<void> importEncryptedJson(
+  Future<BackupImportResult> importEncryptedJson(
     String source,
     String password, {
     ImportMode mode = ImportMode.replace,
@@ -334,7 +346,7 @@ class BackupService {
       password,
     );
     inspectJson(clear);
-    await importJson(clear, mode: mode);
+    return importJson(clear, mode: mode);
   }
 
   Future<List<Map<String, Object?>>> _attachmentFilePayload(
@@ -363,20 +375,46 @@ class BackupService {
     return result;
   }
 
-  Future<File> exportToFile({bool includeAttachmentFiles = true}) async {
+  static Future<Directory> _backupDirectory() async {
     final root = await getApplicationDocumentsDirectory();
-    final directory = Directory(p.join(root.path, 'lifehub_backups'));
+    return Directory(p.join(root.path, 'lifehub_backups'));
+  }
+
+  static Future<Directory> automaticBackupDirectory() async =>
+      Directory(p.join((await _backupDirectory()).path, 'automatic'));
+
+  Future<File> exportToFile({
+    bool includeAttachmentFiles = true,
+    bool automatic = false,
+  }) async {
+    final directory = automatic
+        ? await automaticBackupDirectory()
+        : await _backupDirectory();
     await directory.create(recursive: true);
     final now = DateTime.now();
     String two(int value) => value.toString().padLeft(2, '0');
+    final fraction = (now.millisecond * 1000 + now.microsecond)
+        .toString()
+        .padLeft(6, '0');
     final name =
         'lifehub_${now.year}${two(now.month)}${two(now.day)}_'
-        '${two(now.hour)}${two(now.minute)}${two(now.second)}.json';
+        '${two(now.hour)}${two(now.minute)}${two(now.second)}_'
+        '${fraction}_${const Uuid().v4()}.json';
     final file = File(p.join(directory.path, name));
-    return file.writeAsString(
-      await exportJson(includeAttachmentFiles: includeAttachmentFiles),
-      flush: true,
-    );
+    final temporary = File('${file.path}.tmp');
+    try {
+      await temporary.writeAsString(
+        await exportJson(includeAttachmentFiles: includeAttachmentFiles),
+        flush: true,
+      );
+      return await temporary.rename(file.path);
+    } finally {
+      try {
+        if (await temporary.exists()) await temporary.delete();
+      } on FileSystemException {
+        // A leftover temporary file is excluded from restore and retention.
+      }
+    }
   }
 
   Future<bool> exportWithPicker({bool includeAttachmentFiles = true}) async {
@@ -454,23 +492,23 @@ class BackupService {
     throw const FileSystemException('无法读取所选备份');
   }
 
-  Future<List<File>> backupFiles() async {
-    final root = await getApplicationDocumentsDirectory();
-    final directory = Directory(p.join(root.path, 'lifehub_backups'));
-    if (!await directory.exists()) return [];
-    final files = await directory
-        .list()
-        .where((entity) => entity is File && entity.path.endsWith('.json'))
-        .cast<File>()
-        .toList();
-    files.sort((a, b) => b.path.compareTo(a.path));
+  Future<List<File>> backupFiles({bool automaticOnly = false}) async {
+    final files = <File>[];
+    final automatic = await automaticBackupDirectory();
+    for (final directory in [if (!automaticOnly) await _backupDirectory(), automatic]) {
+      if (!await directory.exists()) continue;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.json')) files.add(entity);
+      }
+    }
+    files.sort((a, b) => p.basename(b.path).compareTo(p.basename(a.path)));
     return files;
   }
 
-  Future<void> importFile(File file) async =>
+  Future<BackupImportResult> importFile(File file) async =>
       importJson(await _readBoundedFile(file));
 
-  Future<void> importJson(
+  Future<BackupImportResult> importJson(
     String source, {
     ImportMode mode = ImportMode.replace,
   }) async {
@@ -574,6 +612,18 @@ class BackupService {
       return values.map((value) {
         final row = Map<String, dynamic>.from(value);
         row['mode'] ??= 'COUNTDOWN';
+        return row;
+      }).toList();
+    }
+
+    List<Map<String, dynamic>> withV13FinanceEntryDefaults(
+      List<Map<String, dynamic>> values,
+    ) {
+      if (backupSchema >= 13) return values;
+      return values.map((value) {
+        final row = Map<String, dynamic>.from(value);
+        row['expenseNature'] ??= 'NEED';
+        row['isReimbursable'] ??= false;
         return row;
       }).toList();
     }
@@ -706,9 +756,8 @@ class BackupService {
       'financeAccounts',
       13,
     ).map(FinanceAccountEntry.fromJson).toList();
-    final financeEntries = versionedRows(
-      'financeEntries',
-      7,
+    final financeEntries = withV13FinanceEntryDefaults(
+      versionedRows('financeEntries', 7),
     ).map(FinanceEntry.fromJson).toList();
     final credentialRecords = versionedRows(
       'credentialRecords',
@@ -846,14 +895,9 @@ class BackupService {
       );
       await _removeStaleMergeRows(_database.habits.actualTableName, habits);
       await _removeStaleMergeRows(
-        _database.habitLogs.actualTableName,
-        habitLogs,
-      );
-      await _removeStaleMergeRows(
         _database.relationshipProfiles.actualTableName,
         relationships,
       );
-      await _removeStaleMergeRows(_database.moodLogs.actualTableName, moodLogs);
       await _removeStaleMergeRows(
         _database.lifeEvents.actualTableName,
         lifeEvents,
@@ -872,14 +916,9 @@ class BackupService {
         milestones,
       );
       await _removeStaleMergeRows(
-        _database.entityLinks.actualTableName,
-        entityLinks,
-      );
-      await _removeStaleMergeRows(
         _database.focusSessions.actualTableName,
         focusSessions,
       );
-      await _removeStaleMergeRows(_database.reviews.actualTableName, reviews);
       await _removeStaleMergeRows(
         _database.inboxItems.actualTableName,
         inboxItems,
@@ -887,10 +926,6 @@ class BackupService {
       await _removeStaleMergeRows(
         _database.automationRules.actualTableName,
         automationRules,
-      );
-      await _removeStaleMergeRows(
-        _database.automationRuns.actualTableName,
-        automationRuns,
       );
       await _removeStaleMergeRows(
         _database.savedItems.actualTableName,
@@ -901,16 +936,8 @@ class BackupService {
         attachments,
       );
       await _removeStaleMergeRows(
-        _database.attachmentLinks.actualTableName,
-        attachmentLinks,
-      );
-      await _removeStaleMergeRows(
         _database.locations.actualTableName,
         locations,
-      );
-      await _removeStaleMergeRows(
-        _database.tripProfiles.actualTableName,
-        tripProfiles,
       );
       await _removeStaleMergeRows(
         _database.tripExpenses.actualTableName,
@@ -919,10 +946,6 @@ class BackupService {
       await _removeStaleMergeRows(
         _database.weatherLocations.actualTableName,
         weatherLocations,
-      );
-      await _removeStaleMergeRows(
-        _database.weatherForecastCaches.actualTableName,
-        weatherForecastCaches,
       );
       await _removeStaleMergeRows(
         _database.eveningPrepItems.actualTableName,
@@ -935,10 +958,6 @@ class BackupService {
       await _removeStaleMergeRows(
         _database.medicationPlans.actualTableName,
         medicationPlans,
-      );
-      await _removeStaleMergeRows(
-        _database.medicationLogs.actualTableName,
-        medicationLogs,
       );
       await _removeStaleMergeRows(
         _database.emergencyCards.actualTableName,
@@ -997,17 +1016,110 @@ class BackupService {
       await _removeStaleConfigs(configs);
     }
 
-    final previousAttachmentPaths = mode == ImportMode.replace
-        ? (await _database.select(_database.attachments).get())
-              .map((value) => value.storedPath)
-              .toList()
-        : const <String>[];
+    Future<void> mergeBusinessKeys() async {
+      final remappedIds = <(String, String), String>{};
+      await _mergeBusinessRows(_database.habitLogs, habitLogs, (from, to) {
+        remappedIds[('HABIT_LOG', from)] = to;
+      });
+      await _mergeBusinessRows(_database.moodLogs, moodLogs, (from, to) {
+        remappedIds[('MOOD', from)] = to;
+      });
+      await _mergeBusinessRows(_database.reviews, reviews, (from, to) {
+        remappedIds[('REVIEW', from)] = to;
+      });
+      await _mergeBusinessRows(_database.automationRuns, automationRuns, (
+        from,
+        to,
+      ) {
+        remappedIds[('AUTOMATION_RUN', from)] = to;
+      });
+      await _mergeBusinessRows(_database.tripProfiles, tripProfiles, (from, to) {
+        remappedIds[('TRIP', from)] = to;
+      });
+      await _mergeBusinessRows(_database.weatherForecastCaches, weatherForecastCaches);
+      await _mergeBusinessRows(_database.medicationLogs, medicationLogs);
+
+      if (remappedIds.isNotEmpty) {
+        String remap(String? type, String id) =>
+            type == null ? id : remappedIds[(type, id)] ?? id;
+        for (var index = 0; index < tripExpenses.length; index++) {
+          final value = tripExpenses[index];
+          tripExpenses[index] = value.copyWith(tripId: remap('TRIP', value.tripId));
+        }
+        for (var index = 0; index < entityLinks.length; index++) {
+          final value = entityLinks[index];
+          entityLinks[index] = value.copyWith(
+            sourceId: remap(value.sourceType, value.sourceId),
+            targetId: remap(value.targetType, value.targetId),
+          );
+        }
+        for (var index = 0; index < attachmentLinks.length; index++) {
+          final value = attachmentLinks[index];
+          attachmentLinks[index] = value.copyWith(
+            entityId: remap(value.entityType, value.entityId),
+          );
+        }
+        for (var index = 0; index < entityTags.length; index++) {
+          final value = entityTags[index];
+          entityTags[index] = value.copyWith(
+            entityId: remap(value.entityType, value.entityId),
+          );
+        }
+        for (var index = 0; index < reminders.length; index++) {
+          final value = reminders[index];
+          reminders[index] = value.copyWith(
+            entityId: remap(value.entityType, value.entityId),
+          );
+        }
+        for (var index = 0; index < focusSessions.length; index++) {
+          final value = focusSessions[index];
+          if (value.entityId case final id?) {
+            focusSessions[index] = value.copyWith(
+              entityId: Value(remap(value.entityType, id)),
+            );
+          }
+        }
+        for (var index = 0; index < savedItems.length; index++) {
+          final value = savedItems[index];
+          if (value.associationId case final id?) {
+            savedItems[index] = value.copyWith(
+              associationId: Value(remap(value.associationType, id)),
+            );
+          }
+        }
+        for (var index = 0; index < changeLogs.length; index++) {
+          final value = changeLogs[index];
+          changeLogs[index] = value.copyWith(
+            entityId: remap(value.entityType, value.entityId),
+          );
+        }
+      }
+      await _mergeBusinessRows(_database.entityLinks, entityLinks);
+      await _mergeBusinessRows(_database.attachmentLinks, attachmentLinks);
+    }
+
+    var previousAttachmentPaths = const <String>[];
+    final obsoleteNotificationIds = <int>{};
     var attachmentRestore = const _AttachmentRestoreResult([], []);
     var restoredAttachments = <AttachmentEntry>[];
 
     try {
       await _database.transaction(() async {
-        if (mode == ImportMode.merge) await pruneMergeRows();
+        if (mode == ImportMode.merge) {
+          await mergeBusinessKeys();
+          await pruneMergeRows();
+        }
+        if (mode == ImportMode.replace) {
+          previousAttachmentPaths =
+              (await _database.select(_database.attachments).get())
+                  .map((attachment) => attachment.storedPath)
+                  .toList();
+          final previousReminders =
+              await _database.select(_database.reminders).get();
+          obsoleteNotificationIds
+            ..addAll(previousReminders.map((reminder) => reminder.notificationId))
+            ..removeAll(reminders.map((reminder) => reminder.notificationId));
+        }
         attachmentRestore = await _restoreAttachmentPayload(
           attachments,
           attachmentFiles,
@@ -1361,23 +1473,30 @@ class BackupService {
       await attachmentRestore.rollback();
       rethrow;
     }
-    if (mode == ImportMode.replace) {
-      await _removeReplacedAttachmentFiles(
+    return BackupImportResult(
+      obsoleteNotificationIds: Set.unmodifiable(obsoleteNotificationIds),
+      attachmentCleanupFailed: await _removeReplacedAttachmentFiles(
         previousAttachmentPaths,
         restoredAttachments.map((value) => value.storedPath).toSet(),
-      );
-    }
+      ),
+    );
   }
 
   Future<Directory> _attachmentRoot() async =>
       _attachmentStorageRoot ?? await AttachmentStorage.applicationDirectory();
 
-  Future<void> _removeReplacedAttachmentFiles(
+  Future<bool> _removeReplacedAttachmentFiles(
     List<String> previousPaths,
     Set<String> retainedPaths,
   ) async {
-    if (previousPaths.isEmpty) return;
-    final root = (await _attachmentRoot()).absolute.path;
+    if (previousPaths.isEmpty) return false;
+    final String root;
+    try {
+      root = (await _attachmentRoot()).absolute.path;
+    } catch (_) {
+      return true;
+    }
+    var failed = false;
     for (final path in previousPaths) {
       final file = File(path);
       final absolute = file.absolute.path;
@@ -1385,8 +1504,51 @@ class BackupService {
           !(p.equals(root, absolute) || p.isWithin(root, absolute))) {
         continue;
       }
-      if (await file.exists()) await file.delete();
+      try {
+        if (await file.exists()) await file.delete();
+      } on FileSystemException {
+        failed = true;
+      }
     }
+    return failed;
+  }
+
+  Future<void> _mergeBusinessRows<T extends Insertable<T>>(
+    TableInfo<Table, T> table,
+    List<T> rows, [
+    void Function(String incomingId, String localId)? remapId,
+  ]) async {
+    final uniqueColumns = table.uniqueKeys.single;
+    final idColumn = table.$primaryKey.single;
+    for (final row in rows) {
+      final incoming = row.toColumns(false);
+      final id = (incoming['id']! as Variable<String>).value!;
+      final sameKey = Expression.and([
+        for (final column in uniqueColumns)
+          column.equalsExp(incoming[column.$name]!),
+      ]);
+      final sameId = idColumn.equalsExp(incoming['id']!);
+      final matchingKey = await (_database.select(table)
+            ..where((_) => sameKey))
+          .getSingleOrNull();
+      final existing = matchingKey ??
+          await (_database.select(table)..where((_) => sameId)).getSingleOrNull();
+      if (existing == null) {
+        await _database.into(table).insert(row);
+        continue;
+      }
+      final local = existing.toColumns(false);
+      final localId = (local['id']! as Variable<String>).value!;
+      if (id != localId) remapId?.call(id, localId);
+      final incomingUpdatedAt = (incoming['updated_at']! as Variable<int>).value!;
+      final localUpdatedAt = (local['updated_at']! as Variable<int>).value!;
+      if (incomingUpdatedAt >= localUpdatedAt) {
+        incoming['id'] = local['id']!;
+        await (_database.update(table)..where((_) => idColumn.equals(localId)))
+            .write(RawValuesInsertable<T>(incoming));
+      }
+    }
+    rows.clear();
   }
 
   Future<void> _removeStaleMergeRows<T>(String table, List<T> values) async {
@@ -2485,6 +2647,11 @@ class BackupService {
       if (needsSchedule &&
           (row.timezoneId == null || row.timezoneId!.trim().isEmpty)) {
         throw const FormatException('未来比赛缺少时区');
+      }
+      if (row.timezoneId != null &&
+          row.timezoneId!.trim().isNotEmpty &&
+          !TimeZoneResolver.isValid(row.timezoneId!)) {
+        throw FormatException('比赛时区无效：${row.timezoneId}');
       }
       if ((row.scoreA == null) != (row.scoreB == null) ||
           row.scoreA != null && (row.scoreA! < 0 || row.scoreB! < 0)) {

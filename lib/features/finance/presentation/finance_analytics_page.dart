@@ -29,6 +29,25 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
     });
   }
 
+  Future<List<({DateTime month, int incomeMinor, int expenseMinor})>>
+      _loadSixMonthTrend(FinanceRepository repo, DateTime anchor) async {
+    final months = List.generate(
+      6,
+      (i) => DateTime(anchor.year, anchor.month - (5 - i), 1),
+    );
+    final summaries = await Future.wait(
+      months.map((m) => repo.richMonthlySummary(m.year, m.month)),
+    );
+    return [
+      for (var i = 0; i < months.length; i++)
+        (
+          month: months[i],
+          incomeMinor: summaries[i].incomeMinor,
+          expenseMinor: summaries[i].expenseMinor,
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -56,6 +75,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
             _selectedMonth.month == 1 ? _selectedMonth.year - 1 : _selectedMonth.year,
             _selectedMonth.month == 1 ? 12 : _selectedMonth.month - 1,
           ),
+          _loadSixMonthTrend(financeRepo, _selectedMonth),
         ]),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
@@ -66,6 +86,8 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
           final accounts = snapshot.data![1] as List<FinanceAccountEntry>;
           final entries = snapshot.data![2] as List<FinanceEntry>;
           final prevSummary = snapshot.data![3] as RichFinanceSummary;
+          final sixMonthTrend = snapshot.data![4]
+              as List<({DateTime month, int incomeMinor, int expenseMinor})>;
           final accountMap = {for (final a in accounts) a.id: a};
 
           final netBalance = summary.incomeMinor - summary.expenseMinor;
@@ -149,37 +171,51 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   child: Column(
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStatColumn(
-                            title: '当月总收入',
-                            value:
-                                '¥${(summary.incomeMinor / 100).toStringAsFixed(2)}',
-                            color: Colors.green,
-                            theme: theme,
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _buildStatColumn(
+                                title: '当月总收入',
+                                value:
+                                    '¥${(summary.incomeMinor / 100).toStringAsFixed(2)}',
+                                color: Colors.green,
+                                theme: theme,
+                              ),
+                            ),
                           ),
                           Container(
                               height: 36,
                               width: 1,
                               color: colorScheme.outlineVariant),
-                          _buildStatColumn(
-                            title: '当月总支出',
-                            value:
-                                '¥${(summary.expenseMinor / 100).toStringAsFixed(2)}',
-                            color: colorScheme.error,
-                            theme: theme,
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _buildStatColumn(
+                                title: '当月总支出',
+                                value:
+                                    '¥${(summary.expenseMinor / 100).toStringAsFixed(2)}',
+                                color: colorScheme.error,
+                                theme: theme,
+                              ),
+                            ),
                           ),
                           Container(
                               height: 36,
                               width: 1,
                               color: colorScheme.outlineVariant),
-                          _buildStatColumn(
-                            title: '结余率',
-                            value: '${savingsRate.toStringAsFixed(1)}%',
-                            color: netBalance >= 0
-                                ? colorScheme.primary
-                                : colorScheme.error,
-                            theme: theme,
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _buildStatColumn(
+                                title: '结余率',
+                                value: '${savingsRate.toStringAsFixed(1)}%',
+                                color: netBalance >= 0
+                                    ? colorScheme.primary
+                                    : colorScheme.error,
+                                theme: theme,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -194,6 +230,14 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                 current: summary,
                 previous: prevSummary,
                 previousMonthDate: prevMonthDate,
+                theme: theme,
+                colorScheme: colorScheme,
+              ),
+              const SizedBox(height: 14),
+
+              // Six-Month Income vs Expense Trend Card
+              _buildSixMonthTrendCard(
+                points: sixMonthTrend,
                 theme: theme,
                 colorScheme: colorScheme,
               ),
@@ -245,6 +289,179 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSixMonthTrendCard({
+    required List<({DateTime month, int incomeMinor, int expenseMinor})> points,
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    final incomeColor =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF15803D);
+    final expenseColor =
+        isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
+    var maxMinor = 0;
+    var totalIncome = 0;
+    var totalExpense = 0;
+    for (final p in points) {
+      totalIncome += p.incomeMinor;
+      totalExpense += p.expenseMinor;
+      if (p.incomeMinor > maxMinor) maxMinor = p.incomeMinor;
+      if (p.expenseMinor > maxMinor) maxMinor = p.expenseMinor;
+    }
+    final netMinor = totalIncome - totalExpense;
+    final scale = maxMinor <= 0 ? 1 : maxMinor;
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '近 6 个月收支趋势',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Text(
+                  '净结余 ${netMinor >= 0 ? '+' : '-'}¥${(netMinor.abs() / 100).toStringAsFixed(0)}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: netMinor >= 0 ? incomeColor : expenseColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: incomeColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text('收入', style: theme.textTheme.labelSmall),
+                const SizedBox(width: 12),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: expenseColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text('支出', style: theme.textTheme.labelSmall),
+                const Spacer(),
+                Text(
+                  '点月份切换',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 108,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final p in points)
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => setState(() {
+                          _selectedMonth =
+                              DateTime(p.month.year, p.month.month, 1);
+                        }),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Container(
+                                        width: 9,
+                                        height: p.incomeMinor == 0
+                                            ? 3
+                                            : (68 * p.incomeMinor / scale)
+                                                .clamp(4.0, 68.0),
+                                        decoration: BoxDecoration(
+                                          color: incomeColor,
+                                          borderRadius:
+                                              BorderRadius.circular(3),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Container(
+                                        width: 9,
+                                        height: p.expenseMinor == 0
+                                            ? 3
+                                            : (68 * p.expenseMinor / scale)
+                                                .clamp(4.0, 68.0),
+                                        decoration: BoxDecoration(
+                                          color: expenseColor,
+                                          borderRadius:
+                                              BorderRadius.circular(3),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${p.month.month}月',
+                                maxLines: 1,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight:
+                                      p.month.year == _selectedMonth.year &&
+                                              p.month.month ==
+                                                  _selectedMonth.month
+                                          ? FontWeight.w700
+                                          : FontWeight.normal,
+                                  color: p.month.year == _selectedMonth.year &&
+                                          p.month.month == _selectedMonth.month
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -860,21 +1077,19 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.bar_chart_rounded,
-                        size: 20, color: colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Text(
-                      '日度支出走势 (全月 $daysInMonth 天)',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                Icon(Icons.bar_chart_rounded,
+                    size: 20, color: colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '日度支出走势 (全月 $daysInMonth 天)',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
-                  ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '消费 $activeDays 天',
                   style: theme.textTheme.labelSmall?.copyWith(
@@ -886,35 +1101,49 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
             ),
             const SizedBox(height: 12),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildStatMini(
-                  title: '单日峰值',
-                  value: peakAmount > 0
-                      ? '¥${(peakAmount / 100).toStringAsFixed(1)} ($peakDay日)'
-                      : '¥0.00',
-                  color: colorScheme.error,
-                  theme: theme,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _buildStatMini(
+                      title: '单日峰值',
+                      value: peakAmount > 0
+                          ? '¥${(peakAmount / 100).toStringAsFixed(1)} ($peakDay日)'
+                          : '¥0.00',
+                      color: colorScheme.error,
+                      theme: theme,
+                    ),
+                  ),
                 ),
                 Container(
                     height: 24,
                     width: 1,
                     color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-                _buildStatMini(
-                  title: '日均支出',
-                  value: '¥${(avgDaily / 100).toStringAsFixed(1)}',
-                  color: colorScheme.primary,
-                  theme: theme,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _buildStatMini(
+                      title: '日均支出',
+                      value: '¥${(avgDaily / 100).toStringAsFixed(1)}',
+                      color: colorScheme.primary,
+                      theme: theme,
+                    ),
+                  ),
                 ),
                 Container(
                     height: 24,
                     width: 1,
                     color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-                _buildStatMini(
-                  title: '无消费天数',
-                  value: '${daysInMonth - activeDays} 天',
-                  color: Colors.green,
-                  theme: theme,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _buildStatMini(
+                      title: '无消费天数',
+                      value: '${daysInMonth - activeDays} 天',
+                      color: Colors.green,
+                      theme: theme,
+                    ),
+                  ),
                 ),
               ],
             ),

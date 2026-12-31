@@ -16,17 +16,23 @@ class MedicationPage extends ConsumerStatefulWidget {
 }
 
 /// 计划 + 今天打卡记录的聚合结果。
-typedef _PlansView = ({List<MedicationPlanEntry> plans, Map<String, Set<int>> logs});
+typedef _PlansView = ({
+  List<MedicationPlanEntry> plans,
+  Map<String, Set<int>> logs,
+});
 
 class _MedicationPageState extends ConsumerState<MedicationPage> {
   int revision = 0;
 
   @override
   Widget build(BuildContext context) {
-    final database = ref.read(databaseProvider);
+    ref.watch(refreshProvider);
+    final database = ref.watch(databaseProvider);
     final repository = MedicationRepository(database);
     final today = DateTime.now();
     final todayKey = DateKeys.toLocalDateKey(today);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -52,18 +58,58 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
         future: _load(repository, today),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('用药计划加载失败，请稍后重试'));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: colorScheme.error,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('用药计划加载失败，请稍后重试'),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => setState(() => revision++),
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final view = snapshot.data;
           if (view == null) {
             return const Center(child: CircularProgressIndicator());
           }
+
+          var totalSlotsToday = 0;
+          var doneSlotsToday = 0;
+          for (final plan in view.plans) {
+            if (!repository.isActiveOn(plan, today)) continue;
+            final (:times, hasInvalidTimes: _) =
+                repository.readReminderTimes(plan);
+            final checked = view.logs[plan.id] ?? const <int>{};
+            totalSlotsToday += times.length;
+            doneSlotsToday += times
+                .where((t) => checked.contains(parseReminderTime(t) ?? -1))
+                .length;
+          }
+
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 92),
             children: [
               const _NoticeCard(),
+              if (totalSlotsToday > 0)
+                _TodayProgressCard(
+                  done: doneSlotsToday,
+                  total: totalSlotsToday,
+                ),
               if (view.plans.isEmpty)
-                const _EmptyPlans()
+                _EmptyPlans(onAdd: () => _edit(repository))
               else
                 for (final plan in view.plans)
                   _buildPlanCard(
@@ -80,7 +126,10 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
     );
   }
 
-  Future<_PlansView> _load(MedicationRepository repository, DateTime today) async {
+  Future<_PlansView> _load(
+    MedicationRepository repository,
+    DateTime today,
+  ) async {
     final plans = await repository.plans(activeOnly: false);
     final logs = await repository.checkedInMinutesByPlan(today);
     return (plans: plans, logs: logs);
@@ -94,10 +143,19 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
     Set<int> checkedMinutes,
   ) {
     final theme = Theme.of(context);
-    final times = repository.reminderTimes(plan);
-    final activeToday = repository.isActiveOn(plan, today);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final doneColor =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
 
-    // 状态徽章代替原来塞在副标题里的一长串文字
+    final (:times, :hasInvalidTimes) = repository.readReminderTimes(plan);
+    final activeToday = repository.isActiveOn(plan, today);
+    final completedTimes = times
+        .where((time) => checkedMinutes.contains(parseReminderTime(time)))
+        .length;
+    final allDoneToday =
+        activeToday && times.isNotEmpty && completedTimes >= times.length;
+
     final (String statusText, int statusTone) = !plan.active
         ? ('已停用', 2)
         : todayKey < plan.startDate
@@ -110,21 +168,46 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
         ? '从 ${_shortDate(plan.startDate)} 起'
         : '${_shortDate(plan.startDate)} ~ ${_shortDate(plan.endDate!)}';
 
+    final iconAccent = allDoneToday
+        ? doneColor
+        : (plan.active ? colorScheme.primary : colorScheme.outline);
+
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: allDoneToday
+              ? doneColor.withValues(alpha: isDark ? 0.42 : 0.45)
+              : colorScheme.outlineVariant.withValues(
+                  alpha: isDark ? 0.42 : 0.58,
+                ),
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.medication_outlined,
-                  color: plan.active
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outline,
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: iconAccent.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    allDoneToday
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.medication_outlined,
+                    color: iconAccent,
+                    size: 21,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -139,10 +222,10 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: plan.active
-                                    ? null
-                                    : theme.colorScheme.onSurfaceVariant,
+                                    ? colorScheme.onSurface
+                                    : colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -157,10 +240,10 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                         const SizedBox(height: 3),
                         Text(
                           plan.instructions!,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -170,8 +253,6 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          // 今天生效的计划，时间点由下方可点的打卡按钮承担，
-                          // 这里不再重复列一遍时间
                           if (!activeToday)
                             for (final time in times)
                               MedicationMiniTag(
@@ -187,8 +268,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                           ),
                           if (activeToday && times.isNotEmpty)
                             MedicationMiniTag(
-                              text:
-                                  '今日 ${checkedMinutes.length}/${times.length}',
+                              text: '今日 $completedTimes/${times.length}',
                               icon: Icons.task_alt,
                             ),
                         ],
@@ -208,15 +288,29 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                       value: 'delete',
                       child: Text(
                         '删除',
-                        style:
-                            TextStyle(color: theme.colorScheme.error),
+                        style: TextStyle(color: colorScheme.error),
                       ),
                     ),
                   ],
                 ),
               ],
             ),
+            if (hasInvalidTimes)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  times.isEmpty ? '提醒时间有误，请重新设置' : '部分提醒时间有误，请编辑确认',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.error,
+                  ),
+                ),
+              ),
             if (activeToday && times.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Divider(
+                height: 1,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -226,11 +320,16 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                     _CheckInChip(
                       time: time,
                       done: checkedMinutes.contains(
-                          parseReminderTime(time) ?? -1),
+                        parseReminderTime(time) ?? -1,
+                      ),
                       onPressed: () async {
                         final minutes = parseReminderTime(time);
                         if (minutes == null) return;
-                        await repository.checkIn(plan.id, DateTime.now(), minutes);
+                        await repository.checkIn(
+                          plan.id,
+                          DateTime.now(),
+                          minutes,
+                        );
                         if (!mounted || !context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text('$time 已记录')),
@@ -257,8 +356,9 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
       return;
     }
     if (value == 'toggle') {
-      await repository.updatePlan(plan.id, _draftFrom(plan, active: !plan.active));
+      await repository.setPlanActive(plan.id, !plan.active);
     } else {
+      final colorScheme = Theme.of(context).colorScheme;
       final yes = await showDialog<bool>(
             context: context,
             barrierDismissible: false,
@@ -271,6 +371,10 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                   child: const Text('取消'),
                 ),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colorScheme.error,
+                    foregroundColor: colorScheme.onError,
+                  ),
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text('删除'),
                 ),
@@ -285,20 +389,6 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
     if (mounted) setState(() => revision++);
   }
 
-  MedicationPlanDraft _draftFrom(MedicationPlanEntry plan, {bool? active}) =>
-      MedicationPlanDraft(
-        name: plan.name,
-        instructions: plan.instructions,
-        startDate: DateKeys.fromLocalDateKey(plan.startDate),
-        endDate: plan.endDate == null
-            ? null
-            : DateKeys.fromLocalDateKey(plan.endDate!),
-        reminderTimes:
-            MedicationRepository(ref.read(databaseProvider)).reminderTimes(plan),
-        notes: plan.notes,
-        active: active ?? plan.active,
-      );
-
   Future<void> _edit(
     MedicationRepository repository, {
     MedicationPlanEntry? current,
@@ -306,10 +396,10 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
     final formKey = GlobalKey<FormState>();
     final name = TextEditingController(text: current?.name);
     final instructions = TextEditingController(text: current?.instructions);
+    final storedTimes =
+        current == null ? null : repository.readReminderTimes(current);
     final times = TextEditingController(
-      text: current == null
-          ? '08:00'
-          : repository.reminderTimes(current).join(','),
+      text: storedTimes?.times.join(',') ?? '08:00',
     );
     final notes = TextEditingController(text: current?.notes);
     DateTime start = current == null
@@ -321,7 +411,7 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
     bool active = current?.active ?? true;
     var rangeError = '';
 
-    final draft = await showDialog<MedicationPlanDraft>(
+    final route = DialogRoute<MedicationPlanDraft>(
       context: context,
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
@@ -344,7 +434,6 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: instructions,
-                  // 默认一行；填了换行或长文本会自动长高
                   minLines: 1,
                   maxLines: null,
                   decoration: medicationFieldDecoration(
@@ -354,6 +443,15 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                   ),
                 ),
                 const MedicationSectionLabel('提醒时间'),
+                if (storedTimes?.hasInvalidTimes == true)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      storedTimes!.times.isEmpty
+                          ? '请重新输入提醒时间。'
+                          : '请核对保留下来的提醒时间后保存。',
+                    ),
+                  ),
                 TextFormField(
                   controller: times,
                   decoration: medicationFieldDecoration(
@@ -369,8 +467,8 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                           initialTime: const TimeOfDay(hour: 8, minute: 0),
                         );
                         if (picked == null) return;
-                        final value = formatMinutes(
-                            picked.hour * 60 + picked.minute);
+                        final value =
+                            formatMinutes(picked.hour * 60 + picked.minute);
                         final existing = times.text
                             .split(RegExp('[,，]'))
                             .map((item) => item.trim())
@@ -382,8 +480,6 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
                       },
                     ),
                   ),
-                  // 时间格式错误以前会直接抛 ArgumentError 崩在保存上，
-                  // 现在改成表单内提示
                   validator: (_) {
                     final raw = times.text
                         .split(RegExp('[,，]'))
@@ -505,6 +601,8 @@ class _MedicationPageState extends ConsumerState<MedicationPage> {
         ),
       ),
     );
+    final draft = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
     name.dispose();
     instructions.dispose();
     times.dispose();
@@ -528,7 +626,87 @@ String _shortDate(int key) {
   return '${value.month}月${value.day}日';
 }
 
-/// 打卡按钮：未打卡是主色行动片，已打卡变成打勾的完成态。
+class _TodayProgressCard extends StatelessWidget {
+  const _TodayProgressCard({required this.done, required this.total});
+
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final completed = done >= total && total > 0;
+    final accent = completed
+        ? (isDark ? const Color(0xFF34D399) : const Color(0xFF059669))
+        : scheme.primary;
+    final ratio = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
+
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: accent.withValues(alpha: isDark ? 0.35 : 0.25),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  completed
+                      ? Icons.verified_rounded
+                      : Icons.medication_liquid_outlined,
+                  size: 18,
+                  color: accent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    completed ? '今日用药已全部打卡' : '今日用药打卡进度',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: completed ? accent : scheme.onSurface,
+                    ),
+                  ),
+                ),
+                Text(
+                  '$done / $total 次',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 6,
+                color: accent,
+                backgroundColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.7,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 打卡按钮：未打卡是主色柔底行动片，已打卡变成柔和翡翠绿完成态。
 class _CheckInChip extends StatelessWidget {
   const _CheckInChip({
     required this.time,
@@ -541,22 +719,52 @@ class _CheckInChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final doneColor =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+
     if (done) {
       return ActionChip(
-        avatar: const Icon(Icons.check_circle, size: 16),
-        label: Text('$time 已打卡'),
+        visualDensity: VisualDensity.compact,
+        backgroundColor: doneColor.withValues(alpha: isDark ? 0.18 : 0.12),
+        side: BorderSide(color: doneColor.withValues(alpha: 0.45)),
+        avatar: Icon(Icons.check_circle_rounded, size: 16, color: doneColor),
+        label: Text(
+          '$time 已打卡',
+          style: TextStyle(
+            color: doneColor,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
         onPressed: onPressed,
       );
     }
     return ActionChip(
-      avatar: const Icon(Icons.schedule_outlined, size: 16),
-      label: Text('$time 打卡'),
+      visualDensity: VisualDensity.compact,
+      backgroundColor: scheme.primaryContainer.withValues(
+        alpha: isDark ? 0.45 : 0.65,
+      ),
+      side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
+      avatar: Icon(Icons.schedule_outlined, size: 16, color: scheme.primary),
+      label: Text(
+        '$time 打卡',
+        style: TextStyle(
+          color: scheme.onPrimaryContainer,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
       onPressed: onPressed,
     );
   }
 }
 
-/// 顶部说明：原来是整块粉色长段落，视觉上像报错；改成中性色的可展开提示。
+/// 顶部说明：中性色可展开提示。
 class _NoticeCard extends StatefulWidget {
   const _NoticeCard();
 
@@ -575,22 +783,33 @@ class _NoticeCardState extends State<_NoticeCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: isDark ? 0.42 : 0.55),
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: () => setState(() => _expanded = !_expanded),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.info_outline,
-                size: 18,
-                color: theme.colorScheme.primary,
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.info_outline,
+                  size: 17,
+                  color: scheme.primary,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -598,13 +817,16 @@ class _NoticeCardState extends State<_NoticeCard> {
                   _text,
                   maxLines: _expanded ? null : 2,
                   overflow: _expanded ? null : TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.48,
+                  ),
                 ),
               ),
               Icon(
                 _expanded ? Icons.expand_less : Icons.expand_more,
                 size: 20,
-                color: theme.colorScheme.outline,
+                color: scheme.outline,
               ),
             ],
           ),
@@ -615,32 +837,58 @@ class _NoticeCardState extends State<_NoticeCard> {
 }
 
 class _EmptyPlans extends StatelessWidget {
-  const _EmptyPlans();
+  const _EmptyPlans({required this.onAdd});
+
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 48),
+        padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.alarm_add_outlined,
-              size: 56,
-              color: theme.colorScheme.outlineVariant,
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(
+                  alpha: isDark ? 0.35 : 0.6,
+                ),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.alarm_add_outlined,
+                size: 32,
+                color: scheme.primary,
+              ),
             ),
             const SizedBox(height: 14),
-            Text('还没有提醒计划', style: theme.textTheme.titleMedium),
+            Text(
+              '还没有提醒计划',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 6),
             Text(
               '例如「消炎药 08:00、20:30」，\n到点会用系统通知提醒你。',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
+                color: scheme.onSurfaceVariant,
                 height: 1.5,
               ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_alert_outlined, size: 18),
+              label: const Text('新建第一条提醒'),
             ),
           ],
         ),

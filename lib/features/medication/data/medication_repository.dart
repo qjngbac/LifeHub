@@ -149,8 +149,45 @@ class MedicationRepository {
     ));
   }
 
+  Future<void> setPlanActive(String id, bool active) async {
+    await _database.transaction(() async {
+      final current = await getPlan(id);
+      await (_database.update(_database.medicationPlans)
+            ..where((row) => row.id.equals(id)))
+          .write(MedicationPlansCompanion(
+        active: Value(active),
+        updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
+        version: Value(current.version + 1),
+      ));
+    });
+  }
+
   List<String> reminderTimes(MedicationPlanEntry plan) =>
-      (jsonDecode(plan.reminderTimesJson) as List<dynamic>).cast<String>();
+      readReminderTimes(plan).times;
+
+  ({List<String> times, bool hasInvalidTimes}) readReminderTimes(
+    MedicationPlanEntry plan,
+  ) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(plan.reminderTimesJson);
+    } on FormatException {
+      return (times: const [], hasInvalidTimes: true);
+    }
+    if (decoded is! List) return (times: const [], hasInvalidTimes: true);
+
+    final times = <String>{};
+    var hasInvalidTimes = false;
+    for (final value in decoded) {
+      final normalized = value is String ? _normalizeTime(value) : null;
+      if (normalized == null) {
+        hasInvalidTimes = true;
+      } else {
+        times.add(normalized);
+      }
+    }
+    return (times: times.toList()..sort(), hasInvalidTimes: hasInvalidTimes);
+  }
 
   /// 某个日期下，各计划已打卡的时间点（分钟数）。
   ///
@@ -279,17 +316,22 @@ class MedicationRepository {
   static List<String> _normalizedTimes(List<String> values) {
     final result = <String>{};
     for (final raw in values) {
-      final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(raw.trim());
-      if (match == null) throw ArgumentError.value(raw, 'reminderTimes');
-      final hour = int.parse(match.group(1)!);
-      final minute = int.parse(match.group(2)!);
-      if (hour > 23 || minute > 59) {
+      final normalized = _normalizeTime(raw);
+      if (normalized == null) {
         throw ArgumentError.value(raw, 'reminderTimes');
       }
-      result.add(
-          '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}');
+      result.add(normalized);
     }
     return result.toList()..sort();
+  }
+
+  static String? _normalizeTime(String raw) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(raw.trim());
+    if (match == null) return null;
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    if (hour > 23 || minute > 59) return null;
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
   }
 }
 

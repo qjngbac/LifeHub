@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:lifehub/core/database/app_database.dart';
@@ -18,6 +19,7 @@ import 'package:lifehub/features/habit/data/habit_repository.dart';
 import 'package:lifehub/features/habit/domain/habit_rules.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/domain/match_rules.dart';
+import 'package:lifehub/features/medication/data/medication_repository.dart';
 import 'package:lifehub/features/reminder/data/reminder_repository.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -57,6 +59,7 @@ class NotificationService implements ReminderNotificationBridge {
   bool _initialized = false;
   AppDatabase? _actionDatabase;
   bool _privacyMode = false;
+  Set<(String, String, String)> _disabledReminderKeys = const {};
   static const _focusNotificationId = 910001;
 
   void configureActions(AppDatabase database) {
@@ -105,6 +108,19 @@ class NotificationService implements ReminderNotificationBridge {
         true;
   }
 
+  AndroidFlutterLocalNotificationsPlugin? get _android =>
+      _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+
+  Future<bool> _canScheduleExact() async =>
+      await _android?.canScheduleExactNotifications() ?? false;
+
+  Future<bool> requestExactAlarmPermission() async {
+    await initialize();
+    if (await _canScheduleExact()) return true;
+    return await _android?.requestExactAlarmsPermission() ?? false;
+  }
+
   Future<void> showFocus({
     required int plannedMinutes,
     required bool paused,
@@ -135,6 +151,31 @@ class NotificationService implements ReminderNotificationBridge {
     await _plugin.cancel(id: _focusNotificationId);
   }
 
+  Future<void> scheduleFocusCompletion({
+    required int plannedMinutes,
+    required DateTime deadline,
+  }) async {
+    await initialize();
+    final exactAllowed = await _canScheduleExact();
+    if (!deadline.isAfter(DateTime.now())) return;
+    await _scheduleWithPrecision(exactAllowed, (mode) => _plugin.zonedSchedule(
+          id: _focusNotificationId,
+          title: '专注完成',
+          body: '已完成 $plannedMinutes 分钟专注，休息一下吧',
+          scheduledDate: tz.TZDateTime.from(deadline, tz.UTC),
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'lifehub_focus_completion',
+              '专注完成提醒',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+          androidScheduleMode: mode,
+          payload: 'FOCUS:COMPLETED',
+        ));
+  }
+
   Future<void> showFocusCompleted({required int plannedMinutes}) async {
     await initialize();
     await _plugin.show(
@@ -143,9 +184,9 @@ class NotificationService implements ReminderNotificationBridge {
       body: '已完成 $plannedMinutes 分钟专注，休息一下吧',
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
-          'lifehub_focus',
-          '专注计时',
-          channelDescription: '显示正在进行和已经完成的专注记录',
+          'lifehub_focus_completion',
+          '专注完成提醒',
+          channelDescription: '专注结束时的完成提醒',
           importance: Importance.high,
           priority: Priority.high,
         ),
@@ -180,6 +221,7 @@ class NotificationService implements ReminderNotificationBridge {
       body: '稍后提醒',
       trigger: trigger,
       fixed: reminder.entityType == 'MATCH',
+      precise: _requiresExact(reminder) && await _canScheduleExact(),
     );
   }
 
@@ -213,25 +255,28 @@ class NotificationService implements ReminderNotificationBridge {
       reminder.triggerAt,
       isUtc: true,
     ).toLocal();
-    await _plugin.zonedSchedule(
-      id: reminder.notificationId,
-      title: 'LifeHub 稍后提醒',
-      body: '你刚才选择了稍后 10 分钟',
-      scheduledDate: tz.TZDateTime.from(trigger, tz.local),
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'lifehub_reminders',
-          'LifeHub 提醒',
-          channelDescription: '任务、日程与课程提醒',
-          importance: Importance.high,
-          priority: Priority.high,
-          actions: [
-            AndroidNotificationAction('SNOOZE_10', '再稍后 10 分钟'),
-          ],
+    await _scheduleWithPrecision(
+      _requiresExact(reminder) && await _canScheduleExact(),
+      (mode) => _plugin.zonedSchedule(
+        id: reminder.notificationId,
+        title: 'LifeHub 稍后提醒',
+        body: '你刚才选择了稍后 10 分钟',
+        scheduledDate: tz.TZDateTime.from(trigger, tz.local),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'lifehub_reminders',
+            'LifeHub 提醒',
+            channelDescription: '任务、日程与课程提醒',
+            importance: Importance.high,
+            priority: Priority.high,
+            actions: [
+              AndroidNotificationAction('SNOOZE_10', '再稍后 10 分钟'),
+            ],
+          ),
         ),
+        androidScheduleMode: mode,
+        payload: payload,
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      payload: payload,
     );
   }
 
@@ -245,6 +290,12 @@ class NotificationService implements ReminderNotificationBridge {
     final previousByNotificationId = {
       for (final reminder in previous) reminder.notificationId: reminder,
     };
+    final disabledKeys = <(String, String, String)>{
+      for (final reminder in previous)
+        if (!reminder.enabled && reminder.deletedAt == null)
+          (reminder.entityType, reminder.entityId, reminder.reminderKind),
+    };
+    _disabledReminderKeys = disabledKeys;
     final replacements = <_ReminderPlan>[];
     final now = DateTime.now();
     final horizon = now.add(const Duration(days: 60));
@@ -263,6 +314,7 @@ class NotificationService implements ReminderNotificationBridge {
           '任务到期',
           due,
           previousByNotificationId,
+          inheritDisabledByKey: true,
         );
         count++;
       }
@@ -270,16 +322,23 @@ class NotificationService implements ReminderNotificationBridge {
     final events =
         await EventRepository(database).occurrencesWindow(now, horizon);
     for (final occurrence in events) {
-      final trigger = occurrence.start.subtract(const Duration(minutes: 10));
-      if (trigger.isAfter(now)) {
+      final rawTrigger = occurrence.start.subtract(const Duration(minutes: 10));
+      final trigger = _resolveTriggerWithFallback(
+        rawTrigger,
+        occurrence.start,
+        now,
+        horizon,
+      );
+      if (trigger != null) {
         await _schedule(
           replacements,
           'EVENT',
           occurrence.event.id,
           occurrence.event.title,
-          '10 分钟后开始',
+          trigger == rawTrigger ? '10 分钟后开始' : '日程即将开始',
           trigger,
           previousByNotificationId,
+          inheritDisabledByKey: occurrence.event.repeatRule == null,
         );
         count++;
       }
@@ -383,8 +442,24 @@ class NotificationService implements ReminderNotificationBridge {
     final medicationCheckIns = medicationLogs
         .map((row) => '${row.planId}:${row.localDate}:${row.timeMinutes}')
         .toSet();
+    final medicationRepository = MedicationRepository(database);
     for (final plan in medicationPlans) {
-      final rawTimes = _jsonList(plan.reminderTimesJson);
+      final reminderMinutes = <int>[];
+      for (final time in medicationRepository.reminderTimes(plan)) {
+        final parts = time.split(':');
+        if (parts.length != 2) continue;
+        final hours = int.tryParse(parts[0].trim());
+        final minutes = int.tryParse(parts[1].trim());
+        if (hours == null ||
+            minutes == null ||
+            hours < 0 ||
+            hours > 23 ||
+            minutes < 0 ||
+            minutes > 59) {
+          continue;
+        }
+        reminderMinutes.add(hours * 60 + minutes);
+      }
       for (var offset = 0; offset < 14; offset++) {
         final date = DateTime(now.year, now.month, now.day + offset);
         final dateKey = DateKeys.toLocalDateKey(date);
@@ -392,17 +467,8 @@ class NotificationService implements ReminderNotificationBridge {
             (plan.endDate != null && dateKey > plan.endDate!)) {
           continue;
         }
-        for (final raw in rawTimes.whereType<String>()) {
-          final parts = raw.split(':');
-          if (parts.length != 2) continue;
-          final minutes =
-              int.tryParse(parts[0]) == null || int.tryParse(parts[1]) == null
-                  ? null
-                  : int.parse(parts[0]) * 60 + int.parse(parts[1]);
-          if (minutes == null ||
-              minutes < 0 ||
-              minutes >= 24 * 60 ||
-              medicationCheckIns.contains('${plan.id}:$dateKey:$minutes')) {
+        for (final minutes in reminderMinutes) {
+          if (medicationCheckIns.contains('${plan.id}:$dateKey:$minutes')) {
             continue;
           }
           final trigger = DateTime(
@@ -443,10 +509,13 @@ class NotificationService implements ReminderNotificationBridge {
         reminderDays = const [7, 3, 1];
       }
       final renewal = DateKeys.fromLocalDateKey(subscription.nextRenewalDate);
+      final renewalDeadline =
+          DateTime(renewal.year, renewal.month, renewal.day, 23, 59);
       final triggers = V19ReminderRules.subscriptionTriggers(
         renewalDate: renewal,
         reminderDays: reminderDays,
       );
+      var scheduledForSub = false;
       for (var index = 0; index < triggers.length; index++) {
         final trigger = triggers[index];
         if (!trigger.isAfter(now) || !trigger.isBefore(horizon)) continue;
@@ -459,6 +528,25 @@ class NotificationService implements ReminderNotificationBridge {
           trigger,
           previousByNotificationId,
           kind: 'RENEWAL_$index',
+          inheritDisabledByKey: true,
+        );
+        scheduledForSub = true;
+        count++;
+      }
+      if (!scheduledForSub &&
+          triggers.isNotEmpty &&
+          renewalDeadline.isAfter(now) &&
+          renewalDeadline.isBefore(horizon)) {
+        await _schedule(
+          replacements,
+          'SUBSCRIPTION',
+          subscription.id,
+          subscription.name,
+          '订阅即将续费，请确认是否继续',
+          now.add(const Duration(minutes: 1)),
+          previousByNotificationId,
+          kind: 'RENEWAL_FALLBACK',
+          inheritDisabledByKey: true,
         );
         count++;
       }
@@ -471,10 +559,16 @@ class NotificationService implements ReminderNotificationBridge {
               row.expiryDate.isNotNull()))
         .get();
     for (final item in consumables) {
-      final trigger = V19ReminderRules.expiryTrigger(
-        DateKeys.fromLocalDateKey(item.expiryDate!),
+      final expiry = DateKeys.fromLocalDateKey(item.expiryDate!);
+      final expiryDeadline =
+          DateTime(expiry.year, expiry.month, expiry.day, 23, 59);
+      final trigger = _resolveTriggerWithFallback(
+        V19ReminderRules.expiryTrigger(expiry),
+        expiryDeadline,
+        now,
+        horizon,
       );
-      if (!trigger.isAfter(now) || !trigger.isBefore(horizon)) continue;
+      if (trigger == null) continue;
       await _schedule(
         replacements,
         'HOUSEHOLD',
@@ -484,6 +578,7 @@ class NotificationService implements ReminderNotificationBridge {
         trigger,
         previousByNotificationId,
         kind: 'EXPIRY',
+        inheritDisabledByKey: true,
       );
       count++;
     }
@@ -495,11 +590,19 @@ class NotificationService implements ReminderNotificationBridge {
               row.expiryDate.isNotNull()))
         .get();
     for (final credential in credentials) {
-      final trigger = V19ReminderRules.expiryTrigger(
-        DateKeys.fromLocalDateKey(credential.expiryDate!),
-        daysBefore: credential.reminderDays,
+      final expiry = DateKeys.fromLocalDateKey(credential.expiryDate!);
+      final expiryDeadline =
+          DateTime(expiry.year, expiry.month, expiry.day, 23, 59);
+      final trigger = _resolveTriggerWithFallback(
+        V19ReminderRules.expiryTrigger(
+          expiry,
+          daysBefore: credential.reminderDays,
+        ),
+        expiryDeadline,
+        now,
+        horizon,
       );
-      if (!trigger.isAfter(now) || !trigger.isBefore(horizon)) continue;
+      if (trigger == null) continue;
       await _schedule(
         replacements,
         'CREDENTIAL',
@@ -509,6 +612,7 @@ class NotificationService implements ReminderNotificationBridge {
         trigger,
         previousByNotificationId,
         kind: 'EXPIRY',
+        inheritDisabledByKey: true,
       );
       count++;
     }
@@ -516,11 +620,17 @@ class NotificationService implements ReminderNotificationBridge {
           ..where((row) => row.deletedAt.isNull() & row.active.equals(true)))
         .get();
     for (final plan in maintenancePlans) {
-      final trigger = V19ReminderRules.maintenanceTrigger(
-        nextDueAt: DateTime.fromMillisecondsSinceEpoch(plan.nextDueAt),
-        reminderDays: plan.reminderDays,
+      final nextDue = DateTime.fromMillisecondsSinceEpoch(plan.nextDueAt);
+      final trigger = _resolveTriggerWithFallback(
+        V19ReminderRules.maintenanceTrigger(
+          nextDueAt: nextDue,
+          reminderDays: plan.reminderDays,
+        ),
+        nextDue,
+        now,
+        horizon,
       );
-      if (!trigger.isAfter(now) || !trigger.isBefore(horizon)) continue;
+      if (trigger == null) continue;
       await _schedule(
         replacements,
         'MAINTENANCE',
@@ -530,6 +640,7 @@ class NotificationService implements ReminderNotificationBridge {
         trigger,
         previousByNotificationId,
         kind: 'DUE',
+        inheritDisabledByKey: true,
       );
       count++;
     }
@@ -540,10 +651,14 @@ class NotificationService implements ReminderNotificationBridge {
               row.pickupDeadline.isNotNull()))
         .get();
     for (final parcel in parcels) {
-      final trigger = V19ReminderRules.parcelTrigger(
-        DateTime.fromMillisecondsSinceEpoch(parcel.pickupDeadline!),
+      final deadline = DateTime.fromMillisecondsSinceEpoch(parcel.pickupDeadline!);
+      final trigger = _resolveTriggerWithFallback(
+        V19ReminderRules.parcelTrigger(deadline),
+        deadline,
+        now,
+        horizon,
       );
-      if (!trigger.isAfter(now) || !trigger.isBefore(horizon)) continue;
+      if (trigger == null) continue;
       final message = V19ReminderRules.parcelMessage(
         title: parcel.title,
         trackingNumber: parcel.trackingNumber,
@@ -558,6 +673,7 @@ class NotificationService implements ReminderNotificationBridge {
         trigger,
         previousByNotificationId,
         kind: 'PICKUP',
+        inheritDisabledByKey: true,
       );
       count++;
     }
@@ -583,7 +699,18 @@ class NotificationService implements ReminderNotificationBridge {
         isUtc: true,
       );
       if (!start.isAfter(now) || !start.isBefore(horizon)) continue;
-      final localStart = TimeZoneResolver.atInstant(start, match.timezoneId!);
+      final timezoneId = match.timezoneId?.trim();
+      if (timezoneId == null || timezoneId.isEmpty) {
+        debugPrint('Skipping match ${match.id} reminder with missing timezone.');
+        continue;
+      }
+      final DateTime localStart;
+      try {
+        localStart = TimeZoneResolver.atInstant(start, timezoneId);
+      } on FormatException catch (error) {
+        debugPrint('Skipping match ${match.id} reminder with invalid timezone: $error');
+        continue;
+      }
       final title = '${match.sportType} · ${match.competition}：'
           '${match.participantA} vs ${match.participantB}';
       final body = '${localStart.month}月${localStart.day}日 '
@@ -604,9 +731,23 @@ class NotificationService implements ReminderNotificationBridge {
         count++;
       }
     }
+    final plannedKeys = {
+      for (final plan in replacements)
+        (
+          plan.row.entityType.value,
+          plan.row.entityId.value,
+          plan.row.reminderKind.present ? plan.row.reminderKind.value : 'DEFAULT',
+        ),
+    };
     for (final reminder in previousByNotificationId.values) {
+      final key = (
+        reminder.entityType,
+        reminder.entityId,
+        reminder.reminderKind,
+      );
       if (!reminder.enabled ||
           !_isSnoozed(reminder) ||
+          plannedKeys.contains(key) ||
           reminder.triggerAt <= now.toUtc().millisecondsSinceEpoch ||
           !await _entityStillExists(
               database, reminder.entityType, reminder.entityId)) {
@@ -616,12 +757,26 @@ class NotificationService implements ReminderNotificationBridge {
           _existingReminderCompanion(reminder), 'LifeHub 稍后提醒', '你稍后的提醒已保留'));
     }
     final removedIds = await _commitPlans(database, previous, replacements);
+    final plannedIds = replacements.map((plan) => plan.row.notificationId.value).toSet();
+    try {
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final alarm in pending) {
+        // Recover after an interrupted restore or a failed native cancellation.
+        if (!plannedIds.contains(alarm.id) &&
+            NotificationPayload.parse(alarm.payload)?.notificationId == alarm.id) {
+          removedIds.add(alarm.id);
+        }
+      }
+    } catch (error) {
+      debugPrint('Pending reminder lookup failed: $error');
+    }
+    final exactAllowed = await _canScheduleExact();
     for (final id in removedIds) {
-      await _synchronizePlan(database, id);
+      await _synchronizePlan(database, id, exactAllowed: exactAllowed);
     }
     for (final plan in replacements) {
       await _synchronizePlan(database, plan.row.notificationId.value,
-          plan: plan);
+          plan: plan, exactAllowed: exactAllowed);
     }
     return count;
   }
@@ -678,12 +833,13 @@ class NotificationService implements ReminderNotificationBridge {
       });
 
   Future<void> _synchronizePlan(AppDatabase database, int id,
-      {_ReminderPlan? plan}) async {
+      {_ReminderPlan? plan, required bool exactAllowed}) async {
     while (true) {
-      final current = await (database.select(database.reminders)
-            ..where((row) => row.notificationId.equals(id)))
-          .getSingleOrNull();
       try {
+        final current = await (database.select(database.reminders)
+              ..where((row) => row.notificationId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
         if (current == null ||
             current.deletedAt != null ||
             !current.enabled ||
@@ -700,20 +856,22 @@ class NotificationService implements ReminderNotificationBridge {
             trigger: DateTime.fromMillisecondsSinceEpoch(current.triggerAt,
                 isUtc: true),
             fixed: plan?.fixed ?? current.entityType == 'MATCH',
+            precise: exactAllowed && _requiresExact(current),
           );
+        }
+        final latest = await (database.select(database.reminders)
+              ..where((row) => row.notificationId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
+        if (current == null && latest == null) return;
+        if (current != null &&
+            latest != null &&
+            _sameSchedulingState(current, latest)) {
+          return;
         }
       } catch (error, stackTrace) {
         // Retain the row so a later background rebuild can retry this alarm.
         debugPrint('Reminder $id scheduling failed: $error\n$stackTrace');
-        return;
-      }
-      final latest = await (database.select(database.reminders)
-            ..where((row) => row.notificationId.equals(id)))
-          .getSingleOrNull();
-      if (current == null && latest == null) return;
-      if (current != null &&
-          latest != null &&
-          _sameSchedulingState(current, latest)) {
         return;
       }
     }
@@ -751,6 +909,21 @@ class NotificationService implements ReminderNotificationBridge {
               TaskStatus.archived,
             ]));
 
+  static DateTime? _resolveTriggerWithFallback(
+    DateTime trigger,
+    DateTime targetDeadline,
+    DateTime now,
+    DateTime horizon,
+  ) {
+    if (trigger.isAfter(now) && trigger.isBefore(horizon)) return trigger;
+    if (!trigger.isAfter(now) &&
+        targetDeadline.isAfter(now) &&
+        targetDeadline.isBefore(horizon)) {
+      return now.add(const Duration(minutes: 1));
+    }
+    return null;
+  }
+
   Future<void> _schedule(
     List<_ReminderPlan> replacements,
     String type,
@@ -761,12 +934,16 @@ class NotificationService implements ReminderNotificationBridge {
     Map<int, ReminderEntry> previousByNotificationId, {
     String kind = 'DEFAULT',
     bool fixed = false,
+    bool inheritDisabledByKey = false,
   }) async {
     final milliseconds = trigger.toUtc().millisecondsSinceEpoch;
     final idType = kind == 'DEFAULT' ? type : '${type}_$kind';
     final id = NotificationIds.forOccurrence(idType, entityId, milliseconds);
     final previous = previousByNotificationId.remove(id);
-    final enabled = fixed ? true : (previous?.enabled ?? true);
+    final inheritedDisabled = inheritDisabledByKey &&
+        previous == null &&
+        _disabledReminderKeys.contains((type, entityId, kind));
+    final enabled = fixed ? true : (previous?.enabled ?? !inheritedDisabled);
     final snoozed = !fixed && previous != null && _isSnoozed(previous);
     final retainSnooze = snoozed &&
         previous.triggerAt > DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -935,6 +1112,27 @@ class NotificationService implements ReminderNotificationBridge {
     }
   }
 
+  bool _requiresExact(ReminderEntry reminder) => switch (reminder.entityType) {
+        'MEDICATION' || 'MATCH' => true,
+        'EVENT' => reminder.reminderKind == 'DEPARTURE',
+        _ => false,
+      };
+
+  Future<void> _scheduleWithPrecision(
+    bool precise,
+    Future<void> Function(AndroidScheduleMode) schedule,
+  ) async {
+    if (precise) {
+      try {
+        await schedule(AndroidScheduleMode.exactAllowWhileIdle);
+        return;
+      } on PlatformException catch (error) {
+        if (error.code != 'exact_alarms_not_permitted') rethrow;
+      }
+    }
+    await schedule(AndroidScheduleMode.inexactAllowWhileIdle);
+  }
+
   Future<void> _schedulePlugin({
     required int id,
     required String type,
@@ -943,6 +1141,7 @@ class NotificationService implements ReminderNotificationBridge {
     required String body,
     required DateTime trigger,
     bool fixed = false,
+    bool precise = false,
   }) async {
     final primaryActions = switch (type) {
       'TASK' => const [
@@ -953,7 +1152,7 @@ class NotificationService implements ReminderNotificationBridge {
         ],
       _ => const <AndroidNotificationAction>[],
     };
-    await _plugin.zonedSchedule(
+    await _scheduleWithPrecision(precise, (mode) => _plugin.zonedSchedule(
       id: id,
       title: _privacyMode ? 'LifeHub 提醒' : title,
       body: _privacyMode ? '打开 LifeHub 查看详情' : body,
@@ -976,12 +1175,12 @@ class NotificationService implements ReminderNotificationBridge {
                 ],
         ),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: mode,
       payload: NotificationPayload(
         type: type,
         entityId: entityId,
         notificationId: id,
       ).encode(),
-    );
+    ));
   }
 }

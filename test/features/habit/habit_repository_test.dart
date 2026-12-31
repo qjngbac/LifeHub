@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifehub/core/database/app_database.dart';
@@ -24,6 +26,66 @@ void main() {
     final logs = await repository.logs(habit.id);
     expect(logs, hasLength(1));
     expect(logs.single.value, 2);
+  });
+
+  test('concurrent check-ins keep one daily row and record each update',
+      () async {
+    final habit = await repository.create(const HabitDraft(name: '阅读'));
+    final date = DateTime(2026, 8, 8);
+    final otherRepository = HabitRepository(database);
+
+    await Future.wait([
+      repository.checkIn(habit.id, date, value: 2),
+      otherRepository.checkIn(habit.id, date, value: 2),
+    ]);
+    final created = (await repository.logs(habit.id)).single;
+    expect(created.value, 2);
+
+    await Future.wait([
+      repository.checkIn(habit.id, date, value: 0),
+      otherRepository.checkIn(habit.id, date, value: 0),
+    ]);
+    final skipped = (await repository.logs(habit.id)).single;
+    expect(skipped.id, created.id);
+    expect(skipped.version, created.version + 2);
+    expect(skipped.status, 'SKIPPED');
+    expect(skipped.value, 0);
+    final changes = await database.select(database.changeLogs).get();
+    expect(
+      changes
+          .where((log) => log.entityId == skipped.id)
+          .map((log) => log.operation),
+      unorderedEquals(['CREATE', 'UPDATE', 'UPDATE', 'UPDATE']),
+    );
+  });
+
+  test('concurrent check-ins work across independent WAL connections',
+      () async {
+    final directory = await Directory.systemTemp.createTemp('habit_concurrency');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/habits.sqlite');
+    final first = AppDatabase.forTesting(NativeDatabase.createInBackground(file));
+    addTearDown(first.close);
+    await first.customSelect('PRAGMA journal_mode = WAL').get();
+    final firstRepository = HabitRepository(first);
+    final habit = await firstRepository.create(const HabitDraft(name: '阅读'));
+    final second = AppDatabase.forTesting(NativeDatabase.createInBackground(file));
+    addTearDown(second.close);
+    final secondRepository = HabitRepository(second);
+    await secondRepository.get(habit.id);
+
+    for (var day = 1; day <= 6; day++) {
+      final date = DateTime(2026, 8, day);
+      await Future.wait([
+        firstRepository.checkIn(habit.id, date, value: 2),
+        secondRepository.checkIn(habit.id, date, value: 2),
+      ]);
+    }
+
+    final logs = await secondRepository.logs(habit.id);
+    expect(logs, hasLength(6));
+    expect(logs.map((log) => log.version), everyElement(2));
+    expect(logs.map((log) => log.value), everyElement(2));
   });
   test('streak and weekly progress are derived from logs', () async {
     final habit = await repository.create(const HabitDraft(name: '阅读'));

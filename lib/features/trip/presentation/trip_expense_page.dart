@@ -7,121 +7,297 @@ import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/attachment/presentation/attachment_panel.dart';
 import 'package:lifehub/features/trip/data/trip_expense_repository.dart';
 import 'package:lifehub/features/trip/data/trip_repository.dart';
+import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 
 class TripExpensePage extends ConsumerWidget {
   const TripExpensePage({required this.tripId, super.key});
   final String tripId;
 
+  Future<
+      ({
+        List<TripExpenseEntry> items,
+        Map<String, int> totals,
+        Map<String, Map<String, int>> payers,
+      })> _loadAll(TripExpenseRepository repository) async {
+    final items = await repository.list(tripId);
+    final totals = <String, int>{};
+    final payers = <String, Map<String, int>>{};
+    for (final expense in items) {
+      totals.update(
+        expense.currency,
+        (value) => value + expense.amountCents,
+        ifAbsent: () => expense.amountCents,
+      );
+      final payer = expense.payer?.trim().isNotEmpty == true
+          ? expense.payer!.trim()
+          : '未填写';
+      final byPayer = payers.putIfAbsent(expense.currency, () => {});
+      byPayer.update(
+        payer,
+        (value) => value + expense.amountCents,
+        ifAbsent: () => expense.amountCents,
+      );
+    }
+    return (items: items, totals: totals, payers: payers);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(refreshProvider);
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = TripExpenseRepository(ref.read(databaseProvider));
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(title: const Text('旅行账单')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _create(context, ref, repository),
+        onPressed: () => _openForm(context, ref, repository),
         icon: const Icon(Icons.add),
         label: const Text('记一笔'),
       ),
-      body: FutureBuilder<List<TripExpenseEntry>>(
-        future: repository.list(tripId),
+      body: FutureBuilder<
+          ({
+            List<TripExpenseEntry> items,
+            Map<String, int> totals,
+            Map<String, Map<String, int>> payers,
+          })>(
+        key: ValueKey('$tripId-$globalRefresh'),
+        future: _loadAll(repository),
         builder: (context, snapshot) {
-          final values = snapshot.data ?? const <TripExpenseEntry>[];
-          return FutureBuilder<
-              (Map<String, int>, Map<String, Map<String, int>>)>(
-            future: _loadSummary(repository),
-            builder: (context, summary) => ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('合计',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 8),
-                        if ((summary.data?.$1 ?? {}).isEmpty)
-                          const Text('暂无花费')
-                        else
-                          for (final entry in summary.data!.$1.entries)
-                            Text(
-                              '${entry.key} ${(entry.value / 100).toStringAsFixed(2)}',
-                            ),
-                        const SizedBox(height: 4),
-                        const Text('不同币种分开统计，不做隐式汇率换算。'),
-                        if ((summary.data?.$2 ?? {}).isNotEmpty) ...[
-                          const Divider(height: 24),
-                          Text('按付款人',
-                              style: Theme.of(context).textTheme.titleSmall),
-                          const SizedBox(height: 6),
-                          for (final currency in summary.data!.$2.entries)
-                            for (final payer in currency.value.entries)
-                              Text(
-                                '${payer.key}：${currency.key} ${(payer.value / 100).toStringAsFixed(2)}',
-                              ),
-                        ],
-                      ],
-                    ),
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('账单加载失败'),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => ref.read(refreshProvider.notifier).state++,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('重试'),
+                  ),
+                ],
+              ),
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final data = snapshot.data!;
+          final values = data.items;
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+            children: [
+              Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
                   ),
                 ),
-                if (values.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: Text('还没有记录花费')),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '合计',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (data.totals.isEmpty)
+                        const Text('暂无花费')
+                      else
+                        for (final entry in data.totals.entries)
+                          Text(
+                            '${entry.key} ${(entry.value / 100).toStringAsFixed(2)}',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: scheme.primary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '不同币种分开统计，不做隐式汇率换算。',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (data.payers.isNotEmpty) ...[
+                        const Divider(height: 24),
+                        Text(
+                          '按付款人',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        for (final currency in data.payers.entries)
+                          for (final payer in currency.value.entries)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                '${payer.key}：${currency.key} ${(payer.value / 100).toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                      ],
+                    ],
                   ),
-                ...values.map(
-                  (expense) => Card(
+                ),
+              ),
+              if (values.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: Text(
+                      '还没有记录花费',
+                      style: TextStyle(color: scheme.outline),
+                    ),
+                  ),
+                )
+              else
+                for (final expense in values)
+                  Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: 0.45),
+                      ),
+                    ),
                     child: ListTile(
-                      title: Text(expense.title),
+                      title: Text(
+                        expense.title,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Text(
                         '${_category(expense.category)} · ${_date(expense.expenseDate)}'
                         '${expense.payer == null ? '' : ' · ${expense.payer}'}',
+                        style: const TextStyle(
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                       trailing: Text(
                         '${expense.currency} ${(expense.amountCents / 100).toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: scheme.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                      onTap: () => _expenseDetail(context, expense),
+                      onTap: () =>
+                          _expenseDetail(context, ref, repository, expense),
                     ),
                   ),
-                ),
-              ],
-            ),
+            ],
           );
         },
       ),
     );
   }
 
-  Future<(Map<String, int>, Map<String, Map<String, int>>)> _loadSummary(
+  void _expenseDetail(
+    BuildContext context,
+    WidgetRef ref,
     TripExpenseRepository repository,
-  ) async =>
-      (
-        await repository.totalsByCurrency(tripId),
-        await repository.payerTotals(tripId),
-      );
-
-  void _expenseDetail(BuildContext context, TripExpenseEntry expense) {
+    TripExpenseEntry expense,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => SafeArea(
+      builder: (sheetContext) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(expense.title,
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      expense.title,
+                      style: Theme.of(sheetContext)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '编辑花费',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _openForm(context, ref, repository, current: expense);
+                    },
+                  ),
+                  IconButton(
+                    tooltip: '删除花费',
+                    icon: Icon(Icons.delete_outline, color: scheme.error),
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                            context: sheetContext,
+                            barrierDismissible: false,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('删除这条花费？'),
+                              content: Text('确定删除「${expense.title}」吗？'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('取消'),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: scheme.error,
+                                    foregroundColor: scheme.onError,
+                                  ),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('删除'),
+                                ),
+                              ],
+                            ),
+                          ) ??
+                          false;
+                      if (!confirmed) return;
+                      await repository.delete(expense.id);
+                      ref.read(refreshProvider.notifier).state++;
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               Text(
                 '${expense.currency} ${(expense.amountCents / 100).toStringAsFixed(2)}',
+                style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: scheme.primary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
               ),
               const SizedBox(height: 4),
               Text(
-                  '${_category(expense.category)} · ${_date(expense.expenseDate)}'),
+                '${_category(expense.category)} · ${_date(expense.expenseDate)}'
+                '${expense.payer?.trim().isNotEmpty == true ? ' · 付款人：${expense.payer}' : ''}',
+              ),
+              if (expense.notes?.trim().isNotEmpty == true) ...[
+                const SizedBox(height: 8),
+                Text('备注：${expense.notes!}'),
+              ],
+              const SizedBox(height: 12),
               AttachmentPanel(
                 entityType: 'TRIP_EXPENSE',
                 entityId: expense.id,
@@ -133,120 +309,233 @@ class TripExpensePage extends ConsumerWidget {
     );
   }
 
-  Future<void> _create(
+  Future<void> _openForm(
     BuildContext context,
     WidgetRef ref,
-    TripExpenseRepository repository,
-  ) async {
+    TripExpenseRepository repository, {
+    TripExpenseEntry? current,
+  }) async {
     final trip = await TripRepository(ref.read(databaseProvider)).get(tripId);
     if (!context.mounted) return;
-    final title = TextEditingController();
-    final amount = TextEditingController();
-    final payer = TextEditingController();
-    var date = DateKeys.fromLocalDateKey(trip.startDate);
-    var category = TripExpenseCategory.other;
-    var currency = 'CNY';
-    final accepted = await showDialog<bool>(
+    final draft = await showDialog<TripExpenseDraft>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: const Text('记录花费'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: title,
-                decoration: const InputDecoration(labelText: '项目'),
-              ),
-              TextField(
-                controller: amount,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: '金额'),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: currency,
-                decoration: const InputDecoration(labelText: '币种'),
-                items: const {
-                  'CNY': '人民币（CNY）',
-                  'USD': '美元（USD）',
-                  'EUR': '欧元（EUR）',
-                  'JPY': '日元（JPY）',
-                }
-                    .entries
-                    .map((entry) => DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ))
-                    .toList(),
-                onChanged: (value) => setLocal(() => currency = value!),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: category,
-                decoration: const InputDecoration(labelText: '分类'),
-                items: TripExpenseCategory.values
-                    .map((value) => DropdownMenuItem(
-                        value: value, child: Text(_category(value))))
-                    .toList(),
-                onChanged: (value) => setLocal(() => category = value!),
-              ),
-              TextField(
-                controller: payer,
-                decoration: const InputDecoration(labelText: '付款人（可选）'),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('日期'),
-                subtitle: Text(DateFormat('yyyy-MM-dd').format(date)),
-                onTap: () async {
-                  final value = await showDatePicker(
-                    context: context,
-                    firstDate: DateKeys.fromLocalDateKey(trip.startDate),
-                    lastDate: DateKeys.fromLocalDateKey(trip.endDate),
-                    initialDate: date,
-                  );
-                  if (value != null) setLocal(() => date = value);
-                },
-              ),
-            ]),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('保存'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _TripExpenseDialog(trip: trip, current: current),
     );
-    final parsed = double.tryParse(amount.text);
-    if (accepted != true ||
-        title.text.trim().isEmpty ||
-        parsed == null ||
-        parsed <= 0) {
+    if (draft == null) return;
+    if (current == null) {
+      await repository.create(draft);
+    } else {
+      await repository.update(current.id, draft);
+    }
+    ref.read(refreshProvider.notifier).state++;
+  }
+}
+
+class _TripExpenseDialog extends StatefulWidget {
+  const _TripExpenseDialog({required this.trip, this.current});
+  final TripProfileEntry trip;
+  final TripExpenseEntry? current;
+
+  @override
+  State<_TripExpenseDialog> createState() => _TripExpenseDialogState();
+}
+
+class _TripExpenseDialogState extends State<_TripExpenseDialog> {
+  late final TextEditingController _title;
+  late final TextEditingController _amount;
+  late final TextEditingController _payer;
+  late final TextEditingController _notes;
+  late DateTime _date;
+  late String _category;
+  late String _currency;
+  String? _error;
+
+  static const _currencies = {
+    'CNY': '人民币（CNY）',
+    'USD': '美元（USD）',
+    'EUR': '欧元（EUR）',
+    'JPY': '日元（JPY）',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    final cur = widget.current;
+    _title = TextEditingController(text: cur?.title ?? '');
+    _amount = TextEditingController(
+      text: cur == null ? '' : (cur.amountCents / 100).toStringAsFixed(2),
+    );
+    _payer = TextEditingController(text: cur?.payer ?? '');
+    _notes = TextEditingController(text: cur?.notes ?? '');
+    final start = DateKeys.fromLocalDateKey(widget.trip.startDate);
+    final end = DateKeys.fromLocalDateKey(widget.trip.endDate);
+    var initialDate =
+        cur == null ? start : DateKeys.fromLocalDateKey(cur.expenseDate);
+    if (initialDate.isBefore(start)) initialDate = start;
+    if (initialDate.isAfter(end)) initialDate = end;
+    _date = initialDate;
+    _category = cur?.category ?? TripExpenseCategory.other;
+    _currency = _currencies.containsKey(cur?.currency) ? cur!.currency : 'CNY';
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _amount.dispose();
+    _payer.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmedTitle = _title.text.trim();
+    if (trimmedTitle.isEmpty) {
+      setState(() => _error = '请输入花费项目名称');
       return;
     }
-    await repository.create(TripExpenseDraft(
-      tripId: tripId,
-      title: title.text,
-      amountCents: (parsed * 100).round(),
-      currency: currency,
-      expenseDate: date,
-      category: category,
-      payer: payer.text,
-    ));
-    ref.read(refreshProvider.notifier).state++;
+    final parsed = double.tryParse(_amount.text.trim());
+    if (parsed == null || parsed <= 0) {
+      setState(() => _error = '请输入大于 0 的有效金额');
+      return;
+    }
+    final cents = (parsed * 100).round();
+    if (cents <= 0) {
+      setState(() => _error = '请输入大于 0 的有效金额');
+      return;
+    }
+    final payer = _payer.text.trim();
+    final notes = _notes.text.trim();
+    Navigator.pop(
+      context,
+      TripExpenseDraft(
+        tripId: widget.trip.id,
+        title: trimmedTitle,
+        amountCents: cents,
+        currency: _currency,
+        expenseDate: _date,
+        category: _category,
+        payer: payer.isEmpty ? null : payer,
+        notes: notes.isEmpty ? null : notes,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEdit = widget.current != null;
+    final start = DateKeys.fromLocalDateKey(widget.trip.startDate);
+    final end = DateKeys.fromLocalDateKey(widget.trip.endDate);
+    return KeyboardSafeFormDialog(
+      title: Text(isEdit ? '编辑花费' : '记录花费'),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _title,
+            autofocus: !isEdit,
+            decoration: const InputDecoration(labelText: '项目'),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: '金额'),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _currency,
+            decoration: const InputDecoration(labelText: '币种'),
+            items: _currencies.entries
+                .map(
+                  (entry) => DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) setState(() => _currency = value);
+            },
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _category,
+            decoration: const InputDecoration(labelText: '分类'),
+            items: TripExpenseCategory.values
+                .map(
+                  (value) => DropdownMenuItem(
+                    value: value,
+                    child: Text(_categoryName(value)),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) setState(() => _category = value);
+            },
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _payer,
+            decoration: const InputDecoration(labelText: '付款人（可选）'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _notes,
+            decoration: const InputDecoration(labelText: '备注（可选）'),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('日期'),
+            subtitle: Text(DateFormat('yyyy-MM-dd').format(_date)),
+            trailing: const Icon(Icons.calendar_today_outlined, size: 18),
+            onTap: () async {
+              final value = await showDatePicker(
+                context: context,
+                firstDate: start,
+                lastDate: end,
+                initialDate: _date,
+              );
+              if (value != null) setState(() => _date = value);
+            },
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('保存')),
+      ],
+    );
   }
 }
 
 String _date(int key) =>
     DateFormat('MM-dd').format(DateKeys.fromLocalDateKey(key));
 
-String _category(String value) => switch (value) {
+String _category(String value) => _categoryName(value);
+
+String _categoryName(String value) => switch (value) {
       TripExpenseCategory.transport => '交通',
       TripExpenseCategory.lodging => '住宿',
       TripExpenseCategory.food => '餐饮',

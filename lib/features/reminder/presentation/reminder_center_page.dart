@@ -26,7 +26,21 @@ class _ReminderCenterPageState extends ConsumerState<ReminderCenterPage> {
         future: repository.listWindow(now: DateTime.now()),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('提醒加载失败'));
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline, size: 48),
+                  const SizedBox(height: 12),
+                  const Text('提醒加载失败'),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: _refresh,
+                    child: const Text('重试'),
+                  ),
+                ],
+              ),
+            );
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -82,16 +96,16 @@ class _EmptyReminders extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
-    children: const [
-      SizedBox(height: 80),
-      Icon(Icons.notifications_none, size: 64),
-      SizedBox(height: 16),
-      Text('未来 7 天没有提醒', textAlign: TextAlign.center),
-      SizedBox(height: 8),
-      Text('为任务、日程、课程、习惯或纪念日设置时间后会显示在这里。', textAlign: TextAlign.center),
-    ],
-  );
+        padding: const EdgeInsets.all(24),
+        children: const [
+          SizedBox(height: 80),
+          Icon(Icons.notifications_none, size: 64),
+          SizedBox(height: 16),
+          Text('未来 7 天没有提醒', textAlign: TextAlign.center),
+          SizedBox(height: 8),
+          Text('为任务、日程、课程、习惯或纪念日设置时间后会显示在这里。', textAlign: TextAlign.center),
+        ],
+      );
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -99,9 +113,9 @@ class _SectionTitle extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      );
 }
 
 class _ReminderTile extends StatelessWidget {
@@ -118,9 +132,11 @@ class _ReminderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final local = item.triggerAt.toLocal();
+    final initial =
+        item.typeLabel.isEmpty ? '提' : item.typeLabel.substring(0, 1);
     return Card(
       child: ListTile(
-        leading: CircleAvatar(child: Text(item.typeLabel.substring(0, 1))),
+        leading: CircleAvatar(child: Text(initial)),
         title: Text(item.title),
         subtitle: Text(
           '${item.typeLabel} · ${DateFormat('MM-dd HH:mm').format(local)}',
@@ -132,15 +148,33 @@ class _ReminderTile extends StatelessWidget {
             PopupMenuItem(value: 'disable', child: Text('关闭这条提醒')),
           ],
           onSelected: (value) async {
-            if (value == 'snooze') {
-              await repository.snooze(
-                item.id,
-                DateTime.now().toUtc().add(const Duration(minutes: 20)),
-              );
-            } else {
-              await repository.setEnabled(item.id, false);
+            try {
+              if (value == 'snooze') {
+                await repository.snooze(
+                  item.id,
+                  DateTime.now().toUtc().add(const Duration(minutes: 20)),
+                );
+              } else {
+                await repository.setEnabled(item.id, false);
+              }
+              onChanged();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      value == 'snooze' ? '已延后 20 分钟提醒' : '已关闭该提醒',
+                    ),
+                  ),
+                );
+              }
+            } catch (_) {
+              onChanged();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('提醒状态已变化，已自动刷新列表')),
+                );
+              }
             }
-            onChanged();
           },
         ),
       ),

@@ -5,17 +5,18 @@ import 'package:lifehub/features/knowledge/domain/offline_knowledge_models.dart'
 import 'package:lifehub/features/medication/presentation/medication_page.dart';
 
 class ConsumerGuidePage extends StatefulWidget {
-  const ConsumerGuidePage({super.key});
+  const ConsumerGuidePage({super.key, this.repository});
+  final OfflineKnowledgeRepository? repository;
 
   @override
   State<ConsumerGuidePage> createState() => _ConsumerGuidePageState();
 }
 
 class _ConsumerGuidePageState extends State<ConsumerGuidePage> {
-  final repository = OfflineKnowledgeRepository();
+  late final OfflineKnowledgeRepository repository =
+      widget.repository ?? OfflineKnowledgeRepository();
   final search = TextEditingController();
-  late final Future<ConsumerGuideLibrary> future =
-      repository.loadConsumerGuide();
+  late Future<ConsumerGuideLibrary> future = repository.loadConsumerGuide();
 
   @override
   void dispose() {
@@ -31,7 +32,22 @@ class _ConsumerGuidePageState extends State<ConsumerGuidePage> {
             future: future,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(child: Text('离线知识库读取失败'));
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('离线知识库读取失败'),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(
+                          () => future = repository.loadConsumerGuide(),
+                        ),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('重试'),
+                      ),
+                    ],
+                  ),
+                );
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
@@ -72,16 +88,18 @@ class _ConsumerGuidePageState extends State<ConsumerGuidePage> {
 }
 
 class DrugInfoPage extends StatefulWidget {
-  const DrugInfoPage({super.key});
+  const DrugInfoPage({super.key, this.repository});
+  final OfflineKnowledgeRepository? repository;
 
   @override
   State<DrugInfoPage> createState() => _DrugInfoPageState();
 }
 
 class _DrugInfoPageState extends State<DrugInfoPage> {
-  final repository = OfflineKnowledgeRepository();
+  late final OfflineKnowledgeRepository repository =
+      widget.repository ?? OfflineKnowledgeRepository();
   final search = TextEditingController();
-  late final Future<DrugInfoLibrary> future = repository.loadDrugInfo();
+  late Future<DrugInfoLibrary> future = repository.loadDrugInfo();
 
   @override
   void dispose() {
@@ -97,7 +115,22 @@ class _DrugInfoPageState extends State<DrugInfoPage> {
             future: future,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(child: Text('离线知识库读取失败'));
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('离线知识库读取失败'),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(
+                          () => future = repository.loadDrugInfo(),
+                        ),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('重试'),
+                      ),
+                    ],
+                  ),
+                );
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
@@ -182,90 +215,107 @@ class _ConsumerResults extends StatelessWidget {
   final List<ConsumerGuideItem> items;
 
   @override
-  Widget build(BuildContext context) => SliverPadding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
-        sliver: items.isEmpty
-            ? const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: Text('没有匹配的日用品')),
-                ),
-              )
-            : SliverList.separated(
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final theme = Theme.of(context);
-                  return Card(
-                    elevation: 0,
-                    margin: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      leading: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF2563EB), size: 22),
-                      ),
-                      title: Text(
-                        item.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                item.category,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.buyingTip,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                                height: 1.35,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      trailing: const Icon(Icons.chevron_right, size: 20),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => _ConsumerDetailPage(item: item),
-                        ),
-                      ),
-                    ),
-                  );
-                },
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent =
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
+      sliver: items.isEmpty
+          ? const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('没有匹配的日用品')),
               ),
-      );
+            )
+          : SliverList.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                final theme = Theme.of(context);
+                return Card(
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: theme.colorScheme.outlineVariant
+                          .withValues(alpha: 0.5),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.shopping_bag_outlined,
+                        color: accent,
+                        size: 22,
+                      ),
+                    ),
+                    title: Text(
+                      item.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              item.category,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            item.buyingTip,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _ConsumerDetailPage(item: item),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
 }
 
 class _DrugResults extends StatelessWidget {
@@ -273,92 +323,111 @@ class _DrugResults extends StatelessWidget {
   final List<DrugInfoItem> items;
 
   @override
-  Widget build(BuildContext context) => SliverPadding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
-        sliver: items.isEmpty
-            ? const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: Text('没有匹配的药品通用名')),
-                ),
-              )
-            : SliverList.separated(
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final theme = Theme.of(context);
-                  return Card(
-                    elevation: 0,
-                    margin: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-                        width: 0.8,
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+    final badgeText =
+        isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857);
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
+      sliver: items.isEmpty
+          ? const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('没有匹配的药品通用名')),
+              ),
+            )
+          : SliverList.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                final theme = Theme.of(context);
+                return Card(
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: theme.colorScheme.outlineVariant
+                          .withValues(alpha: 0.5),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.medication_outlined,
+                        color: accent,
+                        size: 22,
                       ),
                     ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      leading: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF059669).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.medication_outlined, color: Color(0xFF059669), size: 22),
+                    title: Text(
+                      item.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
                       ),
-                      title: Text(
-                        item.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF059669).withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                item.category,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF047857),
-                                ),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              item.category,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: badgeText,
                               ),
                             ),
-                            if (item.useTags.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                item.useTags,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  height: 1.35,
-                                ),
+                          ),
+                          if (item.useTags.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              item.useTags,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                                height: 1.35,
                               ),
-                            ],
+                            ),
                           ],
-                        ),
-                      ),
-                      trailing: const Icon(Icons.chevron_right, size: 20),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => _DrugDetailPage(item: item),
-                        ),
+                        ],
                       ),
                     ),
-                  );
-                },
-              ),
-      );
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _DrugDetailPage(item: item),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
 }
 
 class _ConsumerDetailPage extends StatelessWidget {
@@ -368,6 +437,9 @@ class _ConsumerDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent =
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
     return Scaffold(
       appBar: AppBar(
         title: Text(item.name),
@@ -377,7 +449,8 @@ class _ConsumerDetailPage extends StatelessWidget {
             icon: const Icon(Icons.copy_rounded),
             onPressed: () {
               Clipboard.setData(ClipboardData(
-                text: '【${item.name}选购要点】\n⚡ 选购要点：${item.buyingTip}\n🔍 标准依据：${item.standards}\n⚠️ 避坑提醒：${item.misconception}',
+                text:
+                    '【${item.name}选购要点】\n⚡ 选购要点：${item.buyingTip}\n🔍 标准依据：${item.standards}\n⚠️ 避坑提醒：${item.misconception}',
               ));
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -400,7 +473,8 @@ class _ConsumerDetailPage extends StatelessWidget {
                 color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  color: theme.colorScheme.outlineVariant
+                      .withValues(alpha: 0.5),
                   width: 0.8,
                 ),
               ),
@@ -410,10 +484,14 @@ class _ConsumerDetailPage extends StatelessWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: accent.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF2563EB), size: 26),
+                    child: Icon(
+                      Icons.shopping_bag_outlined,
+                      color: accent,
+                      size: 26,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -429,7 +507,10 @@ class _ConsumerDetailPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: theme.colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(6),
@@ -451,28 +532,28 @@ class _ConsumerDetailPage extends StatelessWidget {
             ),
             _StyledCard(
               icon: Icons.bolt_rounded,
-              iconColor: const Color(0xFF16A34A),
-              titleColor: const Color(0xFF15803D),
-              bgColor: const Color(0xFFF0FDF4),
-              borderColor: const Color(0xFFBBF7D0),
+              lightAccent: const Color(0xFF16A34A),
+              darkAccent: const Color(0xFF4ADE80),
+              lightBg: const Color(0xFFF0FDF4),
+              lightBorder: const Color(0xFFBBF7D0),
               title: '30 秒选购要点',
               body: item.buyingTip,
             ),
             _StyledCard(
               icon: Icons.verified_outlined,
-              iconColor: const Color(0xFF0284C7),
-              titleColor: const Color(0xFF0369A1),
-              bgColor: const Color(0xFFF0F9FF),
-              borderColor: const Color(0xFFBAE6FD),
+              lightAccent: const Color(0xFF0284C7),
+              darkAccent: const Color(0xFF38BDF8),
+              lightBg: const Color(0xFFF0F9FF),
+              lightBorder: const Color(0xFFBAE6FD),
               title: '执行标准与监管关键词',
               body: item.standards,
             ),
             _StyledCard(
               icon: Icons.warning_amber_rounded,
-              iconColor: const Color(0xFFD97706),
-              titleColor: const Color(0xFFB45309),
-              bgColor: const Color(0xFFFFFBEB),
-              borderColor: const Color(0xFFFDE68A),
+              lightAccent: const Color(0xFFD97706),
+              darkAccent: const Color(0xFFFBBF24),
+              lightBg: const Color(0xFFFFFBEB),
+              lightBorder: const Color(0xFFFDE68A),
               title: '避坑指南 · 常见误区',
               body: item.misconception,
             ),
@@ -482,7 +563,8 @@ class _ConsumerDetailPage extends StatelessWidget {
               label: const Text('复制选购要点（网购下单对照）'),
               onPressed: () {
                 Clipboard.setData(ClipboardData(
-                  text: '【${item.name}选购要点】\n⚡ 选购要点：${item.buyingTip}\n🔍 标准依据：${item.standards}\n⚠️ 避坑提醒：${item.misconception}',
+                  text:
+                      '【${item.name}选购要点】\n⚡ 选购要点：${item.buyingTip}\n🔍 标准依据：${item.standards}\n⚠️ 避坑提醒：${item.misconception}',
                 ));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -506,6 +588,11 @@ class _DrugDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+    final badgeText =
+        isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857);
     return Scaffold(
       appBar: AppBar(
         title: Text(item.name),
@@ -515,7 +602,8 @@ class _DrugDetailPage extends StatelessWidget {
             icon: const Icon(Icons.copy_rounded),
             onPressed: () {
               Clipboard.setData(ClipboardData(
-                text: '【药品信息】${item.name}（${item.category}）\n⚠️ 重点提醒：${item.riskSummary}\n用途标签：${item.useTags}',
+                text:
+                    '【药品信息】${item.name}（${item.category}）\n⚠️ 重点提醒：${item.riskSummary}\n用途标签：${item.useTags}',
               ));
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -539,7 +627,8 @@ class _DrugDetailPage extends StatelessWidget {
                 color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  color: theme.colorScheme.outlineVariant
+                      .withValues(alpha: 0.5),
                   width: 0.8,
                 ),
               ),
@@ -552,10 +641,14 @@ class _DrugDetailPage extends StatelessWidget {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF059669).withValues(alpha: 0.1),
+                          color: accent.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.medication_outlined, color: Color(0xFF059669), size: 26),
+                        child: Icon(
+                          Icons.medication_outlined,
+                          color: accent,
+                          size: 26,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -571,17 +664,20 @@ class _DrugDetailPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF059669).withValues(alpha: 0.1),
+                                color: accent.withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 item.category,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF047857),
+                                  color: badgeText,
                                 ),
                               ),
                             ),
@@ -622,21 +718,22 @@ class _DrugDetailPage extends StatelessWidget {
             ),
             _StyledCard(
               icon: Icons.error_outline_rounded,
-              iconColor: const Color(0xFFE11D48),
-              titleColor: const Color(0xFFBE123C),
-              bgColor: const Color(0xFFFFF1F2),
-              borderColor: const Color(0xFFFECDD3),
+              lightAccent: const Color(0xFFE11D48),
+              darkAccent: const Color(0xFFFB7185),
+              lightBg: const Color(0xFFFFF1F2),
+              lightBorder: const Color(0xFFFECDD3),
               title: '重点用药安全提醒',
               body: item.riskSummary,
             ),
             const _StyledCard(
               icon: Icons.fact_check_outlined,
-              iconColor: Color(0xFF2563EB),
-              titleColor: Color(0xFF1D4ED8),
-              bgColor: Color(0xFFEFF6FF),
-              borderColor: Color(0xFFBFDBFE),
+              lightAccent: Color(0xFF2563EB),
+              darkAccent: Color(0xFF60A5FA),
+              lightBg: Color(0xFFEFF6FF),
+              lightBorder: Color(0xFFBFDBFE),
               title: '使用前核对标准',
-              body: '具体剂型、规格、处方/OTC 属性、用法用量、禁忌和相互作用，必须以手中实际药品说明书及主治医生或执业药师意见为准。',
+              body:
+                  '具体剂型、规格、处方/OTC 属性、用法用量、禁忌和相互作用，必须以手中实际药品说明书及主治医生或执业药师意见为准。',
             ),
             const SizedBox(height: 8),
             Row(
@@ -648,7 +745,9 @@ class _DrugDetailPage extends StatelessWidget {
                     onPressed: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const MedicationPage()),
+                        MaterialPageRoute(
+                          builder: (_) => const MedicationPage(),
+                        ),
                       );
                     },
                   ),
@@ -659,7 +758,8 @@ class _DrugDetailPage extends StatelessWidget {
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(
-                      text: '【药品信息】${item.name}（${item.category}）\n⚠️ 重点提醒：${item.riskSummary}\n用途标签：${item.useTags}',
+                      text:
+                          '【药品信息】${item.name}（${item.category}）\n⚠️ 重点提醒：${item.riskSummary}\n用途标签：${item.useTags}',
                     ));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -724,7 +824,10 @@ class _SearchBox extends StatelessWidget {
         child: SearchBar(
           elevation: const WidgetStatePropertyAll(0),
           backgroundColor: WidgetStatePropertyAll(
-            Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
+                .withValues(alpha: 0.5),
           ),
           controller: controller,
           leading: const Icon(Icons.search, size: 20),
@@ -756,91 +859,113 @@ class _CategoryGrid extends StatelessWidget {
   final ValueChanged<KnowledgeCategory> onTap;
 
   static const _palettes = [
-    (Color(0xFFEEF2FF), Color(0xFF4F46E5)),
-    (Color(0xFFF0FDF4), Color(0xFF16A34A)),
-    (Color(0xFFEFF6FF), Color(0xFF2563EB)),
-    (Color(0xFFFFF7ED), Color(0xFFEA580C)),
-    (Color(0xFFFAF5FF), Color(0xFF9333EA)),
-    (Color(0xFFFFF1F2), Color(0xFFE11D48)),
-    (Color(0xFFF0FDFA), Color(0xFF0D9488)),
-    (Color(0xFFFEFCE8), Color(0xFFCA8A04)),
+    (Color(0xFFEEF2FF), Color(0xFF4F46E5), Color(0xFF818CF8)),
+    (Color(0xFFF0FDF4), Color(0xFF16A34A), Color(0xFF4ADE80)),
+    (Color(0xFFEFF6FF), Color(0xFF2563EB), Color(0xFF60A5FA)),
+    (Color(0xFFFFF7ED), Color(0xFFEA580C), Color(0xFFFB923C)),
+    (Color(0xFFFAF5FF), Color(0xFF9333EA), Color(0xFFC084FC)),
+    (Color(0xFFFFF1F2), Color(0xFFE11D48), Color(0xFFFB7185)),
+    (Color(0xFFF0FDFA), Color(0xFF0D9488), Color(0xFF2DD4BF)),
+    (Color(0xFFFEFCE8), Color(0xFFCA8A04), Color(0xFFFACC15)),
   ];
 
   @override
-  Widget build(BuildContext context) => SliverPadding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
-        sliver: SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            mainAxisExtent: 132,
-          ),
-          itemCount: categories.length,
-          itemBuilder: (context, index) {
-            final category = categories[index];
-            final (bgColor, accentColor) = _palettes[index % _palettes.length];
-            return Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: accentColor.withValues(alpha: 0.18),
-                  width: 0.8,
-                ),
-              ),
-              color: bgColor,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => onTap(category),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(icon, color: accentColor, size: 20),
-                      ),
-                      const Spacer(),
-                      Text(
-                        category.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '${category.count} 条',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: accentColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final scale = MediaQuery.textScalerOf(context).scale(1.0);
+    final extent = (136.0 * scale.clamp(1.0, 1.45)).clamp(136.0, 198.0);
+
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          mainAxisExtent: extent,
         ),
-      );
+        itemCount: categories.length,
+        itemBuilder: (context, index) {
+          final category = categories[index];
+          final (lightBg, lightAccent, darkAccent) =
+              _palettes[index % _palettes.length];
+          final accentColor = isDark ? darkAccent : lightAccent;
+          final cardBg = isDark
+              ? Color.alphaBlend(
+                  darkAccent.withValues(alpha: 0.14),
+                  scheme.surfaceContainerHigh,
+                )
+              : lightBg;
+
+          return Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: accentColor.withValues(alpha: isDark ? 0.34 : 0.2),
+                width: 0.9,
+              ),
+            ),
+            color: cardBg,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => onTap(category),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon, color: accentColor, size: 20),
+                    ),
+                    const Spacer(),
+                    Text(
+                      category.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${category.count} 条',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: accentColor,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _DrugNotice extends StatelessWidget {
@@ -848,69 +973,95 @@ class _DrugNotice extends StatelessWidget {
   final bool inset;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: inset
-            ? const EdgeInsets.fromLTRB(14, 12, 14, 0)
-            : const EdgeInsets.only(bottom: 8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF1F2),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: const Color(0xFFFECDD3),
-              width: 0.8,
-            ),
-          ),
-          child: const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, size: 18, color: Color(0xFFE11D48)),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '仅供离线药品信息查阅，不用于诊断、处方推荐或计算剂量。'
-                  '实际用药请以药品实物说明书及医生、药师意见为准。',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF9F1239),
-                    height: 1.4,
-                  ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48);
+    final bg = isDark
+        ? Color.alphaBlend(
+            accent.withValues(alpha: 0.16),
+            scheme.surfaceContainerHigh,
+          )
+        : const Color(0xFFFFF1F2);
+    final border =
+        isDark ? accent.withValues(alpha: 0.4) : const Color(0xFFFECDD3);
+    final textColor =
+        isDark ? const Color(0xFFFFE4E6) : const Color(0xFF9F1239);
+
+    return Padding(
+      padding: inset
+          ? const EdgeInsets.fromLTRB(14, 12, 14, 0)
+          : const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: border, width: 0.8),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, size: 18, color: accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '仅供离线药品信息查阅，不用于诊断、处方推荐或计算剂量。'
+                '实际用药请以药品实物说明书及医生、药师意见为准。',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: textColor,
+                  height: 1.4,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _StyledCard extends StatelessWidget {
   const _StyledCard({
     required this.icon,
-    required this.iconColor,
-    required this.titleColor,
-    required this.bgColor,
-    required this.borderColor,
+    required this.lightAccent,
+    required this.darkAccent,
+    required this.lightBg,
+    required this.lightBorder,
     required this.title,
     required this.body,
   });
 
   final IconData icon;
-  final Color iconColor;
-  final Color titleColor;
-  final Color bgColor;
-  final Color borderColor;
+  final Color lightAccent;
+  final Color darkAccent;
+  final Color lightBg;
+  final Color lightBorder;
   final String title;
   final String body;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = isDark ? darkAccent : lightAccent;
+    final bg = isDark
+        ? Color.alphaBlend(
+            darkAccent.withValues(alpha: 0.14),
+            scheme.surfaceContainerHigh,
+          )
+        : lightBg;
+    final border = isDark ? darkAccent.withValues(alpha: 0.35) : lightBorder;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: bg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 0.8),
+        border: Border.all(color: border, width: 0.9),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -919,14 +1070,16 @@ class _StyledCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 20, color: iconColor),
+                Icon(icon, size: 20, color: accent),
                 const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: titleColor,
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: accent,
+                    ),
                   ),
                 ),
               ],
@@ -937,7 +1090,7 @@ class _StyledCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: Theme.of(context).colorScheme.onSurface,
+                color: scheme.onSurface,
               ),
             ),
           ],
@@ -946,4 +1099,3 @@ class _StyledCard extends StatelessWidget {
     );
   }
 }
-

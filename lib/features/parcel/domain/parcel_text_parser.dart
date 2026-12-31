@@ -21,9 +21,10 @@ abstract final class ParcelTextParser {
 
     // 1. 快递公司 / 驿站识别
     String? carrier;
-    // 优先匹配短信签名标签：【菜鸟驿站】、【丰巢】、【兔喜生活】等
-    final signMatch = RegExp(r'[【\[]([^】\]]+)[】\]]').firstMatch(raw);
-    if (signMatch != null) {
+    // 优先匹配短信签名标签：【菜鸟驿站】、【丰巢】、【兔喜生活】等；
+    // 忽略【温馨提示】【重要通知】等非物流通用标签。
+    final signMatches = RegExp(r'[【\[]([^】\]]+)[】\]]').allMatches(raw);
+    for (final signMatch in signMatches) {
       final sign = signMatch.group(1)!.trim();
       for (final name in _knownCarriers) {
         if (sign.contains(name)) {
@@ -31,7 +32,11 @@ abstract final class ParcelTextParser {
           break;
         }
       }
-      carrier ??= sign;
+      if (carrier != null) break;
+      if (_looksLikeCarrierSignature(sign)) {
+        carrier = sign;
+        break;
+      }
     }
     if (carrier == null) {
       for (final name in _knownCarriers) {
@@ -133,6 +138,14 @@ abstract final class ParcelTextParser {
       carrier: carrier,
       station: station,
     );
+  }
+
+  static bool _looksLikeCarrierSignature(String sign) {
+    if (sign.isEmpty || sign.length > 16) return false;
+    return RegExp(
+      r'快递|速递|速运|物流|驿站|快递柜|智能柜|自提|快运|EMS|邮政|包裹|超市',
+      caseSensitive: false,
+    ).hasMatch(sign);
   }
 
   static const _knownCarriers = [

@@ -4,7 +4,7 @@ import 'match_models.dart';
 
 abstract final class MatchTextParser {
   static final _explicitDate = RegExp(
-    r'(?<!\d)(?:(\d{4})[年./-])?(\d{1,2})[月./-](\d{1,2})日?(?!\d)',
+    r'(?<!\d)(?:(\d{4})[年./-])?(\d{1,2})[月./-](\d{1,2})日?(?!\d)(?!\s*(?:决赛|强))',
   );
   static final _weekday = RegExp(
     r'(下周|本周|这周|周|星期|礼拜)\s*([一二三四五六日天1-7])(?:(?![A-Za-z\u4e00-\u9fff])|(?=凌晨|早上|上午|中午|下午|傍晚|晚上|今晚|明晚))',
@@ -14,6 +14,30 @@ abstract final class MatchTextParser {
     r'CCTV\s*-?\s*\d+\+?|央视体育|腾讯体育|爱奇艺体育|咪咕(?:视频|体育)?|央视频|ESPN\d*|DAZN|TNT Sports',
     caseSensitive: false,
   );
+  static final _explicitScoreTag = RegExp(
+    r'\[比分\s*(\d{1,3})\s*[:：-]\s*(\d{1,3})\]',
+  );
+  static final _footballCompPattern = RegExp(
+    r'英超|西甲|德甲|意甲|法甲|欧冠|欧联|亚冠(?:精英)?|中超|中甲|足协杯|世界杯|欧洲杯|亚洲杯|U\d{2}亚洲杯|U\d{2}世界杯|世青赛|世少赛|女超|足球|中国之队|国际友谊|明日之星冠军杯|男足|女足',
+    caseSensitive: false,
+  );
+  static final _knownCompStartPattern = RegExp(
+    r'^(英超|西甲|德甲|意甲|法甲|欧冠|欧联|亚冠(?:精英)?|中超|中甲|足协杯|世界杯|欧洲杯|亚洲杯|U\d{2}亚洲杯|U\d{2}世界杯|世青赛|世少赛|NBA|CBA|LPL|LCK|KPL|温网|美网|法网|澳网|中网)(?:[第\d\sA-Za-z轮次组常规季后赛]*)\s+',
+    caseSensitive: false,
+  );
+  static final _stageSuffixPattern = RegExp(
+    r'^(.+?)\s+((?:小组赛(?:\s*[A-Z组甲乙丙丁]+)?(?:\s*第?\s*\d+\s*轮)?|第\s*\d+\s*轮|1/\d+\s*决赛|[半四]?分之一决赛|决赛|附加赛|预选赛))$',
+  );
+  static final _statOnlyRowPattern = RegExp(
+    r'^(?:数据对比|基础信息|竞技状态|近期状态|总身价(?:\(欧\))?|平均年龄|平均身高|胜率|进球|失球|更多数据(?:\s*>)?|\d+场(?:\s+\d+)*|\d{1,3}%|身价\s*[\d.]+.*|小组赛[A-Z]组\d+|动态|资料|积分|比赛|阵容|数据|赛前|聊天|指数|情报|会员|主场|客场|专业|当前)(?:\s+.*)?$',
+  );
+  static final _playerStatPattern = RegExp(
+    r'^(?:首发全场|首发(?:\s+\d+.*)?|替补|\d{1,2}\.\d)$',
+  );
+  static final _detailSectionCutoffPattern = RegExp(
+    r'(?:^|\t)(?:数据对比|近期状态|基础信息|竞技状态)(?:\t|$)|赛前\t聊天\t指数',
+  );
+
   static MatchParseResult parse(
     String text, {
     required DateTime referenceDate,
@@ -26,47 +50,97 @@ abstract final class MatchTextParser {
     DateTime? currentDate;
     (int, int)? currentTime;
     String? currentCompetition;
+    String? currentStage;
     final lines = text.replaceAll('\r\n', '\n').split('\n');
 
     for (final raw in lines) {
       final line = raw.replaceAll(RegExp(r'[^\S\t]+'), ' ').trim();
-      if (line.isEmpty || _isNoise(line)) continue;
+      if (line.isEmpty) continue;
+      // 雷速单场赛前详情页（如图2）：顶部已提取出完整带时间赛程后，
+      // 下方“赛前/聊天/指数”或“数据对比/近期状态”区全部是同一场的统计噪声。
+      if (drafts.isNotEmpty &&
+          drafts.any((d) => d.matchDate != null && d.startAt != null) &&
+          _detailSectionCutoffPattern.hasMatch(line)) {
+        break;
+      }
+      if (_isNoise(line)) continue;
+
       final date = _findDate(line, referenceDate, warnings: warnings);
       if (date != null || _explicitDate.hasMatch(line)) {
         currentDate = date;
         currentTime = _findTime(line);
       }
-      final hasFinishedMarker = RegExp(r'完场|已结束|进行中|比分直播').hasMatch(line);
-      final teams = _findTeams(line);
+
+      final scoreMatch = _explicitScoreTag.firstMatch(line);
+      final parsedScoreA = scoreMatch == null
+          ? null
+          : int.parse(scoreMatch.group(1)!);
+      final parsedScoreB = scoreMatch == null
+          ? null
+          : int.parse(scoreMatch.group(2)!);
+      final lineWithoutScoreTag = scoreMatch == null
+          ? line
+          : line.replaceFirst(_explicitScoreTag, '').trim();
+
+      final hasFinishedMarker = RegExp(
+        r'完场|已结束|进行中|比分直播',
+      ).hasMatch(lineWithoutScoreTag);
+      final teams = _findTeams(lineWithoutScoreTag);
       if (teams == null) {
-        if (_isTimeHeading(line)) currentTime = _findTime(line);
-        if (!_explicitDate.hasMatch(line) &&
-            _looksLikeCompetition(line, date)) {
-          currentCompetition = line;
+        if (_isTimeHeading(lineWithoutScoreTag)) {
+          currentTime = _findTime(lineWithoutScoreTag);
+        }
+        if (!_explicitDate.hasMatch(lineWithoutScoreTag) &&
+            !_statOnlyRowPattern.hasMatch(lineWithoutScoreTag) &&
+            !_playerStatPattern.hasMatch(lineWithoutScoreTag) &&
+            _looksLikeCompetition(lineWithoutScoreTag, date)) {
+          final (compName, stageName) = _splitCompetitionAndStage(
+            lineWithoutScoreTag,
+          );
+          currentCompetition = compName;
+          currentStage = stageName;
         }
         continue;
       }
-      if (hasFinishedMarker) continue;
+      // 无明确比分的“完场/已结束/进行中/比分直播”行维持过滤，避免导入缺比分的无效记录。
+      if (hasFinishedMarker && parsedScoreA == null) continue;
 
-      final time = _findTime(line) ?? currentTime;
-      final explicitStatus = _explicitStatus(line);
+      final time = _findTime(lineWithoutScoreTag) ?? currentTime;
+      final explicitStatus = _explicitStatus(lineWithoutScoreTag);
+      final hasExplicitScores = parsedScoreA != null && parsedScoreB != null;
+      final resolvedStatus = explicitStatus ??
+          (hasExplicitScores
+              ? MatchStatuses.finished
+              : MatchStatuses.scheduled);
       var (cleanA, cleanB, detectedComp) = _extractTeamsAndCompetition(
         teams.$1,
         teams.$2,
-        line,
+        lineWithoutScoreTag,
       );
 
-      final rowComp = detectedComp ?? currentCompetition ?? '未命名赛事';
-      final sport = _findSport(line) ?? _guessSportFromComp(rowComp) ?? '其他';
-      final broadcast = _findBroadcast(line);
-      if (sport == '其他') warnings.add('运动类型未能确定，请在预览中确认：$line');
+      final rawComp = detectedComp ?? currentCompetition ?? '未命名赛事';
+      final (rowComp, compStage) = _splitCompetitionAndStage(rawComp);
+      final stage = compStage ?? currentStage;
+      final sport =
+          _findSport(lineWithoutScoreTag) ??
+          _guessSportFromComp(rowComp) ??
+          _guessSportFromComp(rawComp) ??
+          '其他';
+      final broadcast = _findBroadcast(lineWithoutScoreTag);
+      if (sport == '其他') {
+        warnings.add('运动类型未能确定，请在预览中确认：$lineWithoutScoreTag');
+      }
 
       if (cleanA.isEmpty || cleanB.isEmpty) {
-        warnings.add('无法识别参赛方：$line');
+        warnings.add('无法识别参赛方：$lineWithoutScoreTag');
         continue;
       }
-      if (currentDate == null) warnings.add('比赛缺少日期，需在预览中确认：$line');
-      if (time == null) warnings.add('比赛缺少开始时间，需在预览中确认：$line');
+      if (currentDate == null) {
+        warnings.add('比赛缺少日期，需在预览中确认：$lineWithoutScoreTag');
+      }
+      if (time == null && resolvedStatus != MatchStatuses.finished) {
+        warnings.add('比赛缺少开始时间，需在预览中确认：$lineWithoutScoreTag');
+      }
       DateTime? start;
       if (currentDate != null && time != null) {
         try {
@@ -88,24 +162,33 @@ abstract final class MatchTextParser {
         MatchDraft(
           sportType: sport,
           competition: rowComp,
+          stageOrRound: stage,
           participantA: cleanA,
           participantB: cleanB,
           matchDate: currentDate,
           startAt: start,
-          timezoneId: defaultTimezoneId,
-          status: explicitStatus ?? MatchStatuses.scheduled,
+          timezoneId: start == null ? null : defaultTimezoneId,
+          scoreA: parsedScoreA,
+          scoreB: parsedScoreB,
+          status: resolvedStatus,
           sourceType: sourceType,
           sourceLabel: sourceLabel,
           broadcast: broadcast,
           importFields: {
+            if (stage != null) MatchImportField.stageOrRound,
+            if (hasExplicitScores) MatchImportField.scoreA,
+            if (hasExplicitScores) MatchImportField.scoreB,
             if (broadcast != null) MatchImportField.broadcast,
-            if (explicitStatus != null) MatchImportField.status,
+            if (explicitStatus != null || hasExplicitScores)
+              MatchImportField.status,
             if (sourceLabel != null) MatchImportField.sourceLabel,
           },
         ),
       );
       currentTime = null;
+      currentStage = null;
     }
+
     if (lines.any((line) => line.trim().isNotEmpty)) {
       final blockDrafts = _parseMultiLineBlocks(
         lines,
@@ -119,19 +202,55 @@ abstract final class MatchTextParser {
         if (!drafts.any(
           (existing) =>
               existing.matchDate == draft.matchDate &&
-              existing.startAt == draft.startAt &&
               existing.participantA == draft.participantA &&
-              existing.participantB == draft.participantB,
+              existing.participantB == draft.participantB &&
+              (existing.startAt == draft.startAt || existing.startAt != null),
         )) {
           drafts.add(draft);
         }
       }
       if (drafts.isEmpty) warnings.add('未识别到包含双方参赛者的比赛行。');
     }
+
+    final deduped = _deduplicatePreMatchStats(drafts);
     return MatchParseResult(
-      drafts: List.unmodifiable(drafts),
+      drafts: List.unmodifiable(deduped),
       warnings: List.unmodifiable(warnings.toSet()),
     );
+  }
+
+  static (String, String?) _splitCompetitionAndStage(String value) {
+    final trimmed = value.trim();
+    final match = _stageSuffixPattern.firstMatch(trimmed);
+    if (match != null) {
+      final comp = match.group(1)!.trim();
+      final stage = match.group(2)!.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (comp.isNotEmpty) return (comp, stage);
+    }
+    return (trimmed, null);
+  }
+
+  static List<MatchDraft> _deduplicatePreMatchStats(List<MatchDraft> drafts) {
+    if (drafts.length <= 1) return drafts;
+    final result = <MatchDraft>[];
+    for (final draft in drafts) {
+      final duplicateIndex = result.indexWhere(
+        (existing) =>
+            existing.matchDate == draft.matchDate &&
+            existing.participantA == draft.participantA &&
+            existing.participantB == draft.participantB &&
+            (existing.startAt == draft.startAt ||
+                existing.startAt == null ||
+                draft.startAt == null),
+      );
+      if (duplicateIndex < 0) {
+        result.add(draft);
+      } else if (result[duplicateIndex].startAt == null &&
+          draft.startAt != null) {
+        result[duplicateIndex] = draft;
+      }
+    }
+    return result;
   }
 
   static List<MatchDraft> _parseMultiLineBlocks(
@@ -142,13 +261,17 @@ abstract final class MatchTextParser {
     String? sourceLabel,
     required List<String> warnings,
   }) {
-    final lines = rawLines
-        .map((l) => l.replaceAll(RegExp(r'[^\S\t]+'), ' ').trim())
-        .where((l) => l.isNotEmpty && !_isNoise(l))
-        .toList();
+    final lines = <String>[];
+    for (final raw in rawLines) {
+      final cleaned = raw.replaceAll(RegExp(r'[^\S\t]+'), ' ').trim();
+      if (cleaned.isEmpty) continue;
+      if (_detailSectionCutoffPattern.hasMatch(cleaned)) break;
+      if (!_isNoise(cleaned)) lines.add(cleaned);
+    }
 
     final drafts = <MatchDraft>[];
     String? currentComp;
+    String? currentStage;
     DateTime? currentDate;
 
     var i = 0;
@@ -165,6 +288,8 @@ abstract final class MatchTextParser {
               _findTime(prev) != null ||
               _findTeams(prev) != null ||
               _isPunctuationOrNoise(prev) ||
+              _statOnlyRowPattern.hasMatch(prev) ||
+              _playerStatPattern.hasMatch(prev) ||
               RegExp(r'^\d{4}[/.-]\d{1,2}$').hasMatch(prev)) {
             break;
           }
@@ -172,7 +297,13 @@ abstract final class MatchTextParser {
           if (compParts.length >= 2) break;
           j--;
         }
-        if (compParts.isNotEmpty) currentComp = compParts.join(' ');
+        if (compParts.isNotEmpty) {
+          final (compName, stageName) = _splitCompetitionAndStage(
+            compParts.join(' '),
+          );
+          currentComp = compName;
+          currentStage = stageName;
+        }
       }
       if (_findTeams(line) != null || RegExp(r'完场|已结束|进行中').hasMatch(line)) {
         i++;
@@ -186,14 +317,21 @@ abstract final class MatchTextParser {
         (int, int)? time = _findTime(line);
         String? broadcast = _findBroadcast(line);
         final teams = <String>[];
+        final scores = <int>[];
         var k = i + 1;
-        while (k < lines.length && teams.length < 2 && k <= i + 8) {
+        while (k < lines.length && teams.length < 2 && k <= i + 10) {
           final nextLine = lines[k];
           final nextDate = _findDate(nextLine, referenceDate);
           if (nextDate != null ||
               _findTeams(nextLine) != null ||
               RegExp(r'完场|已结束|进行中').hasMatch(nextLine)) {
             break;
+          }
+          if (_statOnlyRowPattern.hasMatch(nextLine) ||
+              _playerStatPattern.hasMatch(nextLine) ||
+              RegExp(r'^(?:未|VS|vs)$').hasMatch(nextLine)) {
+            k++;
+            continue;
           }
 
           final nextTime = _findTime(nextLine);
@@ -206,18 +344,20 @@ abstract final class MatchTextParser {
             ).firstMatch(nextLine);
             if (matchTime != null) {
               final after = nextLine.substring(matchTime.end).trim();
-              final cleanAfter = _cleanTeamName(after);
+              final (cleanAfter, extractedScore) = _extractTeamAndScore(after);
               if (cleanAfter.isNotEmpty && !_isPunctuationOrNoise(cleanAfter)) {
                 teams.add(cleanAfter);
+                if (extractedScore != null) scores.add(extractedScore);
               }
             }
           } else if (!_isPunctuationOrNoise(nextLine)) {
-            final clean = _cleanTeamName(nextLine);
+            final (clean, extractedScore) = _extractTeamAndScore(nextLine);
             if (clean.isNotEmpty &&
                 _findTime(clean) == null &&
                 _findDate(clean, referenceDate) == null &&
                 !RegExp(r'^\d{4}[/.-]\d{1,2}$').hasMatch(clean)) {
               teams.add(clean);
+              if (extractedScore != null) scores.add(extractedScore);
             }
           }
           k++;
@@ -230,6 +370,9 @@ abstract final class MatchTextParser {
           final explicitStatus = _explicitStatus(
             lines.sublist(i, k).join('\n'),
           );
+          final hasScores = scores.length == 2;
+          final status = explicitStatus ??
+              (hasScores ? MatchStatuses.finished : MatchStatuses.scheduled);
           DateTime? start;
           if (time != null) {
             try {
@@ -252,18 +395,25 @@ abstract final class MatchTextParser {
             MatchDraft(
               sportType: sport,
               competition: rowComp,
+              stageOrRound: currentStage,
               participantA: teams[0],
               participantB: teams[1],
               matchDate: currentDate,
               startAt: start,
-              timezoneId: defaultTimezoneId,
-              status: explicitStatus ?? MatchStatuses.scheduled,
+              timezoneId: start == null ? null : defaultTimezoneId,
+              scoreA: hasScores ? scores[0] : null,
+              scoreB: hasScores ? scores[1] : null,
+              status: status,
               sourceType: sourceType,
               sourceLabel: sourceLabel,
               broadcast: broadcast,
               importFields: {
+                if (currentStage != null) MatchImportField.stageOrRound,
+                if (hasScores) MatchImportField.scoreA,
+                if (hasScores) MatchImportField.scoreB,
                 if (broadcast != null) MatchImportField.broadcast,
-                if (explicitStatus != null) MatchImportField.status,
+                if (explicitStatus != null || hasScores)
+                  MatchImportField.status,
                 if (sourceLabel != null) MatchImportField.sourceLabel,
               },
             ),
@@ -275,6 +425,24 @@ abstract final class MatchTextParser {
     }
 
     return drafts;
+  }
+
+  static (String, int?) _extractTeamAndScore(String raw) {
+    var working = _cleanTeamName(raw);
+    int? score;
+    final trailingScoreWithResult = RegExp(
+      r'^(.*?)\s+(\d{1,2})\s*[WDLwdl胜平负]?\s*$',
+    ).firstMatch(working);
+    if (trailingScoreWithResult != null) {
+      final candidateTeam = trailingScoreWithResult.group(1)!.trim();
+      if (RegExp(r'[A-Za-z\u4e00-\u9fff]').hasMatch(candidateTeam)) {
+        working = candidateTeam;
+        score = int.tryParse(trailingScoreWithResult.group(2)!);
+      }
+    } else {
+      working = working.replaceAll(RegExp(r'\s+[WDLwdl]\s*$'), '').trim();
+    }
+    return (working, score);
   }
 
   static bool _isPunctuationOrNoise(String line) =>
@@ -290,6 +458,8 @@ abstract final class MatchTextParser {
         .replaceAll(RegExp(r'^[\s\-—－:：]+'), '')
         .replaceAll(RegExp(r'\b(?:完场|未开始|进行中|延期|取消)\b'), '')
         .replaceAll(_statusMarker, '')
+        .replaceAll(RegExp(r'\s*身价\s*[\d.]+\s*万?欧.*$'), '')
+        .replaceAll(RegExp(r'\s*[（(][中主客][）)]\s*$'), '')
         .trim();
   }
 
@@ -302,11 +472,25 @@ abstract final class MatchTextParser {
       };
 
   static bool _isNoise(String line) {
-    if (RegExp(r'赔率|预测|积分榜|广告|下载|盘口', caseSensitive: false).hasMatch(line)) {
+    if (RegExp(
+      r'赔率|预测|积分榜|广告|下载|盘口|数据对比|基础信息|竞技状态|近期状态|总身价|平均年龄|平均身高|首发全场|身价\s*[\d.]+',
+      caseSensitive: false,
+    ).hasMatch(line)) {
+      return true;
+    }
+    if (RegExp(
+      r'^(?:动态|资料|积分|比赛|阵容|数据|赛前|聊天|指数|情报|会员|主页|主场|客场|专业|当前)(?:\t(?:动态|资料|积分|比赛|阵容|数据|赛前|聊天|指数|情报|会员|主场|客场|专业|当前|\d{4}.*))*$',
+    ).hasMatch(line)) {
+      return true;
+    }
+    if (RegExp(r'^小组赛[A-Z]组\d+(?:\t小组赛[A-Z]组\d+)?$').hasMatch(line)) {
       return true;
     }
     final hasFixture =
-        RegExp(r'vs\.?|对阵|对|\s[-—－]\s', caseSensitive: false).hasMatch(line) ||
+        RegExp(
+          r'vs\.?|对阵|对(?!比|手|话|象|于|应)|\s[-—－]\s',
+          caseSensitive: false,
+        ).hasMatch(line) ||
         _explicitDate.hasMatch(line) ||
         _findTime(line) != null;
     return !hasFixture && RegExp(r'直播|推荐|关注|收藏').hasMatch(line);
@@ -322,20 +506,23 @@ abstract final class MatchTextParser {
 
   static bool _isTimeHeading(String line) {
     if (_findTime(line) == null) return false;
-    return line
+    final stripped = line
         .replaceAll(_broadcast, '')
         .replaceAll(RegExp(r'(?:直播|转播)\s*$'), '')
         .replaceAll(_explicitDate, '')
         .replaceAll(_weekday, '')
         .replaceAll(RegExp(r'^(?:比赛|开始|开赛)?时间\s*[:：]?'), '')
-        .replaceAll(RegExp(r'[\s\d:：上午下午晚上中午凌晨早间晚间点时分半]'), '')
-        .isEmpty;
+        .replaceAll(RegExp(r'[\s\d:：上午下午晚上中午凌晨早间晚间点时分半]'), '');
+    if (stripped.isEmpty) return true;
+    return _explicitDate.hasMatch(line) &&
+        RegExp(r'^[星期周礼拜\s]*$').hasMatch(stripped);
   }
 
   static bool _looksLikeCompetition(String line, DateTime? date) {
     if (date != null || _findTime(line) != null) return false;
     if (line.length > 60) return false;
-    return !RegExp(r'^\d+$').hasMatch(line);
+    if (RegExp(r'^(?:未|VS|vs|[\d.%+\-—－/]+)$').hasMatch(line)) return false;
+    return true;
   }
 
   static String? _findSport(String line) {
@@ -358,9 +545,7 @@ abstract final class MatchTextParser {
     if (RegExp(r'NBA|CBA|篮球|WNBA', caseSensitive: false).hasMatch(comp)) {
       return '篮球';
     }
-    if (RegExp(
-      r'英超|西甲|德甲|意甲|法甲|欧冠|中超|欧联|世界杯|亚洲杯|欧洲杯|足球|中国之队|国际友谊|男足|女足',
-    ).hasMatch(comp)) {
+    if (_footballCompPattern.hasMatch(comp)) {
       return '足球';
     }
     if (RegExp(
@@ -410,7 +595,6 @@ abstract final class MatchTextParser {
       return date;
     }
 
-    // 相对日期按最长词优先，避免“大后天”被“后天”截获。
     if (RegExp(r'大后天').hasMatch(line)) {
       return _safeDate(
         referenceDate.year,
@@ -514,10 +698,11 @@ abstract final class MatchTextParser {
 
   static (String, String)? _findTeams(String line) {
     final match = RegExp(
-      r'(.+?)\s*(?:vs\.?|VS\.?|对阵|对)\s*(.+)$',
+      r'(.+?)\s*(?:vs\.?|VS\.?|对阵|对(?!比|手|话|象|于|应))\s*(.+)$',
       caseSensitive: false,
     ).firstMatch(line);
     if (match != null) return (match.group(1)!, match.group(2)!);
+
     if (line.contains('\t')) {
       final names = line
           .split('\t')
@@ -537,8 +722,10 @@ abstract final class MatchTextParser {
                 ).hasMatch(part) &&
                 _findBroadcast(part) == null &&
                 !_isPunctuationOrNoise(part) &&
+                !_statOnlyRowPattern.hasMatch(part) &&
+                !_playerStatPattern.hasMatch(part) &&
                 !RegExp(
-                  r'^(赛事|联赛|赛季|阶段|轮次|比赛|日期|时间|参赛|主队|客队|排名|球队|积分|场地|直播|转播)',
+                  r'^(赛事|联赛|赛季|阶段|轮次|比赛|日期|时间|参赛|主队|客队|排名|球队|积分|场地|直播|转播|身价|小组赛[A-Z]组\d+)',
                 ).hasMatch(part),
           )
           .toList();
@@ -559,7 +746,6 @@ abstract final class MatchTextParser {
     var b = _cleanParticipant(rawB);
     String? detectedComp;
 
-    // 尝试从括号中提取赛事：[英超] 阿森纳 vs 切尔西 或 【NBA】湖人 vs 勇士
     final bracket = RegExp(r'[【\[](.+?)[】\]]').firstMatch(fullLine);
     if (bracket != null) {
       detectedComp = bracket.group(1)!.trim();
@@ -567,11 +753,7 @@ abstract final class MatchTextParser {
       b = b.replaceAll(bracket.group(0)!, '').trim();
     }
 
-    // 常见赛事关键字智能分离：英超 阿森纳 vs 切尔西 -> 赛事: 英超, 队A: 阿森纳
-    final compKeyword = RegExp(
-      r'^(英超|西甲|德甲|意甲|法甲|欧冠|欧联|亚冠|中超|足协杯|世界杯|欧洲杯|NBA|CBA|LPL|LCK|KPL|温网|美网|法网|澳网|中网)(?:[第\d\sA-Za-z轮次组常规季后赛]*)\s+',
-      caseSensitive: false,
-    ).firstMatch(a);
+    final compKeyword = _knownCompStartPattern.firstMatch(a);
     if (compKeyword != null) {
       detectedComp ??= compKeyword.group(0)!.trim();
       a = a.substring(compKeyword.group(0)!.length).trim();
@@ -600,6 +782,8 @@ abstract final class MatchTextParser {
         .replaceAll(RegExp(r'【.*?】\s*'), '')
         .replaceAll(RegExp(r'\b(?:完场|未开始|延期|取消)\b'), '')
         .replaceAll(_statusMarker, '')
+        .replaceAll(RegExp(r'\s*身价\s*[\d.]+\s*万?欧.*$'), '')
+        .replaceAll(RegExp(r'\s*[（(][中主客][）)]\s*$'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }

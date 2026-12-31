@@ -97,7 +97,7 @@ class _BillImportPreviewPageState
               '成功导入 ${result.importedCount} 笔流水！\n'
               '总支出：¥${(result.totalExpenseMinor / 100).toStringAsFixed(2)}\n'
               '总收入/提现：¥${(result.totalIncomeMinor / 100).toStringAsFixed(2)}\n'
-              '已自动防重跳过 ${result.skippedCount} 笔流水。',
+              '共跳过 ${result.skippedCount} 笔流水。',
             ),
             actions: [
               FilledButton(

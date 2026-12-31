@@ -6,11 +6,12 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/event/data/event_repository.dart';
 import 'package:lifehub/features/event/presentation/event_form.dart';
 import 'package:lifehub/features/habit/data/habit_repository.dart';
-import 'package:lifehub/features/list/data/list_repository.dart';
 import 'package:lifehub/features/library/data/saved_item_repository.dart';
+import 'package:lifehub/features/list/data/list_repository.dart';
 import 'package:lifehub/features/project/data/project_repository.dart';
 import 'package:lifehub/features/project/presentation/project_form.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
+import 'package:lifehub/features/task/presentation/task_form_dialog.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 
 Future<String?> promptText(
@@ -20,25 +21,84 @@ Future<String?> promptText(
   String? initial,
   int? maxLines = 1,
   String? hintText,
-}) async {
-  final controller = TextEditingController(text: initial);
-  final isMultiline = maxLines == null || maxLines > 1;
-  final value = await showDialog<String>(
+}) {
+  return showDialog<String>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => KeyboardSafeFormDialog(
-      title: Text(title),
+    builder: (context) => _PromptTextDialog(
+      title: title,
+      label: label,
+      initial: initial,
+      maxLines: maxLines,
+      hintText: hintText,
+    ),
+  );
+}
+
+class _PromptTextDialog extends StatefulWidget {
+  const _PromptTextDialog({
+    required this.title,
+    required this.label,
+    this.initial,
+    this.maxLines = 1,
+    this.hintText,
+  });
+
+  final String title;
+  final String label;
+  final String? initial;
+  final int? maxLines;
+  final String? hintText;
+
+  @override
+  State<_PromptTextDialog> createState() => _PromptTextDialogState();
+}
+
+class _PromptTextDialogState extends State<_PromptTextDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  bool get _isMultiline => widget.maxLines == null || widget.maxLines! > 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _errorText = '请输入${widget.label}');
+      return;
+    }
+    Navigator.pop(context, trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyboardSafeFormDialog(
+      title: Text(widget.title),
       body: TextField(
-        controller: controller,
+        controller: _controller,
         autofocus: true,
-        maxLength: isMultiline ? 2000 : 500,
-        maxLines: maxLines,
-        decoration: InputDecoration(labelText: label, hintText: hintText),
-        onSubmitted: isMultiline
-            ? null
-            : (value) {
-          if (value.trim().isNotEmpty) Navigator.pop(context, value.trim());
+        maxLength: _isMultiline ? 2000 : 500,
+        maxLines: widget.maxLines,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: widget.hintText,
+          errorText: _errorText,
+        ),
+        onChanged: (_) {
+          if (_errorText != null) setState(() => _errorText = null);
         },
+        onSubmitted: _isMultiline ? null : (_) => _submit(),
       ),
       actions: [
         TextButton(
@@ -46,139 +106,25 @@ Future<String?> promptText(
           child: const Text('取消'),
         ),
         FilledButton(
-          onPressed: () {
-            if (controller.text.trim().isNotEmpty) {
-              Navigator.pop(context, controller.text.trim());
-            }
-          },
+          onPressed: _submit,
           child: const Text('保存'),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  return value;
+    );
+  }
 }
 
 Future<void> createTaskDialog(
   BuildContext context,
   WidgetRef ref, {
   DateTime? dueOn,
+  String? projectId,
 }) async {
-  final initial = dueOn ?? DateTime.now();
-  final title = TextEditingController();
-  var date = DateTime(initial.year, initial.month, initial.day);
-  var timed = false;
-  var startTime = const TimeOfDay(hour: 9, minute: 0);
-  var endTime = const TimeOfDay(hour: 10, minute: 0);
-  final draft = await showDialog<TaskDraft>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => KeyboardSafeFormDialog(
-        title: const Text('新建任务'),
-        body: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: title,
-            autofocus: true,
-            maxLength: 500,
-            decoration: const InputDecoration(labelText: '任务标题'),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.calendar_today_outlined),
-            title: const Text('日期'),
-            subtitle: Text('${date.year}-${date.month}-${date.day}'),
-            onTap: () async {
-              final selected = await showDatePicker(
-                context: context,
-                initialDate: date,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2100),
-                barrierDismissible: false,
-              );
-              if (selected != null) setState(() => date = selected);
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('设置时间段'),
-            subtitle: const Text('不设置时间时，默认在当天完成'),
-            value: timed,
-            onChanged: (value) => setState(() => timed = value),
-          ),
-          if (timed)
-            Row(children: [
-              Expanded(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('开始'),
-                  subtitle: Text(startTime.format(context)),
-                  onTap: () async {
-                    final value = await showTimePicker(
-                      context: context,
-                      initialTime: startTime,
-                      barrierDismissible: false,
-                    );
-                    if (value != null) setState(() => startTime = value);
-                  },
-                ),
-              ),
-              Expanded(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('结束'),
-                  subtitle: Text(endTime.format(context)),
-                  onTap: () async {
-                    final value = await showTimePicker(
-                      context: context,
-                      initialTime: endTime,
-                      barrierDismissible: false,
-                    );
-                    if (value != null) setState(() => endTime = value);
-                  },
-                ),
-              ),
-            ]),
-        ]),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (title.text.trim().isEmpty) return;
-              final start = timed
-                  ? DateTime(date.year, date.month, date.day, startTime.hour,
-                      startTime.minute)
-                  : null;
-              final end = timed
-                  ? DateTime(date.year, date.month, date.day, endTime.hour,
-                      endTime.minute)
-                  : DateTime(date.year, date.month, date.day, 23, 59);
-              if (start != null && !end.isAfter(start)) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('结束时间必须晚于开始时间')),
-                );
-                return;
-              }
-              Navigator.pop(
-                context,
-                TaskDraft(
-                  title: title.text.trim(),
-                  startAt: start,
-                  dueAt: end,
-                ),
-              );
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    ),
+  final draft = await showTaskFormDialog(
+    context,
+    initialDueOn: dueOn,
+    projectId: projectId,
   );
-  title.dispose();
   if (draft == null) return;
   await TaskRepository(ref.read(databaseProvider)).create(draft);
   ref.read(refreshProvider.notifier).state++;
@@ -192,132 +138,7 @@ Future<void> editTaskDialog(
   TaskEntry task,
 ) async {
   final repository = TaskRepository(ref.read(databaseProvider));
-  final title = TextEditingController(text: task.title);
-  final storedEnd = task.dueAt == null
-      ? DateTime.now()
-      : DateTime.fromMillisecondsSinceEpoch(task.dueAt!, isUtc: true).toLocal();
-  final storedStart = task.startAt == null
-      ? null
-      : DateTime.fromMillisecondsSinceEpoch(task.startAt!, isUtc: true)
-          .toLocal();
-  var date = DateTime(storedEnd.year, storedEnd.month, storedEnd.day);
-  var timed = storedStart != null;
-  var startTime = TimeOfDay.fromDateTime(
-      storedStart ?? DateTime(date.year, date.month, date.day, 9));
-  var endTime = TimeOfDay.fromDateTime(storedEnd);
-  final draft = await showDialog<TaskDraft>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => KeyboardSafeFormDialog(
-        title: const Text('编辑任务'),
-        body: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: title,
-            autofocus: true,
-            maxLength: 500,
-            decoration: const InputDecoration(labelText: '任务标题'),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.calendar_today_outlined),
-            title: const Text('日期'),
-            subtitle: Text('${date.year}-${date.month}-${date.day}'),
-            onTap: () async {
-              final selected = await showDatePicker(
-                context: context,
-                initialDate: date,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2100),
-                barrierDismissible: false,
-              );
-              if (selected != null) setState(() => date = selected);
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('设置时间段'),
-            value: timed,
-            onChanged: (value) => setState(() => timed = value),
-          ),
-          if (timed)
-            Row(children: [
-              Expanded(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('开始'),
-                  subtitle: Text(startTime.format(context)),
-                  onTap: () async {
-                    final value = await showTimePicker(
-                      context: context,
-                      initialTime: startTime,
-                      barrierDismissible: false,
-                    );
-                    if (value != null) setState(() => startTime = value);
-                  },
-                ),
-              ),
-              Expanded(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('结束'),
-                  subtitle: Text(endTime.format(context)),
-                  onTap: () async {
-                    final value = await showTimePicker(
-                      context: context,
-                      initialTime: endTime,
-                      barrierDismissible: false,
-                    );
-                    if (value != null) setState(() => endTime = value);
-                  },
-                ),
-              ),
-            ]),
-        ]),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (title.text.trim().isEmpty) return;
-              final start = timed
-                  ? DateTime(date.year, date.month, date.day, startTime.hour,
-                      startTime.minute)
-                  : null;
-              final end = timed
-                  ? DateTime(date.year, date.month, date.day, endTime.hour,
-                      endTime.minute)
-                  : DateTime(date.year, date.month, date.day, 23, 59);
-              if (start != null && !end.isAfter(start)) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('结束时间必须晚于开始时间')),
-                );
-                return;
-              }
-              Navigator.pop(
-                context,
-                TaskDraft(
-                  title: title.text.trim(),
-                  description: task.description,
-                  category: task.category,
-                  priority: task.priority,
-                  startAt: start,
-                  dueAt: end,
-                  projectId: task.projectId,
-                  parentTaskId: task.parentTaskId,
-                  repeatRule: task.repeatRule,
-                ),
-              );
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    ),
-  );
-  title.dispose();
+  final draft = await showTaskFormDialog(context, current: task);
   if (draft == null) return;
   await repository.update(task.id, draft);
   ref.read(refreshProvider.notifier).state++;
@@ -327,18 +148,21 @@ Future<void> editTaskDialog(
 Future<void> createProjectDialog(BuildContext context, WidgetRef ref) async {
   final draft = await showProjectForm(context);
   if (draft == null || !context.mounted) return;
-  await ProjectRepository(ref.read(databaseProvider))
-      .create(draft);
+  await ProjectRepository(ref.read(databaseProvider)).create(draft);
   ref.read(refreshProvider.notifier).state++;
   if (context.mounted) _success(context, '项目已创建');
 }
 
-Future<void> createListDialog(BuildContext context, WidgetRef ref,
-    {String? projectId}) async {
+Future<void> createListDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  String? projectId,
+}) async {
   final name = await promptText(context, title: '新建清单', label: '清单名称');
   if (name == null || !context.mounted) return;
-  await ListRepository(ref.read(databaseProvider))
-      .createList(name, projectId: projectId);
+  await ListRepository(
+    ref.read(databaseProvider),
+  ).createList(name, projectId: projectId);
   ref.read(refreshProvider.notifier).state++;
   if (context.mounted) _success(context, '清单已创建');
 }
@@ -346,8 +170,9 @@ Future<void> createListDialog(BuildContext context, WidgetRef ref,
 Future<void> createHabitDialog(BuildContext context, WidgetRef ref) async {
   final name = await promptText(context, title: '新建习惯', label: '习惯名称');
   if (name == null || !context.mounted) return;
-  await HabitRepository(ref.read(databaseProvider))
-      .create(HabitDraft(name: name));
+  await HabitRepository(
+    ref.read(databaseProvider),
+  ).create(HabitDraft(name: name));
   ref.read(refreshProvider.notifier).state++;
   if (context.mounted) _success(context, '习惯已创建');
 }
@@ -387,38 +212,67 @@ Future<void> showQuickCreateSheet(BuildContext context, WidgetRef ref) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Text('快速创建', style: Theme.of(context).textTheme.titleLarge),
-              const Spacer(),
-              IconButton(
-                tooltip: '取消',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 3,
-              childAspectRatio: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: const [
-                _CreateChoice(
-                    value: 'task',
-                    icon: Icons.check_circle_outline,
-                    label: '任务'),
-                _CreateChoice(
-                    value: 'event', icon: Icons.event_outlined, label: '日程'),
-                _CreateChoice(
-                    value: 'project', icon: Icons.folder_outlined, label: '项目'),
-                _CreateChoice(
-                    value: 'list', icon: Icons.checklist, label: '清单'),
-                _CreateChoice(value: 'habit', icon: Icons.repeat, label: '习惯'),
-                _CreateChoice(
-                    value: 'saved',
-                    icon: Icons.bookmark_add_outlined,
-                    label: '收藏'),
+            Row(
+              children: [
+                Text('快速创建', style: Theme.of(context).textTheme.titleLarge),
+                const Spacer(),
+                IconButton(
+                  tooltip: '取消',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
               ],
+            ),
+            const SizedBox(height: 12),
+            Builder(
+              builder: (context) {
+                final textScale = MediaQuery.textScalerOf(context)
+                    .scale(1.0)
+                    .clamp(1.0, 2.0);
+                final tileHeight = (74.0 * textScale).clamp(74.0, 118.0);
+                return GridView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    mainAxisExtent: tileHeight,
+                  ),
+                  children: const [
+                    _CreateChoice(
+                      value: 'task',
+                      icon: Icons.check_circle_outline,
+                      label: '任务',
+                    ),
+                    _CreateChoice(
+                      value: 'event',
+                      icon: Icons.event_outlined,
+                      label: '日程',
+                    ),
+                    _CreateChoice(
+                      value: 'project',
+                      icon: Icons.folder_outlined,
+                      label: '项目',
+                    ),
+                    _CreateChoice(
+                      value: 'list',
+                      icon: Icons.checklist,
+                      label: '清单',
+                    ),
+                    _CreateChoice(
+                      value: 'habit',
+                      icon: Icons.repeat,
+                      label: '习惯',
+                    ),
+                    _CreateChoice(
+                      value: 'saved',
+                      icon: Icons.bookmark_add_outlined,
+                      label: '收藏',
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -449,10 +303,13 @@ Future<void> showQuickCreateSheet(BuildContext context, WidgetRef ref) async {
         label: '笔记或链接',
       );
       if (value == null) break;
-      final isLink = Uri.tryParse(value)?.hasScheme == true;
+      final parsedUri = Uri.tryParse(value);
+      final isLink = parsedUri != null &&
+          (parsedUri.scheme == 'http' || parsedUri.scheme == 'https') &&
+          parsedUri.host.isNotEmpty;
       await SavedItemRepository(ref.read(databaseProvider)).create(
         SavedItemDraft(
-          title: isLink ? Uri.parse(value).host : value,
+          title: isLink ? parsedUri.host : value,
           itemType: isLink ? SavedItemType.link : SavedItemType.note,
           content: value,
           sourceUri: isLink ? value : null,
@@ -478,13 +335,21 @@ class _CreateChoice extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => Navigator.pop(context, value),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 28),
-            const SizedBox(height: 4),
-            Text(label),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 26, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       );
 }

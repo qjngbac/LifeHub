@@ -8,6 +8,7 @@ import 'package:lifehub/features/parcel/data/parcel_repository.dart';
 import 'package:lifehub/features/parcel/domain/parcel_text_parser.dart';
 import 'package:lifehub/features/parcel/presentation/parcel_detail_page.dart';
 import 'package:lifehub/features/parcel/presentation/parcel_form_style.dart';
+import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 
 class ParcelsPage extends ConsumerStatefulWidget {
@@ -17,33 +18,32 @@ class ParcelsPage extends ConsumerStatefulWidget {
 }
 
 class _ParcelsPageState extends ConsumerState<ParcelsPage> {
+  final TextEditingController _searchController = TextEditingController();
   var revision = 0;
   var query = '';
   var statusFilter = 'ALL';
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _notifyRefresh() {
+    ref.read(refreshProvider.notifier).state++;
+    if (mounted) setState(() => revision++);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = ParcelRepository(ref.read(databaseProvider));
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('快递与取件'),
-        actions: [
-          FutureBuilder<List<ParcelEntry>>(
-            key: ValueKey('actions-$revision'),
-            future: repository.pendingPickup(),
-            builder: (context, snapshot) {
-              final pending = snapshot.data ?? const [];
-              if (pending.isEmpty) return const SizedBox.shrink();
-              return TextButton.icon(
-                icon: const Icon(Icons.done_all, size: 18),
-                label: Text('全部已取(${pending.length})'),
-                onPressed: () => _markAllCollected(repository, pending.length),
-              );
-            },
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(repository),
@@ -55,16 +55,54 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: SearchBar(
+              controller: _searchController,
+              elevation: const WidgetStatePropertyAll(0),
+              backgroundColor: WidgetStatePropertyAll(
+                scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              ),
+              side: WidgetStatePropertyAll(
+                BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.55),
+                  width: 0.8,
+                ),
+              ),
               hintText: '搜索物品、单号或取件码',
               leading: const Icon(Icons.search),
+              trailing: [
+                if (query.isNotEmpty)
+                  IconButton(
+                    tooltip: '清空搜索',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => query = '');
+                    },
+                  ),
+              ],
               onChanged: (value) => setState(() => query = value),
             ),
           ),
           Expanded(
             child: FutureBuilder<List<ParcelEntry>>(
-              key: ValueKey('$revision:$query'),
+              key: ValueKey('$revision:$globalRefresh:$query'),
               future: repository.search(query),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('加载快递记录失败'),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => setState(() => revision++),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('重试'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
@@ -80,6 +118,16 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                     final pa = statusPriority(a.status);
                     final pb = statusPriority(b.status);
                     if (pa != pb) return pa.compareTo(pb);
+                    // 同为待取件时，有截止时间者优先且按最紧急（已超时/即将到期）升序
+                    if (a.status == 'READY' && b.status == 'READY') {
+                      final da = a.pickupDeadline;
+                      final db = b.pickupDeadline;
+                      if (da != null && db != null && da != db) {
+                        return da.compareTo(db);
+                      }
+                      if (da != null && db == null) return -1;
+                      if (da == null && db != null) return 1;
+                    }
                     return b.updatedAt.compareTo(a.updatedAt);
                   });
                 final rows = statusFilter == 'ALL'
@@ -87,9 +135,11 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                     : allRows
                         .where((row) => row.status == statusFilter)
                         .toList();
-                final readyCount = allRows
+                final readyRows = allRows
                     .where((row) => row.status == ParcelStatus.ready.dbValue)
-                    .length;
+                    .toList();
+                final readyCount = readyRows.length;
+                final isSearching = query.trim().isNotEmpty;
 
                 return Column(
                   children: [
@@ -100,15 +150,15 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                       Container(
                         margin: const EdgeInsets.fromLTRB(16, 2, 16, 8),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer
-                              .withValues(alpha: 0.35),
+                          color: scheme.primaryContainer.withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: theme.colorScheme.primary
-                                .withValues(alpha: 0.2),
-                            width: 1,
+                            color: scheme.primary.withValues(alpha: 0.25),
+                            width: 0.9,
                           ),
                         ),
                         child: Row(
@@ -116,15 +166,20 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                             Icon(
                               Icons.inventory_2_outlined,
                               size: 20,
-                              color: theme.colorScheme.primary,
+                              color: scheme.primary,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                '有 $readyCount 个包裹等待取件',
+                                isSearching
+                                    ? '当前匹配 $readyCount 个待取件包裹'
+                                    : '有 $readyCount 个包裹等待取件',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.primary,
+                                  color: scheme.primary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ),
@@ -134,9 +189,12 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 8),
                               ),
-                              onPressed: () =>
-                                  _markAllCollected(repository, readyCount),
-                              child: const Text('全部已取'),
+                              onPressed: () => _markCollectedBatch(
+                                repository,
+                                readyRows,
+                                isSearching: isSearching,
+                              ),
+                              child: Text(isSearching ? '标记当前已取' : '全部已取'),
                             ),
                           ],
                         ),
@@ -144,10 +202,16 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                     Expanded(
                       child: rows.isEmpty
                           ? _EmptyState(
-                              nothingAtAll: allRows.isEmpty,
+                              nothingAtAll: allRows.isEmpty && !isSearching,
+                              isSearching: isSearching,
                               filter: statusFilter,
-                              onClearFilter: () =>
-                                  setState(() => statusFilter = 'ALL'),
+                              onClearFilter: () {
+                                _searchController.clear();
+                                setState(() {
+                                  query = '';
+                                  statusFilter = 'ALL';
+                                });
+                              },
                               onAdd: () => _add(repository),
                             )
                           : ListView(
@@ -184,11 +248,11 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
           .length,
     };
 
-    final filters = const [
+    const filters = [
       ('ALL', '全部'),
       ('READY', '待取件'),
       ('IN_TRANSIT', '运输中'),
-      ('COLLECTED', '已完成'),
+      ('COLLECTED', '已取件'),
       ('RETURNED', '已退回'),
     ];
 
@@ -215,6 +279,8 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
 
   Widget _buildCard(ParcelRepository repository, ParcelEntry row) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final hint = pickupDeadlineHint(
       status: row.status,
       pickupDeadline: row.pickupDeadline,
@@ -229,16 +295,29 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
     final isReturned = row.status == ParcelStatus.returned.dbValue;
     final actionable = row.status == ParcelStatus.inTransit.dbValue || isReady;
 
+    final collectedColor =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+    final statusColor = isReady
+        ? scheme.primary
+        : isCollected
+            ? collectedColor
+            : isReturned
+                ? scheme.error
+                : scheme.primary;
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 5),
-      elevation: isReady ? 1.5 : 0,
+      elevation: 0,
+      color: isReady
+          ? scheme.primaryContainer.withValues(alpha: isDark ? 0.14 : 0.12)
+          : null,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
           color: isReady
-              ? theme.colorScheme.primary.withValues(alpha: 0.3)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          width: isReady ? 1.2 : 0.8,
+              ? scheme.primary.withValues(alpha: 0.4)
+              : scheme.outlineVariant.withValues(alpha: 0.45),
+          width: isReady ? 1.1 : 0.8,
         ),
       ),
       child: InkWell(
@@ -261,18 +340,11 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 40,
+                    height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: (isReady
-                              ? theme.colorScheme.primary
-                              : isCollected
-                                  ? Colors.green
-                                  : isReturned
-                                      ? theme.colorScheme.error
-                                      : theme.colorScheme.primary)
-                          .withValues(alpha: 0.12),
+                      color: statusColor.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
@@ -284,13 +356,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                                   ? Icons.undo_outlined
                                   : Icons.local_shipping_outlined,
                       size: 20,
-                      color: isReady
-                          ? theme.colorScheme.primary
-                          : isCollected
-                              ? Colors.green
-                              : isReturned
-                                  ? theme.colorScheme.error
-                                  : theme.colorScheme.primary,
+                      color: statusColor,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -298,43 +364,41 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                row.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ),
-                            if (hint != null) ...[
-                              const SizedBox(width: 6),
-                              ParcelStatusBadge(
-                                  text: hint.text, tone: hint.tone),
-                            ],
-                          ],
+                        Text(
+                          row.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            height: 1.25,
+                          ),
                         ),
+                        if (hint != null) ...[
+                          const SizedBox(height: 4),
+                          ParcelStatusBadge(text: hint.text, tone: hint.tone),
+                        ],
                         if (carrier.isNotEmpty || tracking.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Row(
                             children: [
                               if (carrier.isNotEmpty)
-                                Text(
-                                  carrier,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                Flexible(
+                                  child: Text(
+                                    carrier,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               if (carrier.isNotEmpty && tracking.isNotEmpty)
                                 Text(
                                   ' · ',
                                   style: TextStyle(
-                                    color: theme.colorScheme.outlineVariant,
+                                    color: scheme.outlineVariant,
                                   ),
                                 ),
                               if (tracking.isNotEmpty)
@@ -343,7 +407,8 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                                     borderRadius: BorderRadius.circular(4),
                                     onTap: () {
                                       Clipboard.setData(
-                                          ClipboardData(text: tracking));
+                                        ClipboardData(text: tracking),
+                                      );
                                       ScaffoldMessenger.of(context)
                                         ..hideCurrentSnackBar()
                                         ..showSnackBar(
@@ -364,7 +429,10 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                                             overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
-                                              color: theme.colorScheme.outline,
+                                              color: scheme.outline,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
                                             ),
                                           ),
                                         ),
@@ -372,7 +440,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                                         Icon(
                                           Icons.copy,
                                           size: 11,
-                                          color: theme.colorScheme.outline,
+                                          color: scheme.outline,
                                         ),
                                       ],
                                     ),
@@ -395,11 +463,13 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                         await repository.advance(row.id);
                         await NotificationService.instance
                             .rebuildFuture(ref.read(databaseProvider));
-                        if (mounted) setState(() => revision++);
+                        _notifyRefresh();
                       },
-                      child: Text(row.status == ParcelStatus.inTransit.dbValue
-                          ? '到达取件点'
-                          : '取件'),
+                      child: Text(
+                        row.status == ParcelStatus.inTransit.dbValue
+                            ? '已到件'
+                            : '取件',
+                      ),
                     )
                   else
                     Padding(
@@ -423,7 +493,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                     Icon(
                       Icons.place_outlined,
                       size: 14,
-                      color: theme.colorScheme.outline,
+                      color: scheme.outline,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
@@ -432,7 +502,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
+                          color: scheme.outline,
                           height: 1.3,
                         ),
                       ),
@@ -449,6 +519,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
 
   Widget _pickupCodeChip({required String code, required bool isReady}) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: () {
@@ -463,18 +534,19 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
           );
       },
       child: Container(
+        constraints: const BoxConstraints(maxWidth: double.infinity),
         padding: EdgeInsets.symmetric(
           horizontal: isReady ? 12 : 8,
-          vertical: isReady ? 8 : 4,
+          vertical: isReady ? 8 : 5,
         ),
         decoration: BoxDecoration(
           color: isReady
-              ? theme.colorScheme.primaryContainer
-              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(10),
           border: isReady
               ? Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                  color: scheme.primary.withValues(alpha: 0.35),
                   width: 1,
                 )
               : null,
@@ -484,10 +556,8 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
           children: [
             Icon(
               Icons.qr_code_2,
-              size: isReady ? 20 : 16,
-              color: isReady
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
+              size: isReady ? 19 : 15,
+              color: isReady ? scheme.primary : scheme.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
             Text(
@@ -495,30 +565,31 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
               style: TextStyle(
                 fontSize: isReady ? 12 : 11,
                 fontWeight: FontWeight.w600,
-                color: isReady
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
+                color: isReady ? scheme.primary : scheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              code,
-              style: TextStyle(
-                fontSize: isReady ? 18 : 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.2,
-                color: isReady
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurfaceVariant,
+            Flexible(
+              child: Text(
+                code,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: isReady ? 17 : 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: isReady
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Icon(
               Icons.copy,
               size: isReady ? 14 : 12,
-              color: isReady
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outline,
+              color: isReady ? scheme.primary : scheme.outline,
             ),
           ],
         ),
@@ -526,16 +597,22 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
     );
   }
 
-  Future<void> _markAllCollected(
+  Future<void> _markCollectedBatch(
     ParcelRepository repository,
-    int count,
-  ) async {
+    List<ParcelEntry> targets, {
+    required bool isSearching,
+  }) async {
+    final count = targets.length;
     final confirm = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('全部标记已取'),
-        content: Text('确定将当前全部 $count 个待取件包裹标记为“已取件”吗？'),
+        title: Text(isSearching ? '标记当前匹配已取' : '全部标记已取'),
+        content: Text(
+          isSearching
+              ? '确定将当前搜索命中的 $count 个待取件包裹标记为“已取件”吗？'
+              : '确定将当前全部 $count 个待取件包裹标记为“已取件”吗？',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -549,10 +626,14 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
       ),
     );
     if (confirm != true) return;
-    await repository.markAllCollected();
+    if (isSearching) {
+      await repository.markIdsCollected(targets.map((e) => e.id));
+    } else {
+      await repository.markAllCollected();
+    }
     await NotificationService.instance
         .rebuildFuture(ref.read(databaseProvider));
-    if (mounted) setState(() => revision++);
+    _notifyRefresh();
   }
 
   Future<void> _add(ParcelRepository repository) async {
@@ -562,7 +643,7 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
     await NotificationService.instance
         .rebuildFuture(ref.read(databaseProvider));
     if (!mounted) return;
-    setState(() => revision++);
+    _notifyRefresh();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('已添加「${draft.title}」')));
@@ -572,12 +653,14 @@ class _ParcelsPageState extends ConsumerState<ParcelsPage> {
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.nothingAtAll,
+    required this.isSearching,
     required this.filter,
     required this.onClearFilter,
     required this.onAdd,
   });
 
   final bool nothingAtAll;
+  final bool isSearching;
   final String filter;
   final VoidCallback onClearFilter;
   final VoidCallback onAdd;
@@ -586,42 +669,17 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (nothingAtAll) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 48),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.local_shipping_outlined,
-                size: 56,
-                color: theme.colorScheme.outlineVariant,
-              ),
-              const SizedBox(height: 14),
-              Text('还没有快递记录', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 6),
-              Text(
-                '添加后可按“运输中 → 待取件 → 已取件”更新状态',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.tonalIcon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add),
-                label: const Text('立即添加'),
-              ),
-            ],
-          ),
-        ),
+      return ActionableEmptyState(
+        icon: Icons.local_shipping_outlined,
+        title: '还没有快递记录',
+        message: '添加后可按“运输中 → 待取件 → 已取件”更新状态',
+        actionLabel: '立即添加',
+        onAction: onAdd,
       );
     }
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 48),
+        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -634,7 +692,9 @@ class _EmptyState extends StatelessWidget {
             Text('没有相关的快递记录', style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              filter == 'READY' ? '当前没有待取件的包裹' : '换个筛选条件看看',
+              isSearching
+                  ? '没有匹配当前关键词的快递'
+                  : (filter == 'READY' ? '当前没有待取件的包裹' : '换个筛选条件看看'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
@@ -656,202 +716,267 @@ class _EmptyState extends StatelessWidget {
 Future<ParcelDraft?> showParcelForm(
   BuildContext context, {
   ParcelEntry? current,
-}) async {
-  final formKey = GlobalKey<FormState>();
-  final title = TextEditingController(text: current?.title);
-  final info = TextEditingController(text: current?.notes);
-  final code = TextEditingController(text: current?.pickupCode);
-  final carrier = TextEditingController(text: current?.carrier);
-  final tracking = TextEditingController(text: current?.trackingNumber);
-  var status = current == null
-      ? ParcelStatus.inTransit
-      : ParcelStatus.values.firstWhere(
-          (value) => value.dbValue == current.status,
-          orElse: () => ParcelStatus.inTransit,
-        );
-  DateTime? deadline = current?.pickupDeadline == null
-      ? null
-      : DateTime.fromMillisecondsSinceEpoch(current!.pickupDeadline!);
-
-  final accepted = await showDialog<ParcelDraft>(
+}) {
+  return showDialog<ParcelDraft>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setDialogState) => KeyboardSafeFormDialog(
-        title: Text(current == null ? '添加快递' : '编辑快递'),
-        body: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final text =
-                      (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-                  if (text == null || text.trim().isEmpty) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(content: Text('剪贴板中没有内容')),
-                        );
-                    }
-                    return;
-                  }
-                  final parsed = ParcelTextParser.parse(text);
-                  final hasFound = parsed.pickupCode != null ||
-                      parsed.trackingNumber != null ||
-                      parsed.carrier != null;
-                  setDialogState(() {
-                    if (parsed.pickupCode != null) {
-                      code.text = parsed.pickupCode!;
-                      status = ParcelStatus.ready;
-                    }
-                    if (parsed.trackingNumber != null) {
-                      tracking.text = parsed.trackingNumber!;
-                    }
-                    if (parsed.carrier != null && carrier.text.trim().isEmpty) {
-                      carrier.text = parsed.carrier!;
-                    }
-                    if (title.text.trim().isEmpty) {
-                      title.text = '${parsed.carrier ?? '包裹'}快递';
-                    }
-                    if (parsed.station != null && info.text.trim().isEmpty) {
-                      info.text = parsed.station!;
-                    } else if (info.text.trim().isEmpty) {
-                      info.text = text.trim();
-                    }
-                  });
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(hasFound
-                              ? '已自动识别：${parsed.carrier ?? '快递'}${parsed.pickupCode != null ? ' · 取件码 ${parsed.pickupCode}' : ''}'
-                              : '已将剪贴板内容填入备注'),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                  }
-                },
-                icon: const Icon(Icons.content_paste),
-                label: const Text('从剪贴板智能识别取件码 / 单号'),
-              ),
-              const ParcelSectionLabel('物品'),
-              TextFormField(
-                controller: title,
-                autofocus: true,
-                decoration: parcelFieldDecoration(context, label: '物品名称'),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? '请输入物品名称' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: info,
-                minLines: 1,
-                maxLines: null,
-                decoration: parcelFieldDecoration(
-                  context,
-                  label: '物品信息 / 驿站地址',
-                  hint: '选填，例如“顺丰到付”或“北门菜鸟驿站”',
-                ),
-              ),
-              const ParcelSectionLabel('物流'),
-              TextFormField(
-                controller: carrier,
-                decoration: parcelFieldDecoration(
-                  context,
-                  label: '快递公司 / 驿站',
-                  hint: '选填，例如 顺丰 / 菜鸟驿站 / 丰巢',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: tracking,
-                decoration: parcelFieldDecoration(
-                  context,
-                  label: '快递单号',
-                  hint: '选填，查件投诉会用到',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: code,
-                decoration: parcelFieldDecoration(
-                  context,
-                  label: '取件码',
-                  hint: '选填，例如 3-2-104 或 882910',
-                ),
-              ),
-              const ParcelSectionLabel('状态与期限'),
-              DropdownButtonFormField<ParcelStatus>(
-                initialValue: status,
-                decoration: parcelFieldDecoration(context, label: '状态'),
-                items: const [
-                  DropdownMenuItem(
-                    value: ParcelStatus.inTransit,
-                    child: Text('运输中'),
-                  ),
-                  DropdownMenuItem(
-                    value: ParcelStatus.ready,
-                    child: Text('待取件'),
-                  ),
-                  DropdownMenuItem(
-                    value: ParcelStatus.collected,
-                    child: Text('已取件'),
-                  ),
-                  DropdownMenuItem(
-                    value: ParcelStatus.returned,
-                    child: Text('已退回'),
-                  ),
-                ],
-                onChanged: (value) =>
-                    setDialogState(() => status = value ?? status),
-              ),
-              const SizedBox(height: 12),
-              ParcelDeadlineField(
-                label: '取件截止（可选）',
-                value: deadline,
-                onChanged: (value) => setDialogState(() => deadline = value),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() != true) return;
-              Navigator.pop(
-                context,
-                ParcelDraft(
-                  title: title.text,
-                  carrier: carrier.text,
-                  trackingNumber: tracking.text,
-                  pickupCode: code.text,
-                  notes: info.text,
-                  status: status,
-                  pickupDeadline: deadline,
-                ),
-              );
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    ),
+    builder: (context) => _ParcelFormDialog(current: current),
   );
-  title.dispose();
-  info.dispose();
-  code.dispose();
-  carrier.dispose();
-  tracking.dispose();
-  return accepted;
+}
+
+/// 独立 StatefulWidget 对话框，确保所有 TextEditingController 严格在 dispose() 中释放。
+class _ParcelFormDialog extends StatefulWidget {
+  const _ParcelFormDialog({this.current});
+
+  final ParcelEntry? current;
+
+  @override
+  State<_ParcelFormDialog> createState() => _ParcelFormDialogState();
+}
+
+class _ParcelFormDialogState extends State<_ParcelFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _title;
+  late final TextEditingController _info;
+  late final TextEditingController _code;
+  late final TextEditingController _carrier;
+  late final TextEditingController _tracking;
+  late ParcelStatus _status;
+  DateTime? _deadline;
+  String? _deadlineError;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = widget.current;
+    _title = TextEditingController(text: current?.title);
+    _info = TextEditingController(text: current?.notes);
+    _code = TextEditingController(text: current?.pickupCode);
+    _carrier = TextEditingController(text: current?.carrier);
+    _tracking = TextEditingController(text: current?.trackingNumber);
+    _status = current == null
+        ? ParcelStatus.inTransit
+        : ParcelStatus.values.firstWhere(
+            (value) => value.dbValue == current.status,
+            orElse: () => ParcelStatus.inTransit,
+          );
+    _deadline = current?.pickupDeadline == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(current!.pickupDeadline!);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _info.dispose();
+    _code.dispose();
+    _carrier.dispose();
+    _tracking.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (!mounted) return;
+    if (text == null || text.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('剪贴板中没有内容')));
+      return;
+    }
+    final parsed = ParcelTextParser.parse(text);
+    final hasFound = parsed.pickupCode != null ||
+        parsed.trackingNumber != null ||
+        parsed.carrier != null;
+    setState(() {
+      if (parsed.pickupCode != null) {
+        _code.text = parsed.pickupCode!;
+        _status = ParcelStatus.ready;
+      }
+      if (parsed.trackingNumber != null) {
+        _tracking.text = parsed.trackingNumber!;
+      }
+      if (parsed.carrier != null && _carrier.text.trim().isEmpty) {
+        _carrier.text = parsed.carrier!;
+      }
+      if (_title.text.trim().isEmpty) {
+        _title.text = '${parsed.carrier ?? '包裹'}快递';
+      }
+      if (parsed.station != null && _info.text.trim().isEmpty) {
+        _info.text = parsed.station!;
+      } else if (_info.text.trim().isEmpty) {
+        _info.text = text.trim();
+      }
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            hasFound
+                ? '已自动识别：${parsed.carrier ?? '快递'}${parsed.pickupCode != null ? ' · 取件码 ${parsed.pickupCode}' : ''}'
+                : '已将剪贴板内容填入备注',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  void _save() {
+    if (_formKey.currentState?.validate() != true) return;
+    final current = widget.current;
+    final existingArrival = current?.arrivedAt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(current!.arrivedAt!);
+    if (existingArrival != null &&
+        _deadline != null &&
+        _deadline!.isBefore(existingArrival)) {
+      setState(() => _deadlineError = '取件截止时间不能早于包裹到达时间');
+      return;
+    }
+
+    Navigator.pop(
+      context,
+      ParcelDraft(
+        title: _title.text,
+        carrier: _carrier.text,
+        trackingNumber: _tracking.text,
+        pickupCode: _code.text,
+        notes: _info.text,
+        status: _status,
+        expectedAt: current?.expectedAt == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(current!.expectedAt!),
+        arrivedAt: existingArrival,
+        pickupDeadline: _deadline,
+        locationId: current?.locationId,
+        sensitive: current?.sensitive ?? false,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.current;
+    return KeyboardSafeFormDialog(
+      title: Text(current == null ? '添加快递' : '编辑快递'),
+      body: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _pasteFromClipboard,
+              icon: const Icon(Icons.content_paste),
+              label: const Text('从剪贴板智能识别取件码 / 单号'),
+            ),
+            const ParcelSectionLabel('物品'),
+            TextFormField(
+              controller: _title,
+              autofocus: current == null,
+              decoration: parcelFieldDecoration(context, label: '物品名称'),
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? '请输入物品名称' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _info,
+              minLines: 1,
+              maxLines: null,
+              decoration: parcelFieldDecoration(
+                context,
+                label: '物品信息 / 驿站地址',
+                hint: '选填，例如“顺丰到付”或“北门菜鸟驿站”',
+              ),
+            ),
+            const ParcelSectionLabel('物流'),
+            TextFormField(
+              controller: _carrier,
+              decoration: parcelFieldDecoration(
+                context,
+                label: '快递公司 / 驿站',
+                hint: '选填，例如 顺丰 / 菜鸟驿站 / 丰巢',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _tracking,
+              decoration: parcelFieldDecoration(
+                context,
+                label: '快递单号',
+                hint: '选填，查件投诉会用到',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _code,
+              decoration: parcelFieldDecoration(
+                context,
+                label: '取件码',
+                hint: '选填，例如 3-2-104 或 882910',
+              ),
+            ),
+            const ParcelSectionLabel('状态与期限'),
+            DropdownButtonFormField<ParcelStatus>(
+              initialValue: _status,
+              decoration: parcelFieldDecoration(context, label: '状态'),
+              items: const [
+                DropdownMenuItem(
+                  value: ParcelStatus.inTransit,
+                  child: Text('运输中'),
+                ),
+                DropdownMenuItem(
+                  value: ParcelStatus.ready,
+                  child: Text('待取件'),
+                ),
+                DropdownMenuItem(
+                  value: ParcelStatus.collected,
+                  child: Text('已取件'),
+                ),
+                DropdownMenuItem(
+                  value: ParcelStatus.returned,
+                  child: Text('已退回'),
+                ),
+              ],
+              onChanged: (value) =>
+                  setState(() => _status = value ?? _status),
+            ),
+            const SizedBox(height: 12),
+            ParcelDeadlineField(
+              label: '取件截止（可选）',
+              value: _deadline,
+              onChanged: (value) => setState(() {
+                _deadline = value;
+                _deadlineError = null;
+              }),
+            ),
+            if (_deadlineError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text(
+                  _deadlineError!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: const Text('保存'),
+        ),
+      ],
+    );
+  }
 }
 
 String parcelStatusLabel(String value) => _status(value);

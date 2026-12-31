@@ -79,14 +79,19 @@ class ParcelStatusBadge extends StatelessWidget {
       _ => (scheme.primaryContainer, scheme.onPrimaryContainer),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: fg),
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: fg,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
@@ -127,6 +132,7 @@ class ParcelMiniTag extends StatelessWidget {
 }
 
 /// 取件截止：日期 + 时间一并选择，外观与输入框统一。
+/// 兼容已超时的历史截止日期，确保 firstDate <= initialDate <= lastDate 不崩溃。
 class ParcelDeadlineField extends StatelessWidget {
   const ParcelDeadlineField({
     super.key,
@@ -146,18 +152,28 @@ class ParcelDeadlineField extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
-        final initial = value ?? DateTime.now().add(const Duration(days: 1));
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final rawInitial = value ?? now.add(const Duration(days: 1));
+        final firstDate = rawInitial.isBefore(today)
+            ? DateTime(rawInitial.year, rawInitial.month, rawInitial.day)
+            : today;
+        final lastDate = DateTime(now.year + 2, now.month, now.day);
+        final safeInitial = rawInitial.isAfter(lastDate)
+            ? lastDate
+            : rawInitial;
+
         final date = await showDatePicker(
           context: context,
-          initialDate: initial,
-          firstDate: DateTime.now(),
-          lastDate: DateTime.now().add(const Duration(days: 730)),
+          initialDate: safeInitial,
+          firstDate: firstDate,
+          lastDate: lastDate,
           barrierDismissible: false,
         );
         if (date == null || !context.mounted) return;
         final time = await showTimePicker(
           context: context,
-          initialTime: TimeOfDay.fromDateTime(initial),
+          initialTime: TimeOfDay.fromDateTime(safeInitial),
           barrierDismissible: false,
         );
         if (time == null) return;
@@ -197,6 +213,7 @@ class ParcelDeadlineField extends StatelessWidget {
                         : DateFormat('yyyy-MM-dd HH:mm').format(value!),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: value == null ? scheme.outline : null,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lifehub/core/database/app_database.dart';
-import 'package:lifehub/core/notifications/notification_service.dart';
+import 'package:lifehub/core/notifications/notification_actions.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/evening/data/evening_plan_repository.dart';
 import 'package:lifehub/features/event/domain/departure_rules.dart';
@@ -37,14 +37,34 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
   String get _dateTitle {
     return switch (_dayOffset) {
       0 => '今天',
+      1 => '明天',
+      2 => '后天',
+      _ => '规划日',
+    };
+  }
+
+  String get _briefDateTitle {
+    return switch (_dayOffset) {
+      0 => '今日',
       1 => '明日',
       2 => '后天',
       _ => '规划日',
     };
   }
 
+  Future<void> _openWeatherLocations() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const WeatherLocationsPage(),
+      ),
+    );
+    if (mounted) setState(() => revision++);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final theme = Theme.of(context);
     final database = ref.read(databaseProvider);
     final repository = EveningPlanRepository(database);
@@ -56,26 +76,46 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
           IconButton(
             tooltip: '天气地区',
             icon: const Icon(Icons.cloud_outlined),
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const WeatherLocationsPage(),
-                ),
-              );
-              if (mounted) setState(() => revision++);
-            },
+            onPressed: _openWeatherLocations,
           ),
         ],
       ),
       body: FutureBuilder<EveningPlan>(
-        key: ValueKey('$revision:$_dayOffset'),
+        key: ValueKey('$revision:$globalRefresh:$_dayOffset'),
         future: repository.load(targetDate),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 44,
+                      color: theme.colorScheme.error,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('晚间规划加载失败，请稍后重试'),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => setState(() => revision++),
+                      child: const Text('重新加载'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final plan = snapshot.data!;
+          final existingPrepKeys = plan.prepItems
+              .map((item) => _normalizePrepTitle(item.title))
+              .toSet();
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
             children: [
@@ -94,12 +134,27 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
               ),
               const SizedBox(height: 10),
 
-              // 2. 暮色晨瞻 Hero 天气看版
+              // 2. 暮色晨瞻 Hero 天气看板
               _WeatherHeroCard(
                 database: database,
                 date: plan.date,
-                dateTitle: _dateTitle,
+                dateTitle: _briefDateTitle,
+                existingPrepKeys: existingPrepKeys,
+                onOpenLocations: _openWeatherLocations,
                 onAddSuggestion: (title) async {
+                  final normalized = _normalizePrepTitle(title);
+                  if (existingPrepKeys.contains(normalized)) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('“$title”已在随身准备清单中'),
+                          duration: const Duration(seconds: 1),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                    return;
+                  }
                   await repository.addPrepItem(plan.date, title);
                   if (mounted) setState(() => revision++);
                   if (context.mounted) {
@@ -115,13 +170,13 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
               ),
               const SizedBox(height: 12),
 
-              // 3. 今日未完待办安心顺延（温和减压卡片）
+              // 3. 未完待办安心顺延（温和减压卡片）
               if (plan.overdueTasks.isNotEmpty) ...[
-                _buildRolloverCard(context, theme, plan, repository, database),
+                _buildRolloverCard(context, theme, plan, repository),
                 const SizedBox(height: 12),
               ],
 
-              // 4. 明日行程与课程聚合时间流
+              // 4. 行程与课程聚合时间流
               _TomorrowTimelineCard(
                 plan: plan,
                 dateTitle: _dateTitle,
@@ -132,7 +187,7 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
               ),
               const SizedBox(height: 12),
 
-              // 5. 明日待办任务清单
+              // 5. 待办任务清单
               _TomorrowTasksCard(
                 plan: plan,
                 dateTitle: _dateTitle,
@@ -141,14 +196,15 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
                   await createTaskDialog(context, ref, dueOn: plan.date);
                   if (mounted) setState(() => revision++);
                 },
-                onTaskStatusChanged: () {
+                onTaskStatusChanged: () async {
                   ref.read(refreshProvider.notifier).state++;
+                  await refreshReminders(ref);
                   if (mounted) setState(() => revision++);
                 },
               ),
               const SizedBox(height: 12),
 
-              // 6. 出行随身包 · 行前准备清单（彻底重构右下角 FAB 为一体化随身收纳行囊）
+              // 6. 出行随身包 · 行前准备清单
               _PrepChecklistCard(
                 plan: plan,
                 dateTitle: _dateTitle,
@@ -172,9 +228,11 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
               // 7. 晚间安睡温馨寄语
               Center(
                 child: Text(
-                  '今夜好梦 · 祝明日一切顺利 🌙',
+                  _dayOffset == 0
+                      ? '专注当下 · 祝今天一切顺利'
+                      : '今夜好梦 · 祝$_dateTitle一切顺利 🌙',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.6),
+                    color: theme.colorScheme.outline.withValues(alpha: 0.65),
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -191,7 +249,6 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
     ThemeData theme,
     EveningPlan plan,
     EveningPlanRepository repository,
-    AppDatabase database,
   ) {
     final isDark = theme.brightness == Brightness.dark;
     final containerColor = isDark
@@ -200,6 +257,13 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
     final borderColor = isDark
         ? Colors.amber.shade700.withValues(alpha: 0.3)
         : Colors.amber.shade300.withValues(alpha: 0.8);
+    final isToday = _dayOffset == 0;
+    final heading = isToday
+        ? '${plan.overdueTasks.length} 项往日逾期任务'
+        : '${plan.overdueTasks.length} 项今日未完待办';
+    final subtitle = isToday
+        ? '可一键顺延至今天，集中处理'
+        : '睡前顺延至$_dateTitle，今晚安心休息';
 
     return Container(
       decoration: BoxDecoration(
@@ -229,7 +293,7 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${plan.overdueTasks.length} 项今日未完待办',
+                  heading,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: isDark ? Colors.amber.shade200 : Colors.brown.shade800,
@@ -237,9 +301,11 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '睡前顺延至 $_dateTitle，今晚安心休息',
+                  subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark ? Colors.amber.shade300.withValues(alpha: 0.8) : Colors.brown.shade600,
+                    color: isDark
+                        ? Colors.amber.shade300.withValues(alpha: 0.85)
+                        : Colors.brown.shade600,
                     fontSize: 11.5,
                   ),
                 ),
@@ -250,7 +316,9 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
           FilledButton.tonal(
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () async {
               final dateTitle = _dateTitle;
@@ -259,15 +327,13 @@ class _EveningPlanPageState extends ConsumerState<EveningPlanPage> {
                   plan.overdueTasks.map((t) => t.id).toList(),
                   plan.date,
                 );
-                try {
-                  await NotificationService.instance.rebuildFuture(database);
-                } catch (_) {}
+                await refreshReminders(ref);
                 if (!mounted || !context.mounted) return;
                 ref.read(refreshProvider.notifier).state++;
                 setState(() => revision++);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('已将 $count 项待办顺延至 $dateTitle，好好休息！'),
+                    content: Text('已将 $count 项待办顺延至$dateTitle'),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -298,12 +364,16 @@ class _WeatherHeroCard extends StatelessWidget {
     required this.database,
     required this.date,
     required this.dateTitle,
+    required this.existingPrepKeys,
+    required this.onOpenLocations,
     required this.onAddSuggestion,
   });
 
   final AppDatabase database;
   final DateTime date;
   final String dateTitle;
+  final Set<String> existingPrepKeys;
+  final VoidCallback onOpenLocations;
   final ValueChanged<String> onAddSuggestion;
 
   @override
@@ -327,6 +397,7 @@ class _WeatherHeroCard extends StatelessWidget {
               icon: Icons.umbrella_outlined,
               label: '$dateTitle有雨 · 雨伞',
               color: Colors.blue,
+              added: existingPrepKeys.contains(_normalizePrepTitle('雨伞')),
               onTap: () => onAddSuggestion('雨伞'),
             ),
           if (tempDiff)
@@ -334,6 +405,7 @@ class _WeatherHeroCard extends StatelessWidget {
               icon: Icons.thermostat_outlined,
               label: '温差大 · 薄外套',
               color: Colors.purple,
+              added: existingPrepKeys.contains(_normalizePrepTitle('薄外套')),
               onTap: () => onAddSuggestion('薄外套'),
             ),
         ];
@@ -343,6 +415,7 @@ class _WeatherHeroCard extends StatelessWidget {
             icon: Icons.badge_outlined,
             label: '门禁卡 / 证件',
             color: Colors.indigo,
+            added: existingPrepKeys.contains(_normalizePrepTitle('门禁卡/证件')),
             onTap: () => onAddSuggestion('门禁卡/证件'),
           ),
           ...weatherSuggestions.skip(1),
@@ -350,6 +423,7 @@ class _WeatherHeroCard extends StatelessWidget {
             icon: Icons.battery_charging_full_outlined,
             label: '充电宝',
             color: Colors.teal,
+            added: existingPrepKeys.contains(_normalizePrepTitle('充电宝')),
             onTap: () => onAddSuggestion('充电宝'),
           ),
         ];
@@ -426,12 +500,7 @@ class _WeatherHeroCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         InkWell(
                           borderRadius: BorderRadius.circular(8),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const WeatherLocationsPage(),
-                            ),
-                          ),
+                          onTap: onOpenLocations,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 2),
                             child: Row(
@@ -555,39 +624,52 @@ class _SuggestionChip extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.color,
+    required this.added,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
   final MaterialColor color;
+  final bool added;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final bg = added
+        ? theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.7,
+          )
+        : (isDark ? color.shade900.withValues(alpha: 0.3) : color.shade50);
+    final fg = added
+        ? theme.colorScheme.outline
+        : (isDark ? color.shade100 : color.shade800);
+    final borderColor = added
+        ? theme.colorScheme.outlineVariant.withValues(alpha: 0.5)
+        : (isDark ? color.shade700.withValues(alpha: 0.4) : color.shade200);
 
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        backgroundColor: isDark
-            ? color.shade900.withValues(alpha: 0.3)
-            : color.shade50,
-        foregroundColor: isDark ? color.shade100 : color.shade800,
+        backgroundColor: bg,
+        foregroundColor: fg,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         minimumSize: const Size(0, 42),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        side: BorderSide(
-          color: isDark
-              ? color.shade700.withValues(alpha: 0.4)
-              : color.shade200,
-        ),
+        side: BorderSide(color: borderColor),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: isDark ? color.shade200 : color.shade700),
+          Icon(
+            icon,
+            size: 16,
+            color: added
+                ? theme.colorScheme.outline
+                : (isDark ? color.shade200 : color.shade700),
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -595,15 +677,17 @@ class _SuggestionChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? color.shade100 : color.shade800,
+                color: fg,
               ),
             ),
           ),
           const SizedBox(width: 4),
           Icon(
-            Icons.add,
-            size: 14,
-            color: isDark ? color.shade300 : color.shade600,
+            added ? Icons.check_rounded : Icons.add,
+            size: 15,
+            color: added
+                ? const Color(0xFF10B981)
+                : (isDark ? color.shade300 : color.shade600),
           ),
         ],
       ),
@@ -612,7 +696,7 @@ class _SuggestionChip extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// 明日行程与课程聚合时间流
+// 行程与课程聚合时间流
 // ---------------------------------------------------------------------------
 
 sealed class _TimelineEntry {
@@ -650,7 +734,13 @@ class _TomorrowTimelineCard extends StatelessWidget {
     final timelineEntries = <_TimelineEntry>[
       ...plan.courses.map((c) => _CourseTimelineEntry(c)),
       ...plan.events.map((e) {
-        final dt = DateTime.fromMillisecondsSinceEpoch(e.startAt);
+        if (e.allDay) {
+          return _EventTimelineEntry(e, -1);
+        }
+        final dt = DateTime.fromMillisecondsSinceEpoch(
+          e.startAt,
+          isUtc: true,
+        ).toLocal();
         return _EventTimelineEntry(e, dt.hour * 60 + dt.minute);
       }),
     ];
@@ -684,12 +774,14 @@ class _TomorrowTimelineCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(
-                  '$dateTitle行程与课程',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    '$dateTitle行程与课程',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                )),
+                ),
                 TextButton.icon(
                   onPressed: onAddEvent,
                   icon: const Icon(Icons.add, size: 16),
@@ -706,14 +798,23 @@ class _TomorrowTimelineCard extends StatelessWidget {
             if (timelineEntries.isEmpty)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.wb_sunny_outlined, size: 16, color: Colors.amber),
+                    const Icon(
+                      Icons.wb_sunny_outlined,
+                      size: 16,
+                      color: Colors.amber,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -738,12 +839,19 @@ class _TomorrowTimelineCard extends StatelessWidget {
                   if (entry is _CourseTimelineEntry) {
                     final c = entry.plannedCourse;
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF2A1B3D).withValues(alpha: 0.5) : Colors.purple.shade50.withValues(alpha: 0.7),
+                        color: isDark
+                            ? const Color(0xFF2A1B3D).withValues(alpha: 0.5)
+                            : Colors.purple.shade50.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isDark ? Colors.purple.shade800.withValues(alpha: 0.4) : Colors.purple.shade100,
+                          color: isDark
+                              ? Colors.purple.shade800.withValues(alpha: 0.4)
+                              : Colors.purple.shade100,
                         ),
                       ),
                       child: Row(
@@ -754,7 +862,9 @@ class _TomorrowTimelineCard extends StatelessWidget {
                               fontFamily: 'monospace',
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
-                              color: isDark ? Colors.purple.shade200 : Colors.purple.shade800,
+                              color: isDark
+                                  ? Colors.purple.shade200
+                                  : Colors.purple.shade800,
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -773,10 +883,14 @@ class _TomorrowTimelineCard extends StatelessWidget {
                               children: [
                                 Text(
                                   c.course.name,
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                if (c.course.room != null && c.course.room!.isNotEmpty)
+                                if (c.course.room != null &&
+                                    c.course.room!.isNotEmpty)
                                   Text(
                                     c.course.room!,
                                     style: TextStyle(
@@ -789,7 +903,10 @@ class _TomorrowTimelineCard extends StatelessWidget {
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.purple.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
@@ -799,7 +916,9 @@ class _TomorrowTimelineCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.purple.shade300 : Colors.purple.shade700,
+                                color: isDark
+                                    ? Colors.purple.shade300
+                                    : Colors.purple.shade700,
                               ),
                             ),
                           ),
@@ -808,28 +927,51 @@ class _TomorrowTimelineCard extends StatelessWidget {
                     );
                   } else if (entry is _EventTimelineEntry) {
                     final e = entry.event;
-                    final departureAdvice = e.departureReminderEnabled
-                        ? ' · 建议 ${DateFormat('HH:mm').format(DepartureRules.suggestedDepartureAt(start: DateTime.fromMillisecondsSinceEpoch(e.startAt), travelMinutes: e.travelMinutes, preparationMinutes: e.preparationMinutes))} 出发'
-                        : '';
+                    final startLocal = DateTime.fromMillisecondsSinceEpoch(
+                      e.startAt,
+                      isUtc: true,
+                    ).toLocal();
+                    final endLocal = DateTime.fromMillisecondsSinceEpoch(
+                      e.endAt,
+                      isUtc: true,
+                    ).toLocal();
+                    final timeLabel = e.allDay
+                        ? '全天'
+                        : '${DateFormat('HH:mm').format(startLocal)}–${DateFormat('HH:mm').format(endLocal)}';
+                    final subtitleParts = <String>[
+                      if (e.location != null && e.location!.trim().isNotEmpty)
+                        e.location!.trim(),
+                      if (!e.allDay && e.departureReminderEnabled)
+                        '建议 ${DateFormat('HH:mm').format(DepartureRules.suggestedDepartureAt(start: startLocal, travelMinutes: e.travelMinutes, preparationMinutes: e.preparationMinutes))} 出发',
+                    ];
 
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.6) : Colors.indigo.shade50.withValues(alpha: 0.7),
+                        color: isDark
+                            ? const Color(0xFF1E293B).withValues(alpha: 0.6)
+                            : Colors.indigo.shade50.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isDark ? Colors.indigo.shade800.withValues(alpha: 0.4) : Colors.indigo.shade100,
+                          color: isDark
+                              ? Colors.indigo.shade800.withValues(alpha: 0.4)
+                              : Colors.indigo.shade100,
                         ),
                       ),
                       child: Row(
                         children: [
                           Text(
-                            '${DateFormat('HH:mm').format(DateTime.fromMillisecondsSinceEpoch(e.startAt))}–${DateFormat('HH:mm').format(DateTime.fromMillisecondsSinceEpoch(e.endAt))}',
+                            timeLabel,
                             style: TextStyle(
-                              fontFamily: 'monospace',
+                              fontFamily: e.allDay ? null : 'monospace',
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
-                              color: isDark ? Colors.indigo.shade200 : Colors.indigo.shade800,
+                              color: isDark
+                                  ? Colors.indigo.shade200
+                                  : Colors.indigo.shade800,
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -848,15 +990,20 @@ class _TomorrowTimelineCard extends StatelessWidget {
                               children: [
                                 Text(
                                   e.title,
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                if (departureAdvice.isNotEmpty)
+                                if (subtitleParts.isNotEmpty)
                                   Text(
-                                    departureAdvice.trim(),
+                                    subtitleParts.join(' · '),
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: theme.colorScheme.primary,
+                                      color: e.departureReminderEnabled
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.outline,
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -864,7 +1011,10 @@ class _TomorrowTimelineCard extends StatelessWidget {
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.indigo.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
@@ -874,7 +1024,9 @@ class _TomorrowTimelineCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.indigo.shade300 : Colors.indigo.shade700,
+                                color: isDark
+                                    ? Colors.indigo.shade300
+                                    : Colors.indigo.shade700,
                               ),
                             ),
                           ),
@@ -893,7 +1045,7 @@ class _TomorrowTimelineCard extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// 明日待办任务清单
+// 待办任务清单
 // ---------------------------------------------------------------------------
 
 class _TomorrowTasksCard extends StatelessWidget {
@@ -909,7 +1061,7 @@ class _TomorrowTasksCard extends StatelessWidget {
   final String dateTitle;
   final AppDatabase database;
   final VoidCallback onAddTask;
-  final VoidCallback onTaskStatusChanged;
+  final Future<void> Function() onTaskStatusChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -943,27 +1095,42 @@ class _TomorrowTasksCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '$dateTitle待办任务',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '$dateTitle待办任务',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (plan.tasks.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(
+                              0xFF10B981,
+                            ).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${plan.tasks.length} 项',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (plan.tasks.isNotEmpty) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${plan.tasks.length} 项',
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
-                    ),
-                  ),
-                ],
-                const Spacer(),
                 TextButton.icon(
                   onPressed: onAddTask,
                   icon: const Icon(Icons.add, size: 16),
@@ -980,9 +1147,14 @@ class _TomorrowTasksCard extends StatelessWidget {
             if (plan.tasks.isEmpty)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -1001,11 +1173,7 @@ class _TomorrowTasksCard extends StatelessWidget {
                 separatorBuilder: (context, index) => const Divider(height: 1),
                 itemBuilder: (context, index) {
                   final task = plan.tasks[index];
-                  final dueText = task.dueAt == null
-                      ? dateTitle
-                      : DateFormat('HH:mm').format(
-                          DateTime.fromMillisecondsSinceEpoch(task.dueAt!),
-                        );
+                  final dueText = _formatEveningTaskDue(task, dateTitle);
 
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1014,13 +1182,18 @@ class _TomorrowTasksCard extends StatelessWidget {
                       icon: const Icon(Icons.radio_button_unchecked, size: 20),
                       tooltip: '完成待办',
                       onPressed: () async {
-                        await TaskRepository(database).setStatus(task.id, TaskStatus.done);
-                        onTaskStatusChanged();
+                        await TaskRepository(
+                          database,
+                        ).setStatus(task.id, TaskStatus.done);
+                        await onTaskStatusChanged();
                       },
                     ),
                     title: Text(
                       task.title,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     trailing: Text(
                       dueText,
@@ -1040,7 +1213,7 @@ class _TomorrowTasksCard extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// 出行随身包 · 行前准备清单（彻底重构右下角 FAB）
+// 出行随身包 · 行前准备清单
 // ---------------------------------------------------------------------------
 
 class _PrepChecklistCard extends StatelessWidget {
@@ -1066,6 +1239,7 @@ class _PrepChecklistCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final checkedCount = plan.prepItems.where((p) => p.checked).length;
     final totalCount = plan.prepItems.length;
+    final allReady = totalCount > 0 && checkedCount == totalCount;
 
     return Card(
       elevation: 1,
@@ -1081,8 +1255,9 @@ class _PrepChecklistCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 标题栏：出行随身准备清单
+            // 标题栏：出行随身准备清单（Expanded + Wrap 防止窄屏大字号溢出）
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
                   padding: const EdgeInsets.all(6),
@@ -1097,47 +1272,61 @@ class _PrepChecklistCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '出行随身准备清单',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    totalCount == 0 ? '0 项' : '$checkedCount / $totalCount 已就绪',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '睡前收拾好',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.outline,
-                    fontSize: 11,
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '出行随身准备清单',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (allReady
+                                  ? const Color(0xFF10B981)
+                                  : theme.colorScheme.primary)
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          totalCount == 0
+                              ? '0 项'
+                              : '$checkedCount / $totalCount 已就绪',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: allReady
+                                ? const Color(0xFF10B981)
+                                : theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
 
-            // 行内快捷输入栏（回车即加，彻底告别突兀悬浮按钮与繁琐弹窗）
+            // 行内快捷输入栏（显式关闭 TextField 内部填充底色，杜绝框中套框）
             Container(
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.4,
+                  ),
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
@@ -1159,7 +1348,11 @@ class _PrepChecklistCard extends StatelessWidget {
                           fontSize: 12.5,
                           color: theme.colorScheme.outlineVariant,
                         ),
+                        filled: false,
+                        fillColor: Colors.transparent,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(vertical: 8),
                       ),
@@ -1173,9 +1366,14 @@ class _PrepChecklistCard extends StatelessWidget {
                   ),
                   FilledButton.tonal(
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       visualDensity: VisualDensity.compact,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     onPressed: () {
                       final trimmed = inputController.text.trim();
@@ -1183,7 +1381,13 @@ class _PrepChecklistCard extends StatelessWidget {
                         onAddPrep(trimmed);
                       }
                     },
-                    child: const Text('添加', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      '添加',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1193,7 +1397,7 @@ class _PrepChecklistCard extends StatelessWidget {
             // 清单条目列表
             if (plan.prepItems.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 child: Center(
                   child: Text(
                     '背包空空，可点击上方天气建议或输入物品添加',
@@ -1204,7 +1408,7 @@ class _PrepChecklistCard extends StatelessWidget {
                   ),
                 ),
               )
-            else
+            else ...[
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -1223,46 +1427,68 @@ class _PrepChecklistCard extends StatelessWidget {
                         color: theme.colorScheme.error,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.delete_outline, color: Colors.white, size: 20),
+                      child: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                     ),
                     onDismissed: (_) => onDeleteItem(item.id),
                     child: Container(
                       decoration: BoxDecoration(
                         color: item.checked
-                            ? (isDark ? Colors.black.withValues(alpha: 0.2) : Colors.grey.shade100)
-                            : (isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white),
+                            ? (isDark
+                                  ? Colors.black.withValues(alpha: 0.2)
+                                  : Colors.grey.shade100)
+                            : (isDark
+                                  ? Colors.white.withValues(alpha: 0.04)
+                                  : Colors.white),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: item.checked
                               ? Colors.transparent
-                              : theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+                              : theme.colorScheme.outlineVariant.withValues(
+                                  alpha: 0.25,
+                                ),
                         ),
                       ),
                       child: ListTile(
                         dense: true,
                         visualDensity: VisualDensity.compact,
-                        contentPadding: const EdgeInsets.only(left: 6, right: 8),
+                        contentPadding: const EdgeInsets.only(
+                          left: 6,
+                          right: 8,
+                        ),
                         leading: Checkbox(
                           value: item.checked,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                          onChanged: (checked) => onToggleChecked(item.id, checked ?? false),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          onChanged: (checked) =>
+                              onToggleChecked(item.id, checked ?? false),
                         ),
                         title: Text(
                           item.title,
                           style: TextStyle(
                             fontSize: 13,
-                            decoration: item.checked ? TextDecoration.lineThrough : null,
+                            decoration: item.checked
+                                ? TextDecoration.lineThrough
+                                : null,
                             color: item.checked
                                 ? theme.colorScheme.outline
                                 : theme.colorScheme.onSurface,
-                            fontWeight: item.checked ? FontWeight.normal : FontWeight.w500,
+                            fontWeight: item.checked
+                                ? FontWeight.normal
+                                : FontWeight.w500,
                           ),
                         ),
                         trailing: IconButton(
                           icon: Icon(
                             Icons.close,
                             size: 16,
-                            color: theme.colorScheme.outline.withValues(alpha: 0.6),
+                            color: theme.colorScheme.outline.withValues(
+                              alpha: 0.6,
+                            ),
                           ),
                           tooltip: '移除',
                           onPressed: () => onDeleteItem(item.id),
@@ -1272,29 +1498,65 @@ class _PrepChecklistCard extends StatelessWidget {
                   );
                 },
               ),
-            const SizedBox(height: 8),
-
-            // 底部收拾妥当鼓励提示
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.auto_awesome, size: 13, color: theme.colorScheme.primary),
-                const SizedBox(width: 4),
-                Text(
-                  '随身物品整理妥当，明日出门从容不迫',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+              const SizedBox(height: 10),
+              // 按勾选进度动态显示底部状态提示
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    allReady
+                        ? Icons.check_circle_outline
+                        : Icons.auto_awesome,
+                    size: 14,
+                    color: allReady
+                        ? const Color(0xFF10B981)
+                        : theme.colorScheme.primary,
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      allReady
+                          ? '所有物品已就绪，$dateTitle出门从容不迫'
+                          : '还差 ${totalCount - checkedCount} 项待确认，睡前收拾更安心',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: allReady
+                            ? const Color(0xFF10B981)
+                            : theme.colorScheme.primary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+String _normalizePrepTitle(String title) =>
+    title.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+
+String _formatEveningTaskDue(TaskEntry task, String fallback) {
+  if (task.dueAt == null) return fallback;
+  final due = DateTime.fromMillisecondsSinceEpoch(
+    task.dueAt!,
+    isUtc: true,
+  ).toLocal();
+  if (task.startAt != null) {
+    final start = DateTime.fromMillisecondsSinceEpoch(
+      task.startAt!,
+      isUtc: true,
+    ).toLocal();
+    return '${DateFormat('HH:mm').format(start)}–${DateFormat('HH:mm').format(due)}';
+  }
+  if (due.hour == 23 && due.minute == 59) {
+    return '当天';
+  }
+  return DateFormat('HH:mm').format(due);
 }
 
 String _time(int minutes) =>

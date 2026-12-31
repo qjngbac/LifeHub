@@ -78,7 +78,7 @@ class _LifecycleGuidePageState extends ConsumerState<LifecycleGuidePage>
     '菠菜',
     '老人防跌倒',
     '优质蛋白',
-    '低GI主食',
+    '低 GI',
     '防晒衣',
     '枕头高度',
     '辟谣',

@@ -14,6 +14,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/notifications/notification_ids.dart';
 import 'package:lifehub/core/notifications/notification_service.dart';
 import 'package:lifehub/core/time/date_keys.dart';
+import 'package:lifehub/features/event/data/event_repository.dart';
 import 'package:lifehub/features/habit/data/habit_repository.dart';
 import 'package:lifehub/features/reminder/data/reminder_repository.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
@@ -72,6 +73,7 @@ void main() {
   late AppDatabase database;
   late Map<int, Map<dynamic, dynamic>> pending;
   Future<void> Function(Map<dynamic, dynamic>)? onSchedule;
+  var exactAllowed = false;
 
   setUp(() {
     database = AppDatabase.forTesting(NativeDatabase.memory());
@@ -79,8 +81,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     pending = {};
     onSchedule = null;
+    exactAllowed = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'initialize') return true;
+      if (call.method == 'canScheduleExactNotifications') return exactAllowed;
+      if (call.method == 'pendingNotificationRequests') return pending.values.toList();
       if (call.method == 'zonedSchedule') {
         final args = call.arguments as Map<dynamic, dynamic>;
         pending[args['id'] as int] = args;
@@ -101,6 +106,117 @@ void main() {
   Future<TaskEntry> seedTask({String title = 'Task'}) =>
       TaskRepository(database).create(TaskDraft(
           title: title, dueAt: DateTime.now().add(const Duration(days: 1))));
+
+  test('only the departure alert uses exact scheduling when permitted', () async {
+    final start = DateTime.now().add(const Duration(days: 1));
+    await EventRepository(database).create(EventDraft(
+      title: '预约',
+      start: start,
+      end: start.add(const Duration(hours: 1)),
+      departureReminderEnabled: true,
+      travelMinutes: 30,
+    ));
+
+    await service.rebuildFuture(database);
+    expect(
+      pending.values.map((alarm) =>
+          (alarm['platformSpecifics'] as Map)['scheduleMode']),
+      everyElement('inexactAllowWhileIdle'),
+    );
+
+    exactAllowed = true;
+    await service.rebuildFuture(database);
+
+    final rows = await database.select(database.reminders).get();
+    final modes = {
+      for (final row in rows)
+        row.reminderKind: (pending[row.notificationId]?['platformSpecifics']
+            as Map?)?['scheduleMode'],
+    };
+    expect(modes, {
+      'DEFAULT': 'inexactAllowWhileIdle',
+      'DEPARTURE': 'exactAllowWhileIdle',
+    });
+
+    final departure = rows.singleWhere((row) => row.reminderKind == 'DEPARTURE');
+    final snoozed = Completer<Map<dynamic, dynamic>>();
+    onSchedule = (args) async => snoozed.complete(args);
+    ServicesBinding.instance.channelBuffers.push(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall(
+        'didReceiveNotificationResponse',
+        {
+          'notificationResponseType': 1,
+          'actionId': 'SNOOZE_10',
+          'payload': pending[departure.notificationId]!['payload'],
+        },
+      )),
+      (_) {},
+    );
+    final alarm = await snoozed.future.timeout(const Duration(seconds: 5));
+    expect((alarm['platformSpecifics'] as Map)['scheduleMode'],
+        'exactAllowWhileIdle');
+  });
+
+  test('a denied exact alarm falls back to an inexact departure alert', () async {
+    exactAllowed = true;
+    final start = DateTime.now().add(const Duration(days: 1));
+    await EventRepository(database).create(EventDraft(
+      title: '预约',
+      start: start,
+      end: start.add(const Duration(hours: 1)),
+      departureReminderEnabled: true,
+      travelMinutes: 30,
+    ));
+    final attempted = <Object?>[];
+    onSchedule = (args) async {
+      if (args['body'] != '现在应出发') return;
+      final mode = (args['platformSpecifics'] as Map)['scheduleMode'];
+      attempted.add(mode);
+      if (mode == 'exactAllowWhileIdle') {
+        throw PlatformException(code: 'exact_alarms_not_permitted');
+      }
+    };
+
+    await service.rebuildFuture(database);
+    expect(attempted, ['exactAllowWhileIdle', 'inexactAllowWhileIdle']);
+  });
+
+  test('focus completion reuses the pending slot and can be canceled', () async {
+    exactAllowed = true;
+    final deadline = DateTime.now().add(const Duration(minutes: 5));
+    await service.scheduleFocusCompletion(plannedMinutes: 25, deadline: deadline);
+    await service.scheduleFocusCompletion(
+        plannedMinutes: 25, deadline: deadline.add(const Duration(minutes: 3)));
+
+    final alarm = pending.values.single;
+    expect(alarm['payload'], 'FOCUS:COMPLETED');
+    expect(alarm['timeZoneName'], 'Etc/UTC');
+    expect((alarm['platformSpecifics'] as Map)['scheduleMode'],
+        'exactAllowWhileIdle');
+
+    await service.cancelFocus();
+    expect(pending, isEmpty);
+  });
+
+  test('rebuild clears an orphaned alarm left after a committed restore', () async {
+    await seedTask();
+    await service.rebuildFuture(database);
+    final reminderId = pending.keys.single;
+    await service.scheduleFocusCompletion(
+      plannedMinutes: 25,
+      deadline: DateTime.now().add(const Duration(minutes: 25)),
+    );
+    await database.transaction(() async {
+      await database.delete(database.reminders).go();
+      await database.delete(database.tasks).go();
+    });
+
+    await service.rebuildFuture(database);
+
+    expect(pending.containsKey(reminderId), isFalse);
+    expect(pending.values.single['payload'], 'FOCUS:COMPLETED');
+  });
 
   Future<ReminderEntry> seedReminder(TaskEntry task,
           {int? triggerAt, String metadata = '{}'}) =>
@@ -263,6 +379,30 @@ void main() {
         (await database.select(database.reminders).get())
             .any((r) => r.entityId == task.id),
         isTrue);
+  });
+
+  test('only valid times from a mixed medication schedule are queued', () async {
+    final plan = await database.into(database.medicationPlans).insertReturning(
+          MedicationPlansCompanion.insert(
+            name: '混合时间',
+            startDate: DateKeys.toLocalDateKey(DateTime.now()),
+            reminderTimesJson: const Value('["08:30", "08:99", 12]'),
+          ),
+        );
+
+    await service.rebuildFuture(database);
+
+    final reminders = await (database.select(database.reminders)
+          ..where((row) => row.entityId.equals(plan.id)))
+        .get();
+    expect(reminders, isNotEmpty);
+    expect(
+      reminders.map((row) {
+        final local = DateTime.fromMillisecondsSinceEpoch(row.triggerAt);
+        return (local.hour, local.minute);
+      }),
+      everyElement((8, 30)),
+    );
   });
 
   test(

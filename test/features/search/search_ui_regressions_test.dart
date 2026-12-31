@@ -37,7 +37,7 @@ void main() {
   }
 
   testWidgets(
-    'search audit global input debounces and parent rebuild reuses its future',
+    'search audit global input waits for submit and parent rebuild reuses its future',
     (tester) async {
       final recorder = _SearchReads();
       final database = AppDatabase.forTesting(
@@ -59,7 +59,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 70));
       }
       expect(recorder.taskReads, isEmpty);
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump(const Duration(milliseconds: 50));
       await _pumpIOUntil(tester, find.text('abc result'));
       expect(recorder.taskReads, hasLength(1));
       expect(recorder.taskReads.single.args, contains('%abc%'));
@@ -73,7 +74,7 @@ void main() {
       );
       expect(recorder.reads, hasLength(count));
       await tester.enterText(_searchField(), '');
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 50));
       expect(recorder.reads, hasLength(count));
     },
   );
@@ -104,17 +105,17 @@ void main() {
         const Duration(seconds: 2),
       );
       await tester.enterText(_searchField(), 'old');
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pump();
       expect(
         recorder.taskReads.where((row) => row.args.contains('%old%')),
         hasLength(1),
       );
       await tester.enterText(_searchField(), 'new');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       gate.complete();
       await tester.pump();
       expect(find.text('old result'), findsNothing);
-      await tester.pump(const Duration(milliseconds: 350));
       await _pumpIOUntil(tester, find.text('new result'));
       expect(find.text('new result'), findsOneWidget);
       expect(find.text('old result'), findsNothing);
@@ -125,19 +126,24 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('search audit cached results refresh after data changes', (tester) async {
+  testWidgets('search audit cached results refresh after data changes',
+      (tester) async {
     final database = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(database.close);
-    final task = await database.into(database.tasks).insertReturning(
-        TasksCompanion.insert(title: 'alpha original'));
+    final task = await database
+        .into(database.tasks)
+        .insertReturning(TasksCompanion.insert(title: 'alpha original'));
     await tester.pumpWidget(_app(database));
     await tester.enterText(_searchField(), 'alpha');
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump(const Duration(milliseconds: 50));
     await _pumpIOUntil(tester, find.text('alpha original'));
-    await (database.update(database.tasks)..where((row) => row.id.equals(task.id)))
+    await (database.update(database.tasks)
+          ..where((row) => row.id.equals(task.id)))
         .write(const TasksCompanion(title: Value('alpha updated')));
     ProviderScope.containerOf(tester.element(find.byType(SearchPage)))
-        .read(refreshProvider.notifier).state++;
+        .read(refreshProvider.notifier)
+        .state++;
     await _pumpIOUntil(tester, find.text('alpha updated'));
     expect(find.text('alpha original'), findsNothing);
   });
@@ -151,21 +157,28 @@ Future<void> _pumpIOUntil(WidgetTester tester, Finder finder) async {
     await tester.pump(const Duration(milliseconds: 50));
     if (finder.evaluate().isNotEmpty) return;
   }
-  expect(finder, findsOneWidget, reason: tester.widgetList<Text>(find.byType(Text)).map((widget) => widget.data).join(' | '));
+  expect(
+    finder,
+    findsOneWidget,
+    reason: tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data)
+        .join(' | '),
+  );
 }
 
 Finder _searchField() => find.descendant(
-  of: find.byType(SearchBar),
-  matching: find.byType(TextField),
-);
+      of: find.byType(SearchBar),
+      matching: find.byType(TextField),
+    );
 
 Widget _app(AppDatabase database, {bool dark = false}) => ProviderScope(
-  overrides: [databaseProvider.overrideWithValue(database)],
-  child: MaterialApp(
-    theme: ThemeData(brightness: dark ? Brightness.dark : Brightness.light),
-    home: const SearchPage(),
-  ),
-);
+      overrides: [databaseProvider.overrideWithValue(database)],
+      child: MaterialApp(
+        theme: ThemeData(brightness: dark ? Brightness.dark : Brightness.light),
+        home: const SearchPage(),
+      ),
+    );
 
 class _SearchReads extends QueryInterceptor {
   _SearchReads({this.oldGate});
@@ -193,7 +206,9 @@ Future<void> _pumpLoading(WidgetTester tester) async {
   for (var attempt = 0; attempt < 40; attempt++) {
     await tester.pump(const Duration(milliseconds: 25));
     if (find.byType(CircularProgressIndicator).evaluate().isEmpty) return;
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
   }
   expect(find.byType(CircularProgressIndicator), findsNothing);
 }

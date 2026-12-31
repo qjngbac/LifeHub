@@ -37,11 +37,14 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             tooltip: '学业中心',
             icon: const Icon(Icons.school_outlined),
             onPressed: () async {
+              final semesters = await repository.semesters();
+              if (!context.mounted) return;
+              final current = _selectedSemester(semesters);
               await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => AcademicCenterPage(
-                    semesterId: selectedSemesterId,
+                    semesterId: current?.id ?? selectedSemesterId,
                   ),
                 ),
               );
@@ -126,8 +129,10 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             final coursesMap = {for (final c in data.courses) c.id: c};
             final todaySchedules = data.schedules.where((s) {
               if (s.weekday != now.weekday) return false;
-              final weeks = DateKeys.parseWeekSet(s.weekSet,
-                  totalWeeks: semester.totalWeeks);
+              final weeks = DateKeys.parseWeekSetClamped(
+                s.weekSet,
+                totalWeeks: semester.totalWeeks,
+              );
               if (!weeks.contains(currentWeek)) return false;
               final excluded = (jsonDecode(s.excludedDates) as List<dynamic>)
                   .map((v) => v as int)
@@ -158,13 +163,33 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             }
           }
 
-          final coursesById = {for (final course in data.courses) course.id: course};
+          final coursesById = {
+            for (final course in data.courses) course.id: course,
+          };
           final unmatchedCourses = <_CellValue>[
             for (final schedule in data.schedules)
               if (!_hasPeriodSpan(data.periods, schedule) &&
                   coursesById.containsKey(schedule.courseId))
-                _CellValue(course: coursesById[schedule.courseId]!, schedule: schedule),
+                _CellValue(
+                  course: coursesById[schedule.courseId]!,
+                  schedule: schedule,
+                ),
           ];
+
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+          final isDark = theme.brightness == Brightness.dark;
+          final liveBg = isDark
+              ? const Color(0xFF064E3B).withValues(alpha: 0.55)
+              : const Color(0xFFECFDF5);
+          final liveBorder =
+              isDark ? const Color(0xFF34D399) : const Color(0xFF6EE7B7);
+          final liveFg =
+              isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46);
+          final upcomingRoom = upcomingClass == null
+              ? null
+              : _effectiveRoom(upcomingClass.course, upcomingClass.schedule);
+
           return Column(children: [
             _SemesterBar(
               semester: semester,
@@ -174,10 +199,12 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                 selectedSemesterId = id;
                 weekStart = null;
               }),
-              previousWeek: () => setState(() =>
-                  weekStart = shownWeek.subtract(const Duration(days: 7))),
+              previousWeek: () => setState(
+                () => weekStart = shownWeek.subtract(const Duration(days: 7)),
+              ),
               nextWeek: () => setState(
-                  () => weekStart = shownWeek.add(const Duration(days: 7))),
+                () => weekStart = shownWeek.add(const Duration(days: 7)),
+              ),
               today: () => setState(() => weekStart = null),
             ),
             if (upcomingClass != null)
@@ -187,44 +214,35 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: isHappeningNow
-                      ? Colors.green.shade50
-                      : Theme.of(context)
-                          .colorScheme
-                          .primaryContainer
-                          .withValues(alpha: 0.7),
+                      ? liveBg
+                      : scheme.primaryContainer.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isHappeningNow
-                        ? Colors.green.shade300
-                        : Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.3),
+                        ? liveBorder.withValues(alpha: 0.6)
+                        : scheme.primary.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       isHappeningNow ? Icons.school_outlined : Icons.alarm,
-                      color: isHappeningNow
-                          ? Colors.green.shade700
-                          : Theme.of(context).colorScheme.primary,
+                      color: isHappeningNow ? liveFg : scheme.primary,
                       size: 18,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         isHappeningNow
-                            ? '正在上课：${upcomingClass.course.name}${upcomingClass.course.room != null && upcomingClass.course.room!.isNotEmpty ? ' · ${upcomingClass.course.room}' : ''}（还有 $upcomingDiffMinutes 分钟下课）'
-                            : '即将上课：${upcomingClass.course.name}${upcomingClass.course.room != null && upcomingClass.course.room!.isNotEmpty ? ' · ${upcomingClass.course.room}' : ''}（$upcomingDiffMinutes 分钟后）',
+                            ? '正在上课：${upcomingClass.course.name}${upcomingRoom != null ? ' · $upcomingRoom' : ''}（还有 $upcomingDiffMinutes 分钟下课）'
+                            : '即将上课：${upcomingClass.course.name}${upcomingRoom != null ? ' · $upcomingRoom' : ''}（$upcomingDiffMinutes 分钟后）',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
                           color: isHappeningNow
-                              ? Colors.green.shade900
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
+                              ? liveFg
+                              : scheme.onPrimaryContainer,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -257,16 +275,26 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                         for (final value in unmatchedCourses)
                           ListTile(
                             title: Text(value.course.name),
-                            subtitle: Text('周${_weekday(value.schedule.weekday)} · '
-                                '${_minutes(value.schedule.startMinutes)}–'
-                                '${_minutes(value.schedule.endMinutes)}'),
-                            trailing: editing ? const Icon(Icons.edit_outlined) : null,
+                            subtitle: Text(
+                              '周${_weekday(value.schedule.weekday)} · '
+                              '${_minutes(value.schedule.startMinutes)}–'
+                              '${_minutes(value.schedule.endMinutes)}',
+                            ),
+                            trailing: editing
+                                ? const Icon(Icons.edit_outlined)
+                                : null,
                             onTap: () {
                               if (editing) {
-                                _editCourseCell(context, repository, data,
-                                    value.schedule.weekday, data.periods.first, value);
+                                _editCourseCell(
+                                  context,
+                                  repository,
+                                  data,
+                                  value.schedule.weekday,
+                                  data.periods.first,
+                                  value,
+                                );
                               } else {
-                                _showCourseDetails(context, value);
+                                _showCourseDetails(context, semester, value);
                               }
                             },
                           ),
@@ -279,9 +307,15 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                     onCellTap: (weekday, period, value) {
                       if (editing) {
                         _editCourseCell(
-                            context, repository, data, weekday, period, value);
+                          context,
+                          repository,
+                          data,
+                          weekday,
+                          period,
+                          value,
+                        );
                       } else if (value != null) {
-                        _showCourseDetails(context, value);
+                        _showCourseDetails(context, semester, value);
                       }
                     },
                   ),
@@ -314,8 +348,9 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
     if (semesters.isEmpty) return null;
     if (selectedSemesterId == null) return semesters.first;
     return semesters
-        .where((semester) => semester.id == selectedSemesterId)
-        .firstOrNull;
+            .where((semester) => semester.id == selectedSemesterId)
+            .firstOrNull ??
+        semesters.first;
   }
 
   void _refresh() => ref.read(refreshProvider.notifier).state++;
@@ -381,151 +416,18 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
     CourseRepository repository,
     SemesterEntry? current,
   ) async {
-    final now = DateTime.now();
-    final name = TextEditingController(
-      text: current?.name ?? '${now.year} 学年课程表',
-    );
-    final weeks = TextEditingController(
-      text: current == null ? '' : '${current.totalWeeks}',
-    );
-    var start = current == null
-        ? nextMondayOnOrAfter(DateTime(now.year, now.month, now.day))
-        : DateKeys.fromLocalDateKey(current.startDate);
-    final startDate = TextEditingController(text: _date(start));
-    var periods = current == null
+    final initialPeriods = current == null
         ? [...CourseRepository.defaultPeriods.take(6)]
         : [...await repository.loadPeriods(current.id)];
     if (!context.mounted) return;
     final draft = await showDialog<_SemesterSettingsDraft>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => KeyboardSafeFormDialog(
-          title: Text(current == null ? '设置课程表' : '课程表设置'),
-          body: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: '学期名称'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: startDate,
-              readOnly: true,
-              decoration: InputDecoration(
-                labelText: '学期开始日期',
-                suffixIcon: IconButton(
-                  tooltip: '选择日期',
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  onPressed: () async {
-                    final value = await showDatePicker(
-                      context: context,
-                      initialDate: start,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2100),
-                      barrierDismissible: false,
-                    );
-                    if (value != null) {
-                      setDialogState(() {
-                        start = value;
-                        startDate.text = _date(value);
-                      });
-                    }
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: weeks,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: '学期总周数',
-                hintText: '例如 16、18 或 20 周',
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(children: [
-              Text('每天节数', style: Theme.of(context).textTheme.titleMedium),
-              const Spacer(),
-              IconButton(
-                tooltip: '减少一节',
-                onPressed: periods.length <= 1
-                    ? null
-                    : () => setDialogState(() => periods.removeLast()),
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              Text('${periods.length}'),
-              IconButton(
-                tooltip: '增加一节',
-                onPressed: periods.length >= 15
-                    ? null
-                    : () {
-                        final previous = periods.last;
-                        final startMinutes = previous.endMinutes + 10;
-                        setDialogState(() => periods.add(CoursePeriod(
-                              startMinutes: startMinutes,
-                              endMinutes: startMinutes + 50,
-                            )));
-                      },
-                icon: const Icon(Icons.add_circle_outline),
-              ),
-            ]),
-            ...periods.indexed.map((entry) {
-              final index = entry.$1;
-              final period = entry.$2;
-              return Card(
-                child: ListTile(
-                  title: Text('第 ${index + 1} 节'),
-                  subtitle: Text(
-                      '${_minutes(period.startMinutes)}–${_minutes(period.endMinutes)}'),
-                  trailing: const Icon(Icons.schedule),
-                  onTap: () async {
-                    final changed = await _pickPeriod(context, period);
-                    if (changed != null) {
-                      setDialogState(() => periods[index] = changed);
-                    }
-                  },
-                ),
-              );
-            }),
-          ]),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final totalWeeks = int.tryParse(weeks.text.trim());
-                if (name.text.trim().isEmpty ||
-                    totalWeeks == null ||
-                    totalWeeks < 1 ||
-                    totalWeeks > 52 ||
-                    !_periodsValid(periods)) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('请检查学期周数和每节课时间')),
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  context,
-                  _SemesterSettingsDraft(
-                    name: name.text.trim(),
-                    start: start,
-                    totalWeeks: totalWeeks,
-                    periods: periods,
-                  ),
-                );
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
+      builder: (_) => _SemesterSettingsDialog(
+        current: current,
+        initialPeriods: initialPeriods,
       ),
     );
-    name.dispose();
-    weeks.dispose();
-    startDate.dispose();
     if (draft == null) return;
     final normalizedStart = nextMondayOnOrAfter(draft.start);
     final end = normalizedStart.add(Duration(days: draft.totalWeeks * 7 - 1));
@@ -549,41 +451,6 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
     }
   }
 
-  Future<CoursePeriod?> _pickPeriod(
-      BuildContext context, CoursePeriod current) async {
-    final start = await showTimePicker(
-      context: context,
-      helpText: '开始时间',
-      initialTime: TimeOfDay(
-        hour: current.startMinutes ~/ 60,
-        minute: current.startMinutes % 60,
-      ),
-      barrierDismissible: false,
-    );
-    if (start == null || !context.mounted) return null;
-    final end = await showTimePicker(
-      context: context,
-      helpText: '结束时间',
-      initialTime: TimeOfDay(
-        hour: current.endMinutes ~/ 60,
-        minute: current.endMinutes % 60,
-      ),
-      barrierDismissible: false,
-    );
-    if (end == null) return null;
-    final value = CoursePeriod(
-      startMinutes: start.hour * 60 + start.minute,
-      endMinutes: end.hour * 60 + end.minute,
-    );
-    if (value.endMinutes <= value.startMinutes && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('结束时间必须晚于开始时间')),
-      );
-      return null;
-    }
-    return value;
-  }
-
   Future<void> _editCourseCell(
     BuildContext context,
     CourseRepository repository,
@@ -593,297 +460,20 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
     _CellValue? existing,
   ) async {
     final semester = data.semester!;
-    final name = TextEditingController(text: existing?.course.name ?? '');
-    final teacher = TextEditingController(text: existing?.course.teacher ?? '');
-    final room = TextEditingController(text: existing?.course.room ?? '');
-    final selectedWeeks = existing == null
-        ? {for (var week = 1; week <= semester.totalWeeks; week++) week}
-        : DateKeys.parseWeekSet(
-            existing.schedule.weekSet,
-            totalWeeks: semester.totalWeeks,
-          );
-    var startWeek = selectedWeeks.reduce((a, b) => a < b ? a : b);
-    var endWeek = selectedWeeks.reduce((a, b) => a > b ? a : b);
-    var parity = selectedWeeks.every((week) => week.isOdd)
-        ? WeekParity.odd
-        : selectedWeeks.every((week) => week.isEven)
-            ? WeekParity.even
-            : WeekParity.all;
-    var weeksChanged = false;
-    var startPeriodIndex = existing == null
-        ? data.periods.indexOf(period)
-        : data.periods.indexWhere(
-            (value) => value.startMinutes == existing.schedule.startMinutes,
-          );
-    var endPeriodIndex = existing == null
-        ? startPeriodIndex
-        : data.periods.indexWhere(
-            (value) => value.endMinutes == existing.schedule.endMinutes,
-          );
-    if (startPeriodIndex < 0) startPeriodIndex = 0;
-    if (endPeriodIndex < startPeriodIndex) endPeriodIndex = startPeriodIndex;
-    var useExistingTime = existing != null &&
-        !_hasPeriodSpan(data.periods, existing.schedule);
-    var color = existing?.course.color ?? _courseColors.first;
     final result = await showDialog<_CourseEditResult>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => KeyboardSafeFormDialog(
-          title:
-              Text(existing == null ? '添加课程 · 周${_weekday(weekday)}' : '修改课程'),
-          body: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: name,
-              maxLength: 200,
-              decoration: const InputDecoration(
-                labelText: '课程名称',
-                counterText: '',
-              ),
-            ),
-            TextField(
-              controller: teacher,
-              decoration: const InputDecoration(labelText: '老师（可选）'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: room,
-              decoration: const InputDecoration(labelText: '教室（可选）'),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: color,
-              decoration: const InputDecoration(labelText: '课程颜色'),
-              items: _courseColors
-                  .map((value) => DropdownMenuItem(
-                        value: value,
-                        child: Row(children: [
-                          CircleAvatar(
-                              radius: 8, backgroundColor: _parseColor(value)),
-                          const SizedBox(width: 10),
-                          Text(_colorName(value)),
-                        ]),
-                      ))
-                  .toList(),
-              onChanged: (value) =>
-                  setDialogState(() => color = value ?? color),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                ActionChip(
-                  label: const Text('全学期'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setDialogState(() {
-                    weeksChanged = true;
-                    startWeek = 1;
-                    endWeek = semester.totalWeeks;
-                    parity = WeekParity.all;
-                  }),
-                ),
-                ActionChip(
-                  label: const Text('前半学期'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setDialogState(() {
-                    weeksChanged = true;
-                    startWeek = 1;
-                    endWeek = (semester.totalWeeks / 2).ceil();
-                    parity = WeekParity.all;
-                  }),
-                ),
-                ActionChip(
-                  label: const Text('后半学期'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setDialogState(() {
-                    weeksChanged = true;
-                    startWeek = (semester.totalWeeks / 2).ceil() + 1;
-                    endWeek = semester.totalWeeks;
-                    parity = WeekParity.all;
-                  }),
-                ),
-                ActionChip(
-                  label: const Text('单周'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setDialogState(() {
-                    weeksChanged = true;
-                    parity = WeekParity.odd;
-                  }),
-                ),
-                ActionChip(
-                  label: const Text('双周'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setDialogState(() {
-                    weeksChanged = true;
-                    parity = WeekParity.even;
-                  }),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey('start_week_$startWeek'),
-                  initialValue: startWeek,
-                  decoration: const InputDecoration(labelText: '开始周'),
-                  items: [
-                    for (var week = 1; week <= semester.totalWeeks; week++)
-                      DropdownMenuItem(value: week, child: Text('$week 周')),
-                  ],
-                  onChanged: (value) => setDialogState(() {
-                    weeksChanged = true;
-                    startWeek = value ?? startWeek;
-                    if (endWeek < startWeek) endWeek = startWeek;
-                  }),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey('end_week_$endWeek'),
-                  initialValue: endWeek,
-                  decoration: const InputDecoration(labelText: '结束周'),
-                  items: [
-                    for (var week = 1; week <= semester.totalWeeks; week++)
-                      DropdownMenuItem(value: week, child: Text('$week 周')),
-                  ],
-                  onChanged: (value) => setDialogState(() {
-                    weeksChanged = true;
-                    endWeek = value ?? endWeek;
-                    if (startWeek > endWeek) startWeek = endWeek;
-                  }),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 10),
-            SegmentedButton<WeekParity>(
-              segments: const [
-                ButtonSegment(value: WeekParity.all, label: Text('全部')),
-                ButtonSegment(value: WeekParity.odd, label: Text('单周')),
-                ButtonSegment(value: WeekParity.even, label: Text('双周')),
-              ],
-              selected: {parity},
-              onSelectionChanged: (value) => setDialogState(() {
-                weeksChanged = true;
-                parity = value.single;
-              }),
-            ),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey('start_period_${useExistingTime ? 'custom' : startPeriodIndex}'),
-                  initialValue: useExistingTime ? null : startPeriodIndex,
-                  decoration: const InputDecoration(labelText: '开始节次'),
-                  items: [
-                    for (var index = 0; index < data.periods.length; index++)
-                      DropdownMenuItem(
-                        value: index,
-                        child: Text('第 ${index + 1} 节'),
-                      ),
-                  ],
-                  onChanged: (value) => setDialogState(() {
-                    useExistingTime = false;
-                    startPeriodIndex = value ?? startPeriodIndex;
-                    if (endPeriodIndex < startPeriodIndex) {
-                      endPeriodIndex = startPeriodIndex;
-                    }
-                  }),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey('end_period_${useExistingTime ? 'custom' : endPeriodIndex}'),
-                  initialValue: useExistingTime ? null : endPeriodIndex,
-                  decoration: const InputDecoration(labelText: '结束节次'),
-                  items: [
-                    for (var index = 0; index < data.periods.length; index++)
-                      DropdownMenuItem(
-                        value: index,
-                        child: Text('第 ${index + 1} 节'),
-                      ),
-                  ],
-                  onChanged: (value) => setDialogState(() {
-                    useExistingTime = false;
-                    endPeriodIndex = value ?? endPeriodIndex;
-                    if (startPeriodIndex > endPeriodIndex) {
-                      startPeriodIndex = endPeriodIndex;
-                    }
-                  }),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '周${_weekday(weekday)} · '
-                '${_minutes(useExistingTime ? existing!.schedule.startMinutes : data.periods[startPeriodIndex].startMinutes)}–'
-                '${_minutes(useExistingTime ? existing!.schedule.endMinutes : data.periods[endPeriodIndex].endMinutes)}',
-              ),
-            ),
-          ]),
-          actions: [
-            if (existing != null)
-              TextButton(
-                onPressed: () =>
-                    Navigator.pop(context, const _CourseEditResult.delete()),
-                child: Text('删除课程',
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (name.text.trim().isEmpty) {
-                  return;
-                }
-                final weeks = weeksForRange(
-                  startWeek: startWeek,
-                  endWeek: endWeek,
-                  parity: parity,
-                );
-                if (weeks.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('所选范围内没有对应单双周')),
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  context,
-                  _CourseEditResult.save(
-                    name: name.text.trim(),
-                    teacher: teacher.text.trim(),
-                    room: room.text.trim(),
-                    color: color,
-                    weekSet: existing != null && !weeksChanged
-                        ? existing.schedule.weekSet
-                        : formatWeekSet(weeks),
-                    startMinutes: useExistingTime ? existing!.schedule.startMinutes
-                        : data.periods[startPeriodIndex].startMinutes,
-                    endMinutes: useExistingTime ? existing!.schedule.endMinutes
-                        : data.periods[endPeriodIndex].endMinutes,
-                  ),
-                );
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
+      builder: (_) => _CourseEditDialog(
+        data: data,
+        weekday: weekday,
+        period: period,
+        existing: existing,
       ),
     );
-    name.dispose();
-    teacher.dispose();
-    room.dispose();
     if (result == null) return;
     if (!context.mounted) return;
     if (result.delete) {
+      final scheme = Theme.of(context).colorScheme;
       final confirmed = await showDialog<bool>(
             context: context,
             barrierDismissible: false,
@@ -892,13 +482,17 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               content: Text('“${existing!.course.name}”及其全部上课时间都会删除。'),
               actions: [
                 TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('取消')),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('取消'),
+                ),
                 FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.error),
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('删除')),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.error,
+                    foregroundColor: scheme.onError,
+                  ),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('删除'),
+                ),
               ],
             ),
           ) ??
@@ -920,9 +514,11 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
           startMinutes: result.startMinutes!,
           endMinutes: result.endMinutes!,
           weekSet: result.weekSet!,
-          excludedDateKeys: existing == null ? const {} :
-              (jsonDecode(existing.schedule.excludedDates) as List<dynamic>)
-                  .cast<int>().toSet(),
+          excludedDateKeys: existing == null
+              ? const {}
+              : (jsonDecode(existing.schedule.excludedDates) as List<dynamic>)
+                  .cast<int>()
+                  .toSet(),
           roomOverride: existing?.schedule.roomOverride,
           reminderMinutes: existing?.schedule.reminderMinutes,
         );
@@ -946,7 +542,18 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
   }
 
   Future<void> _showCourseDetails(
-      BuildContext context, _CellValue value) async {
+    BuildContext context,
+    SemesterEntry semester,
+    _CellValue value,
+  ) async {
+    final weeks = DateKeys.parseWeekSetClamped(
+      value.schedule.weekSet,
+      totalWeeks: semester.totalWeeks,
+    );
+    final weekSummary = weeks.isEmpty
+        ? value.schedule.weekSet
+        : DateKeys.formatWeekSetSummary(weeks);
+    final room = _effectiveRoom(value.course, value.schedule);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -957,13 +564,16 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(
-                  backgroundColor: _parseColor(value.course.color)),
+                backgroundColor: _parseColor(value.course.color),
+              ),
               title: Text(value.course.name),
-              subtitle: Text([
-                if (value.course.teacher != null) value.course.teacher!,
-                if (value.course.room != null) value.course.room!,
-                '第 ${value.schedule.weekSet} 周',
-              ].join(' · ')),
+              subtitle: Text(
+                [
+                  if (value.course.teacher != null) value.course.teacher!,
+                  ?room,
+                  '第 $weekSummary 周',
+                ].join(' · '),
+              ),
               trailing: IconButton(
                 tooltip: '关闭',
                 icon: const Icon(Icons.close),
@@ -977,7 +587,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => AcademicCenterPage(
-                      semesterId: selectedSemesterId,
+                      semesterId: semester.id,
                       initialCourseId: value.course.id,
                     ),
                   ),
@@ -989,6 +599,587 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+class _SemesterSettingsDialog extends StatefulWidget {
+  const _SemesterSettingsDialog({
+    required this.current,
+    required this.initialPeriods,
+  });
+
+  final SemesterEntry? current;
+  final List<CoursePeriod> initialPeriods;
+
+  @override
+  State<_SemesterSettingsDialog> createState() =>
+      _SemesterSettingsDialogState();
+}
+
+class _SemesterSettingsDialogState extends State<_SemesterSettingsDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _weeks;
+  late final TextEditingController _startDate;
+  late DateTime _start;
+  late List<CoursePeriod> _periods;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final current = widget.current;
+    _name = TextEditingController(
+      text: current?.name ?? '${now.year} 学年课程表',
+    );
+    _weeks = TextEditingController(
+      text: current == null ? '' : '${current.totalWeeks}',
+    );
+    _start = current == null
+        ? nextMondayOnOrAfter(DateTime(now.year, now.month, now.day))
+        : DateKeys.fromLocalDateKey(current.startDate);
+    _startDate = TextEditingController(text: _date(_start));
+    _periods = [...widget.initialPeriods];
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _weeks.dispose();
+    _startDate.dispose();
+    super.dispose();
+  }
+
+  Future<CoursePeriod?> _pickPeriod(CoursePeriod current) async {
+    final start = await showTimePicker(
+      context: context,
+      helpText: '开始时间',
+      initialTime: TimeOfDay(
+        hour: current.startMinutes ~/ 60,
+        minute: current.startMinutes % 60,
+      ),
+      barrierDismissible: false,
+    );
+    if (start == null || !mounted) return null;
+    final end = await showTimePicker(
+      context: context,
+      helpText: '结束时间',
+      initialTime: TimeOfDay(
+        hour: current.endMinutes ~/ 60,
+        minute: current.endMinutes % 60,
+      ),
+      barrierDismissible: false,
+    );
+    if (end == null) return null;
+    final value = CoursePeriod(
+      startMinutes: start.hour * 60 + start.minute,
+      endMinutes: end.hour * 60 + end.minute,
+    );
+    if (value.endMinutes <= value.startMinutes && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('结束时间必须晚于开始时间')),
+      );
+      return null;
+    }
+    return value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canAddPeriod =
+        _periods.length < 15 && (_periods.last.endMinutes + 60) <= 1440;
+    return KeyboardSafeFormDialog(
+      title: Text(widget.current == null ? '设置课程表' : '课程表设置'),
+      body: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          controller: _name,
+          decoration: const InputDecoration(labelText: '学期名称'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _startDate,
+          readOnly: true,
+          decoration: InputDecoration(
+            labelText: '学期开始日期',
+            suffixIcon: IconButton(
+              tooltip: '选择日期',
+              icon: const Icon(Icons.calendar_month_outlined),
+              onPressed: () async {
+                final value = await showDatePicker(
+                  context: context,
+                  initialDate: _start,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                  barrierDismissible: false,
+                );
+                if (value != null) {
+                  setState(() {
+                    _start = value;
+                    _startDate.text = _date(value);
+                  });
+                }
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _weeks,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: '学期总周数',
+            hintText: '例如 16、18 或 20 周',
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(children: [
+          Text('每天节数', style: Theme.of(context).textTheme.titleMedium),
+          const Spacer(),
+          IconButton(
+            tooltip: '减少一节',
+            onPressed: _periods.length <= 1
+                ? null
+                : () => setState(() => _periods.removeLast()),
+            icon: const Icon(Icons.remove_circle_outline),
+          ),
+          Text(
+            '${_periods.length}',
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          IconButton(
+            tooltip: '增加一节',
+            onPressed: !canAddPeriod
+                ? null
+                : () {
+                    final previous = _periods.last;
+                    final startMinutes = previous.endMinutes + 10;
+                    setState(
+                      () => _periods.add(
+                        CoursePeriod(
+                          startMinutes: startMinutes,
+                          endMinutes: startMinutes + 50,
+                        ),
+                      ),
+                    );
+                  },
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ]),
+        ..._periods.indexed.map((entry) {
+          final index = entry.$1;
+          final period = entry.$2;
+          return Card(
+            child: ListTile(
+              title: Text('第 ${index + 1} 节'),
+              subtitle: Text(
+                '${_minutes(period.startMinutes)}–${_minutes(period.endMinutes)}',
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              trailing: const Icon(Icons.schedule),
+              onTap: () async {
+                final changed = await _pickPeriod(period);
+                if (changed != null) {
+                  setState(() => _periods[index] = changed);
+                }
+              },
+            ),
+          );
+        }),
+      ]),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final totalWeeks = int.tryParse(_weeks.text.trim());
+            if (_name.text.trim().isEmpty ||
+                totalWeeks == null ||
+                totalWeeks < 1 ||
+                totalWeeks > 52 ||
+                !_periodsValid(_periods)) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('请检查学期周数和每节课时间')),
+              );
+              return;
+            }
+            Navigator.pop(
+              context,
+              _SemesterSettingsDraft(
+                name: _name.text.trim(),
+                start: _start,
+                totalWeeks: totalWeeks,
+                periods: _periods,
+              ),
+            );
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    );
+  }
+}
+
+class _CourseEditDialog extends StatefulWidget {
+  const _CourseEditDialog({
+    required this.data,
+    required this.weekday,
+    required this.period,
+    required this.existing,
+  });
+
+  final _TimetableData data;
+  final int weekday;
+  final CoursePeriod period;
+  final _CellValue? existing;
+
+  @override
+  State<_CourseEditDialog> createState() => _CourseEditDialogState();
+}
+
+class _CourseEditDialogState extends State<_CourseEditDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _teacher;
+  late final TextEditingController _room;
+  late int _startWeek;
+  late int _endWeek;
+  late WeekParity _parity;
+  bool _weeksChanged = false;
+  late int _startPeriodIndex;
+  late int _endPeriodIndex;
+  late bool _useExistingTime;
+  late String _color;
+  String? _nameError;
+
+  @override
+  void initState() {
+    super.initState();
+    final semester = widget.data.semester!;
+    final existing = widget.existing;
+    _name = TextEditingController(text: existing?.course.name ?? '');
+    _teacher = TextEditingController(text: existing?.course.teacher ?? '');
+    _room = TextEditingController(text: existing?.course.room ?? '');
+    final parsedWeeks = existing == null
+        ? {for (var week = 1; week <= semester.totalWeeks; week++) week}
+        : DateKeys.parseWeekSetClamped(
+            existing.schedule.weekSet,
+            totalWeeks: semester.totalWeeks,
+          );
+    final selectedWeeks = parsedWeeks.isEmpty ? {1} : parsedWeeks;
+    _startWeek = selectedWeeks.reduce((a, b) => a < b ? a : b);
+    _endWeek = selectedWeeks.reduce((a, b) => a > b ? a : b);
+    _parity = selectedWeeks.every((week) => week.isOdd)
+        ? WeekParity.odd
+        : selectedWeeks.every((week) => week.isEven)
+            ? WeekParity.even
+            : WeekParity.all;
+    _startPeriodIndex = existing == null
+        ? widget.data.periods.indexOf(widget.period)
+        : widget.data.periods.indexWhere(
+            (value) => value.startMinutes == existing.schedule.startMinutes,
+          );
+    _endPeriodIndex = existing == null
+        ? _startPeriodIndex
+        : widget.data.periods.indexWhere(
+            (value) => value.endMinutes == existing.schedule.endMinutes,
+          );
+    if (_startPeriodIndex < 0) _startPeriodIndex = 0;
+    if (_endPeriodIndex < _startPeriodIndex) _endPeriodIndex = _startPeriodIndex;
+    _useExistingTime = existing != null &&
+        !_hasPeriodSpan(widget.data.periods, existing.schedule);
+    final rawColor = existing?.course.color ?? _courseColors.first;
+    _color = _courseColors.contains(rawColor) ? rawColor : _courseColors.first;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _teacher.dispose();
+    _room.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final semester = widget.data.semester!;
+    final existing = widget.existing;
+    return KeyboardSafeFormDialog(
+      title: Text(
+        existing == null ? '添加课程 · 周${_weekday(widget.weekday)}' : '修改课程',
+      ),
+      body: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          controller: _name,
+          maxLength: 200,
+          decoration: InputDecoration(
+            labelText: '课程名称',
+            counterText: '',
+            errorText: _nameError,
+          ),
+          onChanged: (_) {
+            if (_nameError != null) setState(() => _nameError = null);
+          },
+        ),
+        TextField(
+          controller: _teacher,
+          decoration: const InputDecoration(labelText: '老师（可选）'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _room,
+          decoration: const InputDecoration(labelText: '教室（可选）'),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          initialValue: _color,
+          decoration: const InputDecoration(labelText: '课程颜色'),
+          items: _courseColors
+              .map(
+                (value) => DropdownMenuItem(
+                  value: value,
+                  child: Row(children: [
+                    CircleAvatar(
+                      radius: 8,
+                      backgroundColor: _parseColor(value),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(_colorName(value)),
+                  ]),
+                ),
+              )
+              .toList(),
+          onChanged: (value) => setState(() => _color = value ?? _color),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ActionChip(
+              label: const Text('全学期'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _weeksChanged = true;
+                _startWeek = 1;
+                _endWeek = semester.totalWeeks;
+                _parity = WeekParity.all;
+              }),
+            ),
+            ActionChip(
+              label: const Text('前半学期'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _weeksChanged = true;
+                _startWeek = 1;
+                _endWeek = (semester.totalWeeks / 2).ceil();
+                _parity = WeekParity.all;
+              }),
+            ),
+            ActionChip(
+              label: const Text('后半学期'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _weeksChanged = true;
+                _startWeek = ((semester.totalWeeks / 2).ceil() + 1)
+                    .clamp(1, semester.totalWeeks);
+                _endWeek = semester.totalWeeks;
+                _parity = WeekParity.all;
+              }),
+            ),
+            ActionChip(
+              label: const Text('单周'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _weeksChanged = true;
+                _parity = WeekParity.odd;
+              }),
+            ),
+            ActionChip(
+              label: const Text('双周'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _weeksChanged = true;
+                _parity = WeekParity.even;
+              }),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: DropdownButtonFormField<int>(
+              isExpanded: true,
+              key: ValueKey('start_week_$_startWeek'),
+              initialValue: _startWeek,
+              decoration: const InputDecoration(labelText: '开始周'),
+              items: [
+                for (var week = 1; week <= semester.totalWeeks; week++)
+                  DropdownMenuItem(value: week, child: Text('$week 周')),
+              ],
+              onChanged: (value) => setState(() {
+                _weeksChanged = true;
+                _startWeek = value ?? _startWeek;
+                if (_endWeek < _startWeek) _endWeek = _startWeek;
+              }),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DropdownButtonFormField<int>(
+              isExpanded: true,
+              key: ValueKey('end_week_$_endWeek'),
+              initialValue: _endWeek,
+              decoration: const InputDecoration(labelText: '结束周'),
+              items: [
+                for (var week = 1; week <= semester.totalWeeks; week++)
+                  DropdownMenuItem(value: week, child: Text('$week 周')),
+              ],
+              onChanged: (value) => setState(() {
+                _weeksChanged = true;
+                _endWeek = value ?? _endWeek;
+                if (_startWeek > _endWeek) _startWeek = _endWeek;
+              }),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        SegmentedButton<WeekParity>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: WeekParity.all, label: Text('全部')),
+            ButtonSegment(value: WeekParity.odd, label: Text('单周')),
+            ButtonSegment(value: WeekParity.even, label: Text('双周')),
+          ],
+          selected: {_parity},
+          onSelectionChanged: (value) => setState(() {
+            _weeksChanged = true;
+            _parity = value.single;
+          }),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: DropdownButtonFormField<int>(
+              isExpanded: true,
+              key: ValueKey(
+                'start_period_${_useExistingTime ? 'custom' : _startPeriodIndex}',
+              ),
+              initialValue: _useExistingTime ? null : _startPeriodIndex,
+              decoration: const InputDecoration(labelText: '开始节次'),
+              items: [
+                for (var index = 0; index < widget.data.periods.length; index++)
+                  DropdownMenuItem(
+                    value: index,
+                    child: Text('第 ${index + 1} 节'),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                _useExistingTime = false;
+                _startPeriodIndex = value ?? _startPeriodIndex;
+                if (_endPeriodIndex < _startPeriodIndex) {
+                  _endPeriodIndex = _startPeriodIndex;
+                }
+              }),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DropdownButtonFormField<int>(
+              isExpanded: true,
+              key: ValueKey(
+                'end_period_${_useExistingTime ? 'custom' : _endPeriodIndex}',
+              ),
+              initialValue: _useExistingTime ? null : _endPeriodIndex,
+              decoration: const InputDecoration(labelText: '结束节次'),
+              items: [
+                for (var index = 0; index < widget.data.periods.length; index++)
+                  DropdownMenuItem(
+                    value: index,
+                    child: Text('第 ${index + 1} 节'),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                _useExistingTime = false;
+                _endPeriodIndex = value ?? _endPeriodIndex;
+                if (_startPeriodIndex > _endPeriodIndex) {
+                  _startPeriodIndex = _endPeriodIndex;
+                }
+              }),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '周${_weekday(widget.weekday)} · '
+            '${_minutes(_useExistingTime ? existing!.schedule.startMinutes : widget.data.periods[_startPeriodIndex].startMinutes)}–'
+            '${_minutes(_useExistingTime ? existing!.schedule.endMinutes : widget.data.periods[_endPeriodIndex].endMinutes)}',
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ]),
+      actions: [
+        if (existing != null)
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(context, const _CourseEditResult.delete()),
+            child: Text(
+              '删除课程',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_name.text.trim().isEmpty) {
+              setState(() => _nameError = '请输入课程名称');
+              return;
+            }
+            final weeks = weeksForRange(
+              startWeek: _startWeek,
+              endWeek: _endWeek,
+              parity: _parity,
+            );
+            if (weeks.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('所选范围内没有对应单双周')),
+              );
+              return;
+            }
+            Navigator.pop(
+              context,
+              _CourseEditResult.save(
+                name: _name.text.trim(),
+                teacher: _teacher.text.trim(),
+                room: _room.text.trim(),
+                color: _color,
+                weekSet: existing != null && !_weeksChanged
+                    ? existing.schedule.weekSet
+                    : formatWeekSet(weeks),
+                startMinutes: _useExistingTime
+                    ? existing!.schedule.startMinutes
+                    : widget.data.periods[_startPeriodIndex].startMinutes,
+                endMinutes: _useExistingTime
+                    ? existing!.schedule.endMinutes
+                    : widget.data.periods[_endPeriodIndex].endMinutes,
+              ),
+            );
+          },
+          child: const Text('保存'),
+        ),
+      ],
     );
   }
 }
@@ -1035,7 +1226,7 @@ class _SemesterBar extends StatelessWidget {
     final week = DateKeys.semesterWeek(dates.first, start, end) ??
         DateKeys.semesterWeek(dates.last, start, end);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 6),
       child: Row(children: [
         Expanded(
           child: DropdownButtonHideUnderline(
@@ -1043,8 +1234,16 @@ class _SemesterBar extends StatelessWidget {
               value: semester.id,
               isExpanded: true,
               items: semesters
-                  .map((value) => DropdownMenuItem(
-                      value: value.id, child: Text(value.name)))
+                  .map(
+                    (value) => DropdownMenuItem(
+                      value: value.id,
+                      child: Text(
+                        value.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (value) {
                 if (value != null) onSemesterChanged(value);
@@ -1052,16 +1251,44 @@ class _SemesterBar extends StatelessWidget {
             ),
           ),
         ),
-        if (week != null) Chip(label: Text('第 $week 周')),
+        if (week != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Chip(
+              visualDensity: VisualDensity.compact,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              label: Text(
+                '第 $week 周',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
         IconButton(
-            tooltip: '上一周',
-            onPressed: previousWeek,
-            icon: const Icon(Icons.chevron_left)),
+          tooltip: '上一周',
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          onPressed: previousWeek,
+          icon: const Icon(Icons.chevron_left),
+        ),
         IconButton(
-            tooltip: '下一周',
-            onPressed: nextWeek,
-            icon: const Icon(Icons.chevron_right)),
-        TextButton(onPressed: today, child: const Text('本周')),
+          tooltip: '下一周',
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          onPressed: nextWeek,
+          icon: const Icon(Icons.chevron_right),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: const Size(36, 36),
+          ),
+          onPressed: today,
+          child: const Text('本周'),
+        ),
       ]),
     );
   }
@@ -1118,6 +1345,9 @@ class _Timetable extends StatelessWidget {
       }
     }
 
+    // 同一门课若一周有多节排课，首个排课保持兼容 Key，其余追加 schedule.id 避免 Stack 重复 Key 崩溃
+    final seenCourseIds = <String>{};
+
     return LayoutBuilder(builder: (context, constraints) {
       final columnWidth = (constraints.maxWidth - labelWidth) / 7;
       final bodyHeight = data.periods.length * rowHeight;
@@ -1134,9 +1364,11 @@ class _Timetable extends StatelessWidget {
           activeDayIndex: activeDayIndex,
           coveredDividers: coveredDividers,
           lineColor: colorScheme.outlineVariant,
-          headerBgColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          headerBgColor:
+              colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
           activeDayBgColor: colorScheme.primaryContainer.withValues(alpha: 0.22),
-          activeHeaderBgColor: colorScheme.primaryContainer.withValues(alpha: 0.65),
+          activeHeaderBgColor:
+              colorScheme.primaryContainer.withValues(alpha: 0.65),
         ),
         child: SizedBox(
           width: constraints.maxWidth,
@@ -1149,10 +1381,16 @@ class _Timetable extends StatelessWidget {
               width: labelWidth,
               height: headerHeight,
               child: Center(
-                child: Text(
-                  '节次\n时间',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11),
+                child: Padding(
+                  padding: EdgeInsets.all(2),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '节次\n时间',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1164,14 +1402,21 @@ class _Timetable extends StatelessWidget {
                 width: columnWidth,
                 height: headerHeight,
                 child: Center(
-                  child: Text(
-                    '周${_weekday(date.weekday)}\n${date.month}/${date.day}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: _sameDay(date, today)
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '周${_weekday(date.weekday)}\n${date.month}/${date.day}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: _sameDay(date, today)
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1184,12 +1429,21 @@ class _Timetable extends StatelessWidget {
                 width: labelWidth,
                 height: rowHeight,
                 child: Center(
-                  child: Text(
-                    '第${entry.$1 + 1}节\n'
-                    '${_minutes(entry.$2.startMinutes)}\n'
-                    '${_minutes(entry.$2.endMinutes)}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '第${entry.$1 + 1}节\n'
+                        '${_minutes(entry.$2.startMinutes)}\n'
+                        '${_minutes(entry.$2.endMinutes)}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1226,13 +1480,20 @@ class _Timetable extends StatelessWidget {
                   endMinutes: value.schedule.endMinutes,
                 );
                 final column = value.schedule.weekday - 1;
+                final isFirstForCourse = seenCourseIds.add(value.course.id);
+                final blockKey = isFirstForCourse
+                    ? ValueKey('course-block-${value.course.id}')
+                    : ValueKey(
+                        'course-block-${value.course.id}-${value.schedule.id}',
+                      );
+                final room = _effectiveRoom(value.course, value.schedule);
                 return Positioned(
                   left: labelWidth + column * columnWidth + 2,
                   top: headerHeight + span.startIndex * rowHeight + 2,
                   width: columnWidth - 4,
                   height: span.length * rowHeight - 4,
                   child: Material(
-                    key: ValueKey('course-block-${value.course.id}'),
+                    key: blockKey,
                     color: Color.alphaBlend(
                       _parseColor(value.course.color).withValues(alpha: .30),
                       colorScheme.surface,
@@ -1273,9 +1534,9 @@ class _Timetable extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 8),
                                   ),
-                                if (value.course.room != null)
+                                if (room != null)
                                   Text(
-                                    value.course.room!,
+                                    room,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 8),
@@ -1374,9 +1635,7 @@ class _TimetableGridPainter extends CustomPainter {
     // 各节次横向分割线（自动跳过被跨节课程覆盖的列区间，彻底消除内部多余横线）
     for (var i = 1; i < periodCount; i++) {
       final y = headerHeight + i * rowHeight;
-      // 左侧节次栏始终绘制分界线
       canvas.drawLine(Offset(0, y), Offset(labelWidth, y), linePaint);
-      // 右侧 7 列：如果该列当前分界线被跨节课程覆盖，则跳过不画
       for (var col = 0; col < 7; col++) {
         if (!coveredDividers.contains((col, i))) {
           final startX = labelWidth + col * columnWidth;
@@ -1434,9 +1693,10 @@ List<_CellValue> _activeValues(_TimetableData data, List<DateTime> dates) {
     final date = dates[schedule.weekday - 1];
     final week = DateKeys.semesterWeek(date, start, end);
     if (week == null ||
-        !DateKeys.parseWeekSet(schedule.weekSet,
-                totalWeeks: semester.totalWeeks)
-            .contains(week)) {
+        !DateKeys.parseWeekSetClamped(
+          schedule.weekSet,
+          totalWeeks: semester.totalWeeks,
+        ).contains(week)) {
       continue;
     }
     final excluded = (jsonDecode(schedule.excludedDates) as List<dynamic>)
@@ -1460,6 +1720,13 @@ bool _hasPeriodSpan(List<CoursePeriod> periods, CourseScheduleEntry schedule) {
   } on ArgumentError {
     return false;
   }
+}
+
+String? _effectiveRoom(CourseEntry course, CourseScheduleEntry schedule) {
+  final override = schedule.roomOverride?.trim();
+  if (override != null && override.isNotEmpty) return override;
+  final base = course.room?.trim();
+  return base == null || base.isEmpty ? null : base;
 }
 
 class _SemesterSettingsDraft {
@@ -1517,9 +1784,11 @@ class _EmptyTimetable extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.calendar_view_week_outlined, size: 64),
             const SizedBox(height: 16),
-            Text('先设置学期、周数和每天的节次时间',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              '先设置学期、周数和每天的节次时间',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onPressed,
@@ -1557,7 +1826,9 @@ bool _periodsValid(List<CoursePeriod> periods) {
   if (periods.isEmpty) return false;
   var previousEnd = -1;
   for (final period in periods) {
-    if (period.endMinutes <= period.startMinutes ||
+    if (period.startMinutes < 0 ||
+        period.endMinutes > 1440 ||
+        period.endMinutes <= period.startMinutes ||
         period.startMinutes < previousEnd) {
       return false;
     }
@@ -1601,8 +1872,15 @@ const _courseColors = <String>[
 ];
 
 Color _parseColor(String source) {
-  final hex = source.replaceFirst('#', '');
-  return Color(int.parse('FF$hex', radix: 16));
+  final hex = source.trim().replaceFirst('#', '');
+  if (hex.length == 6) {
+    final parsed = int.tryParse('FF$hex', radix: 16);
+    if (parsed != null) return Color(parsed);
+  } else if (hex.length == 8) {
+    final parsed = int.tryParse(hex, radix: 16);
+    if (parsed != null) return Color(parsed);
+  }
+  return const Color(0xFF4F46E5);
 }
 
 String _colorName(String value) => switch (value) {
