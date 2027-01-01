@@ -122,7 +122,7 @@ void main() {
   group('仓库层校验与打卡查询', () {
     test('非法提醒时间仍然会被仓库拒绝（UI 必须先拦）', () async {
       await expectLater(
-        MedicationRepository(database).createPlan(
+        () => MedicationRepository(database).createPlan(
           MedicationPlanDraft(
             name: '消炎药',
             startDate: DateTime(2026, 8, 1),

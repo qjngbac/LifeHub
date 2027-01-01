@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class DataHubLayout {
   const DataHubLayout({
@@ -26,6 +27,101 @@ class DataHubLayout {
         pinned: pinned ?? this.pinned,
         hidden: hidden ?? this.hidden,
       );
+}
+
+class DataHubPreset {
+  const DataHubPreset({
+    required this.id,
+    required this.title,
+    required this.description,
+    this.pinned = const <String>{},
+    this.hidden = const <String>{},
+    this.keepOnlyVisible,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final Set<String> pinned;
+  final Set<String> hidden;
+  final Set<String>? keepOnlyVisible;
+
+  static final presets = <DataHubPreset>[
+    DataHubPreset(
+      id: 'all',
+      title: tr('全量模式'),
+      description: tr('展示全部模块，完整体验所有功能'),
+    ),
+    DataHubPreset(
+      id: 'student',
+      title: tr('学生模式'),
+      description: tr('置顶课程表、任务、专注、复盘与阅读'),
+      pinned: {'courses', 'tasks', 'focus', 'reviews', 'reading', 'inbox'},
+      hidden: {
+        'household',
+        'credentials',
+        'lifecycle_guide',
+        'consumer_guide',
+        'drug_info',
+        'medication',
+      },
+    ),
+    DataHubPreset(
+      id: 'worker',
+      title: tr('上班族模式'),
+      description: tr('置顶任务、项目、晚间规划、财务与快递'),
+      pinned: {'tasks', 'projects', 'evening', 'finance', 'reviews', 'parcels'},
+      hidden: {'courses', 'lifecycle_guide', 'matches', 'entertainment'},
+    ),
+    DataHubPreset(
+      id: 'minimal',
+      title: tr('极简模式'),
+      description: tr('只保留核心高频入口，其余收起隐藏'),
+      pinned: {'evening', 'tasks', 'lists', 'habits', 'finance', 'library', 'reviews'},
+      keepOnlyVisible: {
+        'evening',
+        'tasks',
+        'lists',
+        'habits',
+        'finance',
+        'library',
+        'reviews',
+        'archive',
+      },
+    ),
+  ];
+
+  static DataHubPreset? byId(String? id) {
+    if (id == null) return null;
+    for (final preset in presets) {
+      if (preset.id == id) return preset;
+    }
+    return null;
+  }
+
+  DataHubLayout buildLayout(List<String> available) {
+    final availableSet = available.toSet();
+    final validPinned = pinned.where(availableSet.contains).toSet();
+    Set<String> validHidden;
+    if (keepOnlyVisible != null) {
+      final keep = keepOnlyVisible!.where(availableSet.contains).toSet();
+      validHidden = keep.isEmpty
+          ? const <String>{}
+          : availableSet.where((id) => !keep.contains(id)).toSet();
+    } else {
+      validHidden = hidden
+          .where((id) => availableSet.contains(id) && !validPinned.contains(id))
+          .toSet();
+    }
+    if (validHidden.length >= available.length) {
+      validHidden = const <String>{};
+    }
+    return DataHubLayout(
+      order: List<String>.of(available),
+      pinned: validPinned,
+      hidden: validHidden,
+    );
+  }
 }
 
 class DataHubPreferences {
@@ -70,6 +166,15 @@ class DataHubPreferences {
       hiddenKey,
       layout.order.where(layout.hidden.contains).toList(),
     );
+  }
+
+  Future<DataHubLayout> applyPreset(
+    DataHubPreset preset,
+    List<String> available,
+  ) async {
+    final layout = preset.buildLayout(available);
+    await saveLayout(layout);
+    return layout;
   }
 
   Future<void> reset() async {

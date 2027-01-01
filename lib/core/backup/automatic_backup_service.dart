@@ -1,5 +1,11 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:lifehub/core/backup/backup_service.dart';
 import 'package:lifehub/core/database/app_database.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum BackupFrequency { disabled, daily, weekly }
@@ -48,37 +54,116 @@ class AutomaticBackupService {
   Future<void> setRetention(int value) =>
       _preferences.setInt(retentionKey, value.clamp(1, 30));
 
-  Future<bool> runIfDue({DateTime? now}) async {
-    final timestamp = now ?? DateTime.now();
-    final lastText = _preferences.getString(lastRunKey);
-    final last = lastText == null ? null : DateTime.tryParse(lastText);
-    if (!AutomaticBackupPolicy.isDue(
-      frequency: frequency,
-      lastRun: last,
-      now: timestamp,
-    )) {
-      return false;
-    }
-    return runNow(now: timestamp);
-  }
+  Future<bool> runIfDue({DateTime? now}) =>
+      _run(now ?? DateTime.now(), onlyIfDue: true);
 
-  Future<bool> runNow({DateTime? now}) async {
-    final timestamp = now ?? DateTime.now();
+  Future<bool> runNow({DateTime? now}) =>
+      _run(now ?? DateTime.now(), onlyIfDue: false);
+
+  Future<bool> _run(DateTime timestamp, {required bool onlyIfDue}) async {
+    QueryExecutor? coordination;
+    var acquired = false;
     try {
-      final backup = BackupService(_database);
-      await backup.exportToFile();
-      final files = await backup.backupFiles();
-      for (final file in files.skip(retention)) {
-        await file.delete();
+      if (onlyIfDue) {
+        await _preferences.reload();
+        if (frequency == BackupFrequency.disabled) return false;
       }
-      await _preferences.setString(lastRunKey, timestamp.toIso8601String());
+      final directory = await BackupService.automaticBackupDirectory();
+      await directory.create(recursive: true);
+      coordination = NativeDatabase.createInBackground(
+        File(p.join(directory.path, 'backup_state.sqlite')),
+        enableMigrations: false,
+        setup: (database) => database.execute('PRAGMA busy_timeout = 30000'),
+      );
+      await coordination.ensureOpen(const _BackupStateSchema());
+      // Both Flutter isolates acquire this SQLite lock on independent connections.
+      await coordination.runCustom('BEGIN IMMEDIATE');
+      acquired = true;
+      await coordination.runCustom(
+        'CREATE TABLE IF NOT EXISTS backup_state '
+        '(id INTEGER PRIMARY KEY, last_run TEXT NOT NULL)',
+      );
+      await _preferences.reload();
+      final state = await coordination.runSelect(
+        'SELECT last_run FROM backup_state WHERE id = 1',
+        const [],
+      );
+      final lastText = state.isEmpty
+          ? _preferences.getString(lastRunKey)
+          : state.single['last_run'] as String;
+      if (onlyIfDue &&
+          !AutomaticBackupPolicy.isDue(
+            frequency: frequency,
+            lastRun: lastText == null ? null : DateTime.tryParse(lastText),
+            now: timestamp,
+          )) {
+        return false;
+      }
+
+      final backup = BackupService(_database);
+      var dataOnlyFallback = false;
+      try {
+        await backup.exportToFile(automatic: true);
+      } on FormatException {
+        await backup.exportToFile(
+          automatic: true,
+          includeAttachmentFiles: false,
+        );
+        dataOnlyFallback = true;
+      }
+      var retainedFilesNeedCleanup = false;
+      try {
+        final files = await backup.backupFiles(automaticOnly: true);
+        for (final file in files.skip(retention)) {
+          try {
+            await file.delete();
+          } on FileSystemException {
+            retainedFilesNeedCleanup = true;
+          }
+        }
+      } on FileSystemException {
+        retainedFilesNeedCleanup = true;
+      }
+      final lastRun = timestamp.toIso8601String();
+      await coordination.runCustom(
+        'INSERT OR REPLACE INTO backup_state (id, last_run) VALUES (1, ?)',
+        [lastRun],
+      );
+      await _preferences.setString(lastRunKey, lastRun);
       await _preferences.setString(lastResultKey, 'SUCCESS');
-      await _preferences.remove(failureReasonKey);
+      if (retainedFilesNeedCleanup) {
+        await _preferences.setString(failureReasonKey, '备份已保存，旧自动备份需清理');
+      } else if (dataOnlyFallback) {
+        await _preferences.setString(
+          failureReasonKey,
+          '部分附件缺失或不可用，已自动完成纯数据备份',
+        );
+      } else {
+        await _preferences.remove(failureReasonKey);
+      }
+      await coordination.runCustom('COMMIT');
       return true;
     } catch (error) {
-      await _preferences.setString(lastResultKey, 'FAILED');
-      await _preferences.setString(failureReasonKey, '$error');
+      if (acquired || coordination == null) {
+        await _preferences.setString(lastResultKey, 'FAILED');
+        await _preferences.setString(failureReasonKey, '$error');
+      } else {
+        // Another writer may be publishing successfully. Keep its status.
+        debugPrint('Automatic backup coordination unavailable: $error');
+      }
       return false;
+    } finally {
+      await coordination?.close();
     }
   }
+}
+
+class _BackupStateSchema implements QueryExecutorUser {
+  const _BackupStateSchema();
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  Future<void> beforeOpen(QueryExecutor executor, OpeningDetails details) async {}
 }

@@ -949,9 +949,8 @@ class AppDatabase extends _$AppDatabase {
         'CREATE INDEX IF NOT EXISTS idx_finance_account '
         'ON finance_entries(account_id, occurred_at)',
       );
-      await healMisclassifiedTransfers();
-      await healFoodSubcategories();
-      await healCampusAndRepaymentEntries();
+      // Historical finance self-healing helpers are no longer auto-run on open
+      // so user manual edits are never overwritten across restarts.
     },
   );
 

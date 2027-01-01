@@ -23,6 +23,14 @@ import 'package:lifehub/features/matches/data/match_repository.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/trip/data/trip_expense_repository.dart';
 import 'package:lifehub/features/trip/data/trip_repository.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+class _UnavailableAttachmentDirectory extends PathProviderPlatform {
+  @override
+  Future<String?> getApplicationSupportPath() async {
+    throw const FileSystemException('Attachment storage temporarily unavailable');
+  }
+}
 
 void main() {
   test('backup inspection rejects excessive record counts', () async {
@@ -909,6 +917,89 @@ void main() {
       mode: ImportMode.merge,
     );
     expect((await target.select(target.tasks).get()).single.title, '最新备份');
+  });
+
+  test('merge resolves mood and habit business keys and remaps links', () async {
+    final source = AppDatabase.forTesting(NativeDatabase.memory());
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(source.close);
+    addTearDown(target.close);
+
+    for (final database in [source, target]) {
+      final incoming = identical(database, source);
+      await database.into(database.habits).insert(
+        HabitsCompanion.insert(id: const Value('habit'), name: '散步'),
+      );
+      await database.into(database.habitLogs).insert(
+        HabitLogsCompanion.insert(
+          id: Value(incoming ? 'backup-habit-log' : 'local-habit-log'),
+          habitId: 'habit',
+          localDate: 20261201,
+          value: Value(incoming ? 3 : 1),
+          createdAt: const Value(1000),
+          updatedAt: Value(incoming ? 3000 : 2000),
+        ),
+      );
+      await database.into(database.moodLogs).insert(
+        MoodLogsCompanion.insert(
+          id: Value(incoming ? 'backup-mood' : 'local-mood'),
+          localDate: 20261201,
+          moodCode: 'CALM',
+          note: Value(incoming ? '较旧的备份' : '较新的本机记录'),
+          createdAt: const Value(1000),
+          updatedAt: Value(incoming ? 2000 : 3000),
+        ),
+      );
+    }
+    await source.into(source.entityLinks).insert(
+      EntityLinksCompanion.insert(
+        sourceType: 'MOOD',
+        sourceId: 'backup-mood',
+        targetType: 'HABIT_LOG',
+        targetId: 'backup-habit-log',
+      ),
+    );
+
+    final backup = await BackupService(source).exportJson();
+    await BackupService(target).importJson(backup, mode: ImportMode.merge);
+    await BackupService(target).importJson(backup, mode: ImportMode.merge);
+
+    final mood = await target.select(target.moodLogs).getSingle();
+    expect(mood.id, 'local-mood');
+    expect(mood.note, '较新的本机记录');
+    final habitLog = await target.select(target.habitLogs).getSingle();
+    expect(habitLog.id, 'local-habit-log');
+    expect(habitLog.value, 3);
+    final link = await target.select(target.entityLinks).getSingle();
+    expect((link.sourceId, link.targetId), ('local-mood', 'local-habit-log'));
+  });
+
+  test('replace remains committed when obsolete attachment cleanup fails',
+      () async {
+    final previousProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _UnavailableAttachmentDirectory();
+    addTearDown(() => PathProviderPlatform.instance = previousProvider);
+    final source = AppDatabase.forTesting(NativeDatabase.memory());
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(source.close);
+    addTearDown(target.close);
+    await TaskRepository(source).create(const TaskDraft(title: '恢复的数据'));
+    await target.into(target.attachments).insert(
+      AttachmentsCompanion.insert(
+        displayName: 'obsolete.txt',
+        storedPath: 'obsolete.txt',
+        byteSize: 1,
+        contentDigest: 'obsolete',
+      ),
+    );
+
+    final result = await BackupService(target).importJson(
+      await BackupService(source).exportJson(),
+    );
+
+    expect((await target.select(target.tasks).getSingle()).title, '恢复的数据');
+    expect(await target.select(target.attachments).get(), isEmpty);
+    expect(result.attachmentCleanupFailed, isTrue);
   });
 
   test('V1.2-V1.5 records and attachment bytes round trip', () async {

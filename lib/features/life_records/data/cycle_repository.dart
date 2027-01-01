@@ -68,6 +68,31 @@ class CycleRepository {
     return get(id);
   }
 
+  Future<List<CycleRecordEntry>> forRange(
+    String relationshipId,
+    DateTime start,
+    DateTime end,
+  ) {
+    final first = DateKeys.toLocalDateKey(start);
+    final last = DateKeys.toLocalDateKey(end);
+    final query = _database.select(_database.cycleRecords)
+      ..where((row) =>
+          row.relationshipId.equals(relationshipId) &
+          row.startDate.isSmallerOrEqualValue(last) &
+          (row.endDate.isNull() | row.endDate.isBiggerOrEqualValue(first)) &
+          row.deletedAt.isNull())
+      ..orderBy([(row) => OrderingTerm(expression: row.startDate)]);
+    return query.get();
+  }
+
+  Future<List<CycleRecordEntry>> listForRelationship(String relationshipId) {
+    final query = _database.select(_database.cycleRecords)
+      ..where((row) =>
+          row.relationshipId.equals(relationshipId) & row.deletedAt.isNull())
+      ..orderBy([(row) => OrderingTerm(expression: row.startDate, mode: OrderingMode.desc)]);
+    return query.get();
+  }
+
   Future<List<CycleRecordEntry>> forMonth(
     String relationshipId,
     DateTime month,
@@ -87,8 +112,9 @@ class CycleRepository {
 
   bool containsDate(CycleRecordEntry record, DateTime date) {
     final key = DateKeys.toLocalDateKey(date);
-    return key >= record.startDate &&
-        (record.endDate == null || key <= record.endDate!);
+    if (key < record.startDate) return false;
+    if (record.endDate != null) return key <= record.endDate!;
+    return key == record.startDate;
   }
 
   Future<void> delete(String id) async {

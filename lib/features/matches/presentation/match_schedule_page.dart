@@ -18,6 +18,7 @@ import 'package:lifehub/features/matches/data/match_repository.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/presentation/match_dialogs.dart';
 import 'package:lifehub/features/matches/presentation/match_import_preview_page.dart';
+import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 class MatchSchedulePage extends ConsumerStatefulWidget {
@@ -41,7 +42,10 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
 
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = MatchRepository(ref.read(databaseProvider));
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasActiveSearchOrFilter = query.isNotEmpty || filters.isActive;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -50,14 +54,14 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
           IconButton(
             tooltip: tr('搜索比赛'),
             visualDensity: VisualDensity.compact,
+            color: query.isNotEmpty ? colorScheme.primary : null,
             icon: const Icon(Icons.search),
             onPressed: _search,
           ),
           IconButton(
             tooltip: tr('筛选比赛'),
             visualDensity: VisualDensity.compact,
-            color:
-                filters.isActive ? Theme.of(context).colorScheme.primary : null,
+            color: filters.isActive ? colorScheme.primary : null,
             icon: const Icon(Icons.filter_alt_outlined),
             onPressed: _filter,
           ),
@@ -100,26 +104,50 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
       ),
       body: Column(
         children: [
-          SegmentedButton<int>(
-            segments: [
-              ButtonSegment(value: 0, label: Text(tr('即将开始'))),
-              ButtonSegment(value: 1, label: Text(tr('待补结果'))),
-              ButtonSegment(value: 2, label: Text(tr('赛事档案'))),
-            ],
-            selected: {tab},
-            onSelectionChanged: (value) => setState(() => tab = value.single),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 0, label: Text(tr('即将开始'))),
+                  ButtonSegment(value: 1, label: Text(tr('待补结果'))),
+                  ButtonSegment(value: 2, label: Text(tr('赛事档案'))),
+                ],
+                selected: {tab},
+                onSelectionChanged: (value) =>
+                    setState(() => tab = value.single),
+              ),
+            ),
           ),
-          const SizedBox(height: 8),
+          if (hasActiveSearchOrFilter) _buildActiveFilterBar(colorScheme),
           Expanded(
             child: FutureBuilder<List<MatchRecordEntry>>(
-              key: ValueKey('$revision:$tab:$query:$filters'),
+              key: ValueKey('$revision:$globalRefresh:$tab:$query:$filters'),
               future: _load(repository),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(tr('加载比赛失败：{0}', [snapshot.error])),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 40,
+                            color: colorScheme.error,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(tr('加载比赛失败：{0}', [snapshot.error])),
+                          const SizedBox(height: 12),
+                          FilledButton.tonal(
+                            onPressed: () => setState(() => revision++),
+                            child: Text(tr('重新加载')),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -128,12 +156,32 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
                 }
                 final rows = snapshot.data!;
                 if (rows.isEmpty) {
-                  return Center(
-                    child: Text(
-                      query.isEmpty && !filters.isActive
-                          ? _emptyText(tab)
-                          : tr('没有找到符合条件的比赛'),
-                    ),
+                  if (hasActiveSearchOrFilter) {
+                    return ActionableEmptyState(
+                      icon: Icons.filter_alt_off_outlined,
+                      title: tr('没有找到符合条件的比赛'),
+                      message: tr('试试调整关键词，或清空当前筛选条件查看全部赛程。'),
+                      actionLabel: tr('清空筛选'),
+                      onAction: () => setState(() {
+                        query = '';
+                        filters = const _MatchFilters();
+                      }),
+                    );
+                  }
+                  return ActionableEmptyState(
+                    icon: switch (tab) {
+                      1 => Icons.scoreboard_outlined,
+                      2 => Icons.emoji_events_outlined,
+                      _ => Icons.sports_soccer_outlined,
+                    },
+                    title: _emptyText(tab),
+                    message: switch (tab) {
+                      1 => tr('已开赛的比赛会自动归入这里，赛后可一键补录比分与战报。'),
+                      2 => tr('已完赛或已取消的比赛会按年份、运动类型和赛事自动归档。'),
+                      _ => tr('支持手动添加、粘贴文本，或直接导入雷速体育等赛程截图，开赛前自动提醒。'),
+                    },
+                    actionLabel: tab == 1 ? null : tr('添加或导入比赛'),
+                    onAction: tab == 1 ? null : () => _add(repository),
                   );
                 }
                 if (tab == 2) {
@@ -144,9 +192,9 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
                   );
                 }
                 return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
                   itemCount: rows.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 2),
                   itemBuilder: (context, index) {
                     final row = rows[index];
                     return _MatchCard(
@@ -158,6 +206,121 @@ class _MatchSchedulePageState extends ConsumerState<MatchSchedulePage> {
                 );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveFilterBar(ColorScheme colorScheme) {
+    final chips = <Widget>[
+      if (query.isNotEmpty)
+        InputChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(tr('搜索：{0}', [query]), style: const TextStyle(fontSize: 12)),
+          onDeleted: () => setState(() => query = ''),
+        ),
+      if (filters.sportType != null)
+        InputChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(filters.sportType!, style: const TextStyle(fontSize: 12)),
+          onDeleted: () => setState(
+            () => filters = _MatchFilters(
+              competition: filters.competition,
+              dateRange: filters.dateRange,
+              year: filters.year,
+              status: filters.status,
+            ),
+          ),
+        ),
+      if (filters.competition != null)
+        InputChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(
+            filters.competition!,
+            style: const TextStyle(fontSize: 12),
+          ),
+          onDeleted: () => setState(
+            () => filters = _MatchFilters(
+              sportType: filters.sportType,
+              dateRange: filters.dateRange,
+              year: filters.year,
+              status: filters.status,
+            ),
+          ),
+        ),
+      if (filters.dateRange != null)
+        InputChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(
+            '${DateFormat('M/d').format(filters.dateRange!.start)}–${DateFormat('M/d').format(filters.dateRange!.end)}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          onDeleted: () => setState(
+            () => filters = _MatchFilters(
+              sportType: filters.sportType,
+              competition: filters.competition,
+              year: filters.year,
+              status: filters.status,
+            ),
+          ),
+        ),
+      if (filters.year != null)
+        InputChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(tr('{0}年', [filters.year]), style: const TextStyle(fontSize: 12)),
+          onDeleted: () => setState(
+            () => filters = _MatchFilters(
+              sportType: filters.sportType,
+              competition: filters.competition,
+              dateRange: filters.dateRange,
+              status: filters.status,
+            ),
+          ),
+        ),
+      if (filters.status != null)
+        InputChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(
+            filters.status == MatchStatuses.finished ? tr('已结束') : tr('已取消'),
+            style: const TextStyle(fontSize: 12),
+          ),
+          onDeleted: () => setState(
+            () => filters = _MatchFilters(
+              sportType: filters.sportType,
+              competition: filters.competition,
+              dateRange: filters.dateRange,
+              year: filters.year,
+            ),
+          ),
+        ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 12, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final chip in chips) ...[chip, const SizedBox(width: 6)],
+                ],
+              ),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              foregroundColor: colorScheme.primary,
+            ),
+            onPressed: () => setState(() {
+              query = '';
+              filters = const _MatchFilters();
+            }),
+            child: Text(tr('清空'), style: TextStyle(fontSize: 12)),
           ),
         ],
       ),
@@ -785,13 +948,20 @@ class _MatchCard extends StatelessWidget {
       matchTimeText = '$dateStr$timeStr';
     }
 
+    final isDark = theme.brightness == Brightness.dark;
+    final sportAccent = _sportAccent(row.sportType, isDark, colorScheme);
+    final aWon = hasScore && row.scoreA! > row.scoreB!;
+    final bWon = hasScore && row.scoreB! > row.scoreA!;
+
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          color: isPostponed
+              ? colorScheme.error.withValues(alpha: 0.45)
+              : colorScheme.outlineVariant.withValues(alpha: isDark ? 0.42 : 0.6),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -803,17 +973,17 @@ class _MatchCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withValues(alpha: 0.4),
-                  shape: BoxShape.circle,
+                  color: sportAccent.withValues(alpha: isDark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   _sportIcon(row.sportType),
-                  size: 22,
-                  color: colorScheme.primary,
+                  size: 21,
+                  color: sportAccent,
                 ),
               ),
               const SizedBox(width: 12),
@@ -822,17 +992,31 @@ class _MatchCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
                           child: Wrap(
                             spacing: 6,
-                            runSpacing: 3,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text(
-                                row.competition,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colorScheme.onSurfaceVariant,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: sportAccent.withValues(
+                                    alpha: isDark ? 0.18 : 0.11,
+                                  ),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  row.competition,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: sportAccent,
+                                  ),
                                 ),
                               ),
                               if (row.stageOrRound?.trim().isNotEmpty == true)
@@ -864,12 +1048,13 @@ class _MatchCard extends StatelessWidget {
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -878,7 +1063,10 @@ class _MatchCard extends StatelessWidget {
                             row.participantA,
                             textAlign: TextAlign.right,
                             style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
+                              fontWeight: aWon ? FontWeight.w800 : FontWeight.w600,
+                              color: isFinished && bWon
+                                  ? colorScheme.onSurfaceVariant
+                                  : colorScheme.onSurface,
                               height: 1.2,
                             ),
                             maxLines: 2,
@@ -886,8 +1074,22 @@ class _MatchCard extends StatelessWidget {
                           ),
                         ),
                         Container(
-                          constraints: const BoxConstraints(minWidth: 64),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          constraints: const BoxConstraints(minWidth: 66),
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: hasScore
+                                ? sportAccent.withValues(
+                                    alpha: isDark ? 0.16 : 0.1,
+                                  )
+                                : colorScheme.surfaceContainerHighest.withValues(
+                                    alpha: 0.55,
+                                  ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -895,32 +1097,35 @@ class _MatchCard extends StatelessWidget {
                                 Text(
                                   '${row.scoreA} : ${row.scoreB}',
                                   textAlign: TextAlign.center,
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
                                     color: isFinished
-                                        ? colorScheme.primary
+                                        ? sportAccent
                                         : colorScheme.onSurface,
-                                    letterSpacing: 2,
+                                    letterSpacing: 1.5,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 )
                               else if (isFinished || isPendingResult)
                                 Text(
                                   '- : -',
                                   textAlign: TextAlign.center,
-                                  style: theme.textTheme.titleLarge?.copyWith(
+                                  style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.outline,
-                                    letterSpacing: 2,
+                                    letterSpacing: 1.5,
                                   ),
                                 )
                               else
                                 Text(
                                   'VS',
                                   textAlign: TextAlign.center,
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: colorScheme.outlineVariant,
-                                    letterSpacing: 2,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: colorScheme.onSurfaceVariant,
+                                    letterSpacing: 1.8,
                                   ),
                                 ),
                               if (row.scoreDetail != null &&
@@ -941,7 +1146,10 @@ class _MatchCard extends StatelessWidget {
                             row.participantB,
                             textAlign: TextAlign.left,
                             style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
+                              fontWeight: bWon ? FontWeight.w800 : FontWeight.w600,
+                              color: isFinished && aWon
+                                  ? colorScheme.onSurfaceVariant
+                                  : colorScheme.onSurface,
                               height: 1.2,
                             ),
                             maxLines: 2,
@@ -1013,6 +1221,18 @@ class _MatchCard extends StatelessWidget {
       ),
     );
   }
+
+  Color _sportAccent(String sport, bool isDark, ColorScheme colorScheme) =>
+      switch (sport) {
+        '足球' => isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+        '篮球' => isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C),
+        '网球' => isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+        '电竞' => isDark ? const Color(0xFFA78BFA) : const Color(0xFF6D28D9),
+        '排球' => isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+        '羽毛球' => isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0D9488),
+        '乒乓球' => isDark ? const Color(0xFFF472B6) : const Color(0xFFDB2777),
+        _ => colorScheme.primary,
+      };
 
   IconData _sportIcon(String sport) => switch (sport) {
     '足球' => Icons.sports_soccer,
@@ -1111,14 +1331,18 @@ class _ArchiveList extends StatelessWidget {
                     Icon(Icons.query_stats,
                         size: 18, color: colorScheme.primary),
                     const SizedBox(width: 6),
-                    Text(
-                      tr('“{0}” 战绩看板', [query!.trim()]),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
+                    Expanded(
+                      child: Text(
+                        tr('“{0}” 战绩看板', [query!.trim()]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text(
                       tr('胜率 {0}%', [winRate]),
                       style: theme.textTheme.labelMedium?.copyWith(
@@ -1128,9 +1352,10 @@ class _ArchiveList extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
                   children: [
                     Text(
                       tr('总场次：{0} 场', [matches]),
@@ -1247,7 +1472,23 @@ class _SearchMatchDialogState extends State<_SearchMatchDialog> {
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: InputDecoration(hintText: tr('赛事、球队或选手')),
+        textInputAction: TextInputAction.search,
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (value) => Navigator.pop(context, value),
+        decoration: InputDecoration(
+          hintText: tr('赛事、球队或选手'),
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: _controller.text.isNotEmpty
+              ? IconButton(
+                  tooltip: tr('清空'),
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: () {
+                    _controller.clear();
+                    setState(() {});
+                  },
+                )
+              : null,
+        ),
       ),
       actions: [
         TextButton(

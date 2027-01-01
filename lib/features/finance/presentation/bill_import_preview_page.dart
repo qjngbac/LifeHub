@@ -98,7 +98,7 @@ class _BillImportPreviewPageState
               tr('成功导入 {0} 笔流水！\n', [result.importedCount]) +
               tr('总支出：¥{0}\n', [(result.totalExpenseMinor / 100).toStringAsFixed(2)]) +
               tr('总收入/提现：¥{0}\n', [(result.totalIncomeMinor / 100).toStringAsFixed(2)]) +
-              tr('已自动防重跳过 {0} 笔流水。', [result.skippedCount]),
+              tr('共跳过 {0} 笔流水。', [result.skippedCount]),
             ),
             actions: [
               FilledButton(

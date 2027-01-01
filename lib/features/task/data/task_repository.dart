@@ -85,9 +85,11 @@ class TaskRepository {
     return get(id);
   }
 
-  Future<TaskEntry> get(String id) async {
+  Future<TaskEntry> get(String id, {bool includeDeleted = true}) async {
     final task = await (_database.select(_database.tasks)
-          ..where((row) => row.id.equals(id)))
+          ..where((row) => includeDeleted
+              ? row.id.equals(id)
+              : row.id.equals(id) & row.deletedAt.isNull()))
         .getSingleOrNull();
     if (task == null) {
       throw StateError('Task not found: $id');
@@ -110,7 +112,7 @@ class TaskRepository {
   }
 
   Future<TaskEntry> update(String id, TaskDraft draft) async {
-    final current = await get(id);
+    final current = await get(id, includeDeleted: false);
     final title = draft.title.trim();
     if (title.isEmpty) throw ArgumentError.value(draft.title, 'title');
     if (draft.priority < 0 || draft.priority > 4) {
@@ -212,6 +214,9 @@ class TaskRepository {
     }
     await _database.transaction(() async {
       final current = await get(id);
+      if (current.deletedAt != null) {
+        throw StateError('Task is deleted: $id');
+      }
       _validateTransition(current.status, status);
       if (current.status == status) return;
       final nowMillis = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
@@ -298,7 +303,7 @@ class TaskRepository {
   }
 
   Future<TaskEntry> postponeTask(String id, DateTime newDue) async {
-    final current = await get(id);
+    final current = await get(id, includeDeleted: false);
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     await _database.transaction(() async {
       await (_database.update(_database.tasks)
@@ -314,7 +319,7 @@ class TaskRepository {
   }
 
   Future<void> _archivePromotingChildren(String id) async {
-    final current = await get(id);
+    final current = await get(id, includeDeleted: false);
     _validateTransition(current.status, TaskStatus.archived);
     if (current.status == TaskStatus.archived) return;
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -433,12 +438,19 @@ class TaskRepository {
     }
     final source =
         DateTime.fromMillisecondsSinceEpoch(sourceMillis, isUtc: true);
-    final occurrences = Recurrence.expandStarts(
-      sourceStart: source,
-      rule: current.repeatRule,
-      windowStart: source.add(const Duration(milliseconds: 1)),
-      windowEnd: source.add(const Duration(days: 3660)),
-    );
+    final List<DateTime> occurrences;
+    try {
+      occurrences = Recurrence.expandStarts(
+        sourceStart: source,
+        rule: current.repeatRule,
+        windowStart: source.add(const Duration(milliseconds: 1)),
+        windowEnd: source.add(const Duration(days: 3660)),
+      );
+    } on FormatException {
+      return;
+    } on StateError {
+      return;
+    }
     if (occurrences.isEmpty) return;
     final next = occurrences.first;
     final delta = next.difference(source);
@@ -465,9 +477,14 @@ class TaskRepository {
           ),
         );
     metadata[nextKey] = nextId;
+    final nowMillis = DateTime.now().toUtc().millisecondsSinceEpoch;
     await (_database.update(_database.tasks)
           ..where((row) => row.id.equals(current.id)))
-        .write(TasksCompanion(metadata: Value(jsonEncode(metadata))));
+        .write(TasksCompanion.custom(
+      metadata: Variable(jsonEncode(metadata)),
+      updatedAt: Variable(nowMillis),
+      version: _database.tasks.version + const Variable(1),
+    ));
     await _log(nextId, 'CREATE');
   }
 

@@ -212,7 +212,7 @@ void main() {
   );
 
   test(
-    'background database connections heal a reward only once on open',
+    'background database connections do not auto-heal on open and explicit heal runs once',
     () async {
       final file = await _databaseFile();
       final source = AppDatabase.forTesting(NativeDatabase(file));
@@ -238,6 +238,20 @@ void main() {
       );
       addTearDown(first.close);
       addTearDown(second.close);
+      final beforeHeal = await Future.wait([
+        first.select(first.financeEntries).get(),
+        second.select(second.financeEntries).get(),
+      ]);
+      expect(
+        beforeHeal.every(
+          (rows) => rows.single.direction == FinanceDirection.transfer,
+        ),
+        isTrue,
+      );
+      await Future.wait([
+        first.healMisclassifiedTransfers(),
+        second.healMisclassifiedTransfers(),
+      ]);
       final entries = await Future.wait([
         first.select(first.financeEntries).get(),
         second.select(second.financeEntries).get(),

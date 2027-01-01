@@ -21,12 +21,12 @@ import 'package:lifehub/features/life_records/presentation/mood_calendar_page.da
 import 'package:lifehub/features/life_records/presentation/relationship_space_page.dart';
 import 'package:lifehub/features/list/presentation/lists_page.dart';
 import 'package:lifehub/features/location/presentation/locations_page.dart';
-import 'package:lifehub/features/medication/presentation/medication_page.dart';
-import 'package:lifehub/features/media/presentation/media_home_page.dart';
 import 'package:lifehub/features/matches/presentation/match_schedule_page.dart';
+import 'package:lifehub/features/media/presentation/media_home_page.dart';
+import 'package:lifehub/features/medication/presentation/medication_page.dart';
 import 'package:lifehub/features/parcel/presentation/parcels_page.dart';
-import 'package:lifehub/features/reading/presentation/reading_page.dart';
 import 'package:lifehub/features/project/presentation/projects_page.dart';
+import 'package:lifehub/features/reading/presentation/reading_page.dart';
 import 'package:lifehub/features/relations/presentation/relation_center_page.dart';
 import 'package:lifehub/features/review/presentation/reviews_page.dart';
 import 'package:lifehub/features/search/presentation/search_page.dart';
@@ -35,6 +35,9 @@ import 'package:lifehub/features/trip/presentation/trips_page.dart';
 import 'package:lifehub/features/weather/presentation/weather_locations_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
+
+List<String> get kDataHubModuleIds =>
+    _modules.map((module) => module.id).toList(growable: false);
 
 class DataHubPage extends StatefulWidget {
   const DataHubPage({super.key});
@@ -46,6 +49,7 @@ class _DataHubPageState extends State<DataHubPage> {
   DataHubLayout layout =
       DataHubLayout(order: _modules.map((value) => value.id).toList());
   Set<String> lowFrequencySuggestions = const {};
+  List<String> _recentModuleIds = const [];
 
   @override
   void initState() {
@@ -58,19 +62,20 @@ class _DataHubPageState extends State<DataHubPage> {
 
   Future<void> _load() async {
     final store = await _store();
-    final value =
-        store.loadLayout(_modules.map((module) => module.id).toList());
-    final tracker = ModuleUsageTracker(await SharedPreferences.getInstance());
     final ids = _modules.map((module) => module.id).toList();
+    final value = store.loadLayout(ids);
+    final tracker = ModuleUsageTracker(await SharedPreferences.getInstance());
     await tracker.observeModules(ids);
     final suggestions = tracker.lowFrequencySuggestions(
       ids,
       pinned: value.pinned,
     );
+    final recent = tracker.recentModules(value.visibleOrder, limit: 4);
     if (mounted) {
       setState(() {
         layout = value;
         lowFrequencySuggestions = suggestions;
+        _recentModuleIds = recent;
       });
     }
   }
@@ -78,6 +83,12 @@ class _DataHubPageState extends State<DataHubPage> {
   @override
   Widget build(BuildContext context) {
     final modules = [for (final id in layout.visibleOrder) _byId(id)];
+    final recentModules = [
+      for (final id in _recentModuleIds)
+        if (!layout.hidden.contains(id)) _byId(id),
+    ];
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('数据')),
@@ -93,46 +104,103 @@ class _DataHubPageState extends State<DataHubPage> {
         ],
       ),
       body: DecoratedBox(
-        decoration: const BoxDecoration(
-            gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFAF7FF), Color(0xFFF2F7FF)])),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? const [
+                    Color(0xFF17131F),
+                    Color(0xFF211A31),
+                    Color(0xFF14242B),
+                  ]
+                : const [Color(0xFFFAF7FF), Color(0xFFF2F7FF)],
+          ),
+        ),
         child: modules.isEmpty
             ? Center(
                 child: FilledButton.icon(
                     onPressed: _manage,
                     icon: const Icon(Icons.tune),
                     label: Text(tr('恢复或显示模块'))))
-            : LayoutBuilder(builder: (context, constraints) {
-                final textScale =
-                    MediaQuery.textScalerOf(context).scale(1).clamp(1, 2);
-                // Two columns remain useful on phones, but accessibility text
-                // wraps module subtitles aggressively. Grow rows instead of
-                // clipping labels or silently switching the user's layout.
-                final cardHeight = (164 + ((textScale - 1) * 110)).toDouble();
-                return GridView.builder(
-                  padding: const EdgeInsets.all(14),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    mainAxisExtent: cardHeight,
+            : Column(
+                children: [
+                  if (recentModules.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 2),
+                      child: SizedBox(
+                        height: 44,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          itemCount: recentModules.length + 1,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Center(
+                                child: Text(
+                                  tr('最近'),
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              );
+                            }
+                            final module = recentModules[index - 1];
+                            return Center(
+                              child: ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                avatar: Icon(module.icon, size: 16),
+                                label: Text(module.title),
+                                onPressed: () => _openModule(module),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      final textScale = MediaQuery.textScalerOf(context)
+                          .scale(1)
+                          .clamp(1, 2);
+                      // Two columns remain useful on phones, but accessibility text
+                      // wraps module subtitles aggressively. Grow rows instead of
+                      // clipping labels or silently switching the user's layout.
+                      final cardHeight =
+                          (168 + ((textScale - 1) * 116)).toDouble();
+                      return GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: cardHeight,
+                        ),
+                        itemCount: modules.length,
+                        itemBuilder: (context, index) => _HubCard(
+                          module: modules[index],
+                          pinned: layout.pinned.contains(modules[index].id),
+                          onTap: () => _openModule(modules[index]),
+                        ),
+                      );
+                    }),
                   ),
-                  itemCount: modules.length,
-                  itemBuilder: (context, index) => _HubCard(
-                    module: modules[index],
-                    pinned: layout.pinned.contains(modules[index].id),
-                    onTap: () => _openModule(modules[index]),
-                  ),
-                );
-              }),
+                ],
+              ),
       ),
     );
   }
 
   Future<void> _manage() async {
     var draft = layout;
+    var draftSuggestions = lowFrequencySuggestions;
+    var resetRequested = false;
+    String? activePresetId;
+    final allIds = _modules.map((v) => v.id).toList();
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isDismissible: false,
@@ -150,6 +218,44 @@ class _DataHubPageState extends State<DataHubPage> {
                       trailing: TextButton(
                           onPressed: () => Navigator.pop(context, true),
                           child: Text(tr('完成')))),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('场景预设（点完成后生效）'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final preset in DataHubPreset.presets)
+                              ChoiceChip(
+                                showCheckmark: false,
+                                visualDensity: VisualDensity.compact,
+                                label: Text(preset.title),
+                                selected: activePresetId == preset.id,
+                                onSelected: (_) => setSheetState(() {
+                                  activePresetId = preset.id;
+                                  resetRequested = false;
+                                  draft = preset.buildLayout(allIds);
+                                }),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                   Expanded(
                       child: ReorderableListView.builder(
                     itemCount: draft.order.length,
@@ -157,18 +263,23 @@ class _DataHubPageState extends State<DataHubPage> {
                       final order = [...draft.order];
                       final id = order.removeAt(oldIndex);
                       order.insert(newIndex, id);
+                      activePresetId = null;
                       draft = draft.copyWith(order: order);
                     }),
                     itemBuilder: (context, index) {
                       final module = _byId(draft.order[index]);
                       final hidden = draft.hidden.contains(module.id);
                       final pinned = draft.pinned.contains(module.id);
-                      final suggested =
-                          lowFrequencySuggestions.contains(module.id);
+                      final suggested = draftSuggestions.contains(module.id);
                       return ListTile(
                         key: ValueKey(module.id),
+                        dense: true,
                         leading: Icon(module.icon),
-                        title: Text(module.title),
+                        title: Text(
+                          module.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Text(
                             hidden
                                 ? tr('已隐藏')
@@ -182,10 +293,18 @@ class _DataHubPageState extends State<DataHubPage> {
                         trailing:
                             Row(mainAxisSize: MainAxisSize.min, children: [
                           IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
                               tooltip: pinned ? tr('取消固定') : tr('固定'),
-                              icon: Icon(pinned
-                                  ? Icons.push_pin
-                                  : Icons.push_pin_outlined),
+                              icon: Icon(
+                                pinned
+                                    ? Icons.push_pin
+                                    : Icons.push_pin_outlined,
+                                size: 20,
+                              ),
                               onPressed: hidden
                                   ? null
                                   : () => setSheetState(() {
@@ -193,13 +312,22 @@ class _DataHubPageState extends State<DataHubPage> {
                                         pinned
                                             ? values.remove(module.id)
                                             : values.add(module.id);
+                                        activePresetId = null;
                                         draft = draft.copyWith(pinned: values);
                                       })),
                           IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
                               tooltip: hidden ? tr('显示') : tr('隐藏'),
-                              icon: Icon(hidden
-                                  ? Icons.visibility_off
-                                  : Icons.visibility),
+                              icon: Icon(
+                                hidden
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                                size: 20,
+                              ),
                               onPressed: () => setSheetState(() {
                                     final values = {...draft.hidden};
                                     if (hidden) {
@@ -210,46 +338,71 @@ class _DataHubPageState extends State<DataHubPage> {
                                         1) {
                                       values.add(module.id);
                                     }
+                                    activePresetId = null;
                                     draft = draft.copyWith(hidden: values);
                                   })),
-                          const Icon(Icons.drag_handle),
+                          const Icon(Icons.drag_handle, size: 20),
                         ]),
                       );
                     },
                   )),
-                  Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextButton.icon(
-                            onPressed: () async {
-                              final preferences =
-                                  await SharedPreferences.getInstance();
-                              await DataHubPreferences(preferences).reset();
-                              await ModuleUsageTracker(preferences).reset();
-                              setSheetState(() {
-                                draft = DataHubLayout(
-                                  order: _modules.map((v) => v.id).toList(),
-                                );
-                                lowFrequencySuggestions = const {};
-                              });
-                            },
-                            icon: const Icon(Icons.restore),
-                            label: Text(tr('恢复默认'))),
-                        TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: Text(tr('取消'))),
-                      ]),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextButton.icon(
+                              onPressed: () {
+                                setSheetState(() {
+                                  resetRequested = true;
+                                  activePresetId = null;
+                                  draft = DataHubLayout(
+                                    order: allIds,
+                                  );
+                                  draftSuggestions = const {};
+                                });
+                              },
+                              icon: const Icon(Icons.restore),
+                              label: Text(tr('恢复默认'))),
+                          TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: Text(tr('取消'))),
+                        ]),
+                  ),
                 ]),
               ))),
     );
     if (saved != true) return;
-    await (await _store()).saveLayout(draft);
-    if (mounted) setState(() => layout = draft);
+    final preferences = await SharedPreferences.getInstance();
+    if (resetRequested) {
+      await DataHubPreferences(preferences).reset();
+      await ModuleUsageTracker(preferences).reset();
+    }
+    await DataHubPreferences(preferences).saveLayout(draft);
+    final recent = ModuleUsageTracker(preferences)
+        .recentModules(draft.visibleOrder, limit: 4);
+    if (mounted) {
+      setState(() {
+        layout = draft;
+        lowFrequencySuggestions = draftSuggestions;
+        _recentModuleIds = recent;
+      });
+    }
   }
 
   Future<void> _openModule(_HubModule module) async {
     final preferences = await SharedPreferences.getInstance();
-    await ModuleUsageTracker(preferences).recordOpen(module.id);
+    final tracker = ModuleUsageTracker(preferences);
+    await tracker.recordOpen(module.id);
+    if (mounted) {
+      setState(() {
+        _recentModuleIds =
+            tracker.recentModules(layout.visibleOrder, limit: 4);
+      });
+    }
     if (!mounted) return;
     await Navigator.push(
       context,
@@ -272,32 +425,67 @@ class _HubCard extends StatelessWidget {
   final bool pinned;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final hsl = HSLColor.fromColor(module.accent);
+    final avatarBg = isDark
+        ? hsl
+            .withSaturation((hsl.saturation * 0.6).clamp(0.25, 0.55))
+            .withLightness(0.24)
+            .toColor()
+        : module.accent;
+    final avatarFg = isDark
+        ? hsl
+            .withSaturation((hsl.saturation * 0.85).clamp(0.45, 0.85))
+            .withLightness(0.84)
+            .toColor()
+        : const Color(0xFF514675);
+    return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-          onTap: onTap,
-          child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      CircleAvatar(
-                          backgroundColor: module.accent,
-                          foregroundColor: const Color(0xFF514675),
-                          child: Icon(module.icon)),
-                      const Spacer(),
-                      if (pinned) const Icon(Icons.push_pin, size: 18)
-                    ]),
-                    const Spacer(),
-                    Text(module.title,
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(module.subtitle,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ]))));
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                CircleAvatar(
+                  backgroundColor: avatarBg,
+                  foregroundColor: avatarFg,
+                  child: Icon(module.icon),
+                ),
+                const Spacer(),
+                if (pinned)
+                  Icon(
+                    Icons.push_pin,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+              ]),
+              const Spacer(),
+              Text(
+                module.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                module.subtitle,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _HubModule {

@@ -108,7 +108,7 @@ class MatchDraft {
     final issues = <MatchImportIssue>[];
     void requiredText(String? value, String code, String label) {
       if (value == null || value.trim().isEmpty) {
-        issues.add(MatchImportIssue(code: code, message: '$label不能为空。'));
+        issues.add(MatchImportIssue(code: code, message: tr('{0}不能为空。', [label])));
       }
     }
 

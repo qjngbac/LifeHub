@@ -15,6 +15,17 @@ extension FirstAidRiskUi on FirstAidRisk {
         FirstAidRisk.high => const Color(0xFFE86A17),
         FirstAidRisk.routine => const Color(0xFF2E7D5B),
       };
+
+  Color colorFor(Brightness brightness) {
+    if (brightness == Brightness.dark) {
+      return switch (this) {
+        FirstAidRisk.emergency => const Color(0xFFFF7B72),
+        FirstAidRisk.high => const Color(0xFFFFB454),
+        FirstAidRisk.routine => const Color(0xFF56D39A),
+      };
+    }
+    return color;
+  }
 }
 
 class FirstAidSource {

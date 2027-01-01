@@ -42,7 +42,8 @@ class _FoodGuideViewState extends State<FoodGuideView> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: SizedBox(
-            height: 40,
+            height: (40.0 * MediaQuery.textScalerOf(context).scale(1.0))
+                .clamp(40.0, 56.0),
             child: ListView.separated(
               key: const PageStorageKey('food_guide_filter_chips'),
               scrollDirection: Axis.horizontal,
@@ -131,13 +132,15 @@ class _FoodGuideViewState extends State<FoodGuideView> {
                     _selectedCategory == topic.category) ...[
                   _SectionHeader(
                     title: topic.title,
-                    subtitle: topic.category == '主食谷薯'
-                        ? tr('全谷杂粮、升糖指数GI控制与健康主食搭配')
-                        : topic.category == '优质蛋白质'
-                            ? tr('肉蛋奶水产、优质蛋白摄入与痛风嘌呤安全')
-                            : topic.category == '食用油脂'
-                                ? tr('烹饪用油烟点、脂肪酸比例与健康用油指南')
-                                : tr('食材安全存储、食品添加剂与膳食指南'),
+                    subtitle: switch (topic.category) {
+                      '主食谷薯' => tr('全谷杂粮、升糖指数GI控制与健康主食搭配'),
+                      '优质蛋白质' => tr('肉蛋奶水产、优质蛋白摄入与痛风嘌呤安全'),
+                      '坚果油脂' => tr('原味坚果摄入、烹饪用油烟点与脂肪酸比例'),
+                      '调味限钠' => tr('控盐减钠、隐形钠识别与常见调味品选购'),
+                      '饮品茶咖酒' => tr('日常饮水、咖啡因上限与酒精安全风险'),
+                      '乳制品与钙' => tr('鲜奶酸奶选购、乳糖不耐受与补钙指南'),
+                      _ => tr('食材安全存储、食品添加剂与膳食指南'),
+                    },
                   ),
                   const SizedBox(height: 8),
                   _TopicCard(key: ValueKey('food_topic_${topic.id}'), topic: topic),
@@ -483,42 +486,34 @@ class _FruitCard extends StatelessWidget {
                   ),
                 ),
               ],
-              Row(
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            fruit.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer
-                                .withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            fruit.category,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+                  Text(
+                    fruit.name,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color:
+                          colorScheme.primaryContainer.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      fruit.category,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   if (fruit.calories.isNotEmpty)
                     Text(
                       fruit.calories,
@@ -708,42 +703,34 @@ class _VegetableCard extends StatelessWidget {
                   ),
                 ),
               ],
-              Row(
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            veg.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: colorScheme.secondaryContainer
-                                .withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            veg.category,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: colorScheme.onSecondaryContainer,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+                  Text(
+                    veg.name,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer
+                          .withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      veg.category,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: colorScheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   if (veg.calories.isNotEmpty)
                     Text(
                       veg.calories,
@@ -1181,11 +1168,12 @@ class _InSeasonHighlightBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final currentMonth = DateTime.now().month;
-    final monthStr = '$currentMonth月';
+    final monthStartPattern = RegExp('^$currentMonth\\s*月');
+    final exactMonthPattern = RegExp('(?<!\\d)$currentMonth\\s*月');
 
-    // Find priority fruits for this month
+    // Find priority fruits for this month without matching 11/12 for 1/2
     final calItem = seasonCalendar.firstWhere(
-      (c) => c.month.contains('$currentMonth'),
+      (c) => monthStartPattern.hasMatch(c.month.trim()),
       orElse: () => seasonCalendar.isNotEmpty
           ? seasonCalendar.first
           : const SeasonCalendarItem(month: '', fruits: []),
@@ -1193,13 +1181,15 @@ class _InSeasonHighlightBanner extends StatelessWidget {
 
     // Collect matching fruits and vegetables
     final highlightedFruits = fruits.where((f) {
-      return calItem.fruits.any((name) => f.name.contains(name) || name.contains(f.name)) ||
-          f.season.contains(monthStr) ||
+      return calItem.fruits.any(
+            (name) => f.name.contains(name) || name.contains(f.name),
+          ) ||
+          exactMonthPattern.hasMatch(f.season) ||
           f.season.contains('全年');
     }).toList();
 
     final highlightedVegs = vegetables.where((v) {
-      return v.season.contains(monthStr) || v.season.contains('全年');
+      return exactMonthPattern.hasMatch(v.season) || v.season.contains('全年');
     }).toList();
 
     return Container(
@@ -1281,7 +1271,8 @@ class _InSeasonHighlightBanner extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 92,
+            height: (94.0 * MediaQuery.textScalerOf(context).scale(1.0))
+                .clamp(94.0, 128.0),
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [

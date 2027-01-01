@@ -131,24 +131,25 @@ void main() {
     );
     await tester.tap(find.text('测试读物'));
     await tester.pumpAndSettle();
-    expect(find.text('关联关系'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '读物详情'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('附件'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('附件'), findsOneWidget);
+    expect(find.text('双向关联网络'), findsOneWidget);
 
     await _pump(tester, db, const ParcelsPage());
     await tester.tap(find.text('测试快递'));
     await tester.pumpAndSettle();
     expect(find.text('123456'), findsOneWidget);
-    expect(find.text('关联关系'), findsOneWidget);
+    expect(find.text('双向关联网络'), findsOneWidget);
 
     await _pump(tester, db, const SubscriptionsPage());
     await tester.tap(find.text('测试订阅'));
     await tester.pumpAndSettle();
-    expect(find.text('关联关系'), findsOneWidget);
+    expect(find.text('双向关联网络'), findsOneWidget);
   });
 
   testWidgets('parcel editor exposes a pickup deadline', (tester) async {

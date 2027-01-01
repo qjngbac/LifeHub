@@ -81,19 +81,27 @@ class AccountRepository {
   }
 
   Future<void> adjustBalance(String id, int deltaMinor) async {
-    final existing = await getAccount(id);
-    if (existing == null) return;
-    final newBalance = existing.balanceMinor + deltaMinor;
+    final accounts = _database.financeAccounts;
+    await (_database.update(accounts)
+          ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
+        .write(FinanceAccountsCompanion.custom(
+      balanceMinor: accounts.balanceMinor + Variable(deltaMinor),
+      version: accounts.version + const Variable(1),
+      updatedAt: Variable(DateTime.now().millisecondsSinceEpoch),
+    ));
+  }
 
-    await (_database.update(_database.financeAccounts)
-          ..where((row) => row.id.equals(id)))
-        .write(
-      FinanceAccountsCompanion(
-        balanceMinor: Value(newBalance),
-        version: Value(existing.version + 1),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
+  Future<void> validateTransferAccounts(
+    String? sourceId,
+    String? targetId,
+  ) async {
+    if (sourceId != null && sourceId == targetId) {
+      throw ArgumentError(tr('转出账户和转入账户不能相同'));
+    }
+    if ((sourceId != null && await getAccount(sourceId) == null) ||
+        (targetId != null && await getAccount(targetId) == null)) {
+      throw ArgumentError(tr('转账账户不存在或已删除'));
+    }
   }
 
   Future<void> delete(String id) async {

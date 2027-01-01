@@ -161,7 +161,9 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
 
   Future<void> _resolveReimbursement(FinanceRepository repo,
       List<FinanceAccountEntry> accounts, FinanceEntry item) async {
-    String? targetAccId = item.accountId ?? (accounts.isNotEmpty ? accounts.first.id : null);
+    String? targetAccId = accounts.any((account) => account.id == item.accountId)
+        ? item.accountId
+        : accounts.firstOrNull?.id;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -209,8 +211,16 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
     );
 
     if (confirmed == true) {
-      await repo.markReimbursed(item.id, targetAccountId: targetAccId);
-      _refresh();
+      try {
+        await repo.markReimbursed(item.id, targetAccountId: targetAccId);
+      } on ArgumentError catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error.message.toString())),
+          );
+        }
+      }
+      if (mounted) _refresh();
     }
   }
 }

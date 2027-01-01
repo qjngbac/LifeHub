@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/providers.dart';
+import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:lifehub/features/calendar/presentation/calendar_page.dart';
 import 'package:lifehub/core/platform/course_shortcut_service.dart';
 import 'package:lifehub/core/platform/share_capture_service.dart';
@@ -69,6 +70,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _captureShare(String value) async {
+    if (value.trim().isEmpty) return;
     // 1. Check if value is a local file path
     final maybeFile = File(value);
     if (await maybeFile.exists()) {
@@ -82,9 +84,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(AppLocalizations.isPtBr
-                  ? 'Arquivo de fatura detectado (${billItems.length} lançamentos)'
-                  : tr('检测到账单文件（共 {0} 笔流水）', [billItems.length])),
+              content: Text(tr('检测到账单文件（共 {0} 笔流水）', [billItems.length])),
               duration: const Duration(seconds: 10),
               action: SnackBarAction(
                 label: tr('立即导入'),
@@ -114,9 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.isPtBr
-                  ? 'Dados de fatura detectados (${items.length} lançamentos)'
-                  : tr('检测到账单数据（共 {0} 笔）', [items.length])),
+            content: Text(tr('检测到账单数据（共 {0} 笔）', [items.length])),
             duration: const Duration(seconds: 10),
             action: SnackBarAction(
               label: tr('立即导入'),
@@ -183,20 +181,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       color: fg.withValues(alpha: 0.85),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      tr('再按一次退出 LifeHub'),
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
+                    Flexible(
+                      child: Text(
+                        tr('再按一次退出 LifeHub'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 duration: const Duration(seconds: 2),
                 behavior: SnackBarBehavior.floating,
-                width: 220,
+                margin: const EdgeInsets.fromLTRB(32, 0, 32, 16),
                 shape: StadiumBorder(
                   side: BorderSide(color: border, width: 1),
                 ),
@@ -214,11 +216,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: _selectedIndex,
             onDestinationSelected: (index) async {
+              final haptics = ref.read(appSettingsProvider).hapticFeedback;
               if (index == 2) {
+                if (haptics) HapticFeedback.lightImpact();
+                FocusManager.instance.primaryFocus?.unfocus();
                 await showQuickCreateSheet(context, ref);
+                if (mounted) FocusManager.instance.primaryFocus?.unfocus();
                 return;
               }
-              setState(() => _selectedIndex = index);
+              if (index != _selectedIndex) {
+                if (haptics) HapticFeedback.selectionClick();
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _selectedIndex = index);
+              }
             },
             destinations: [
               NavigationDestination(
@@ -232,7 +242,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 label: tr('日程'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.add_circle, size: 32),
+                icon: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
                 label: '＋',
               ),
               NavigationDestination(

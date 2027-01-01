@@ -6,18 +6,25 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/finance/application/finance_preferences.dart';
+import 'package:lifehub/features/finance/data/finance_repository.dart';
 import 'package:lifehub/features/finance/presentation/finance_page.dart';
+import 'package:lifehub/shared/ui/lifehub_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _pump(WidgetTester tester, AppDatabase database) async {
-  tester.view.physicalSize = const Size(390, 844);
+Future<void> _pump(
+  WidgetTester tester,
+  AppDatabase database, {
+  Size size = const Size(390, 844),
+  ThemeData? theme,
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [databaseProvider.overrideWithValue(database)],
-      child: const MaterialApp(home: FinancePage()),
+      child: MaterialApp(theme: theme, home: const FinancePage()),
     ),
   );
   await tester.pumpAndSettle();
@@ -101,4 +108,86 @@ void main() {
     expect(find.text('财务数据加载失败，请重试'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '重试'), findsOneWidget);
   });
+
+  testWidgets(
+    'dark mode narrow layout, entry timestamps, and return-to-current-month shortcut work without overflow',
+    (tester) async {
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repo = FinanceRepository(database);
+      final now = DateTime.now();
+      final prefs = await SharedPreferences.getInstance();
+      await FinancePreferences(
+        prefs,
+      ).setMonthlyBudget(now.year, now.month, 50000);
+
+      await repo.create(
+        FinanceDraft(
+          direction: FinanceDirection.income,
+          amountMinor: 120000,
+          category: 'SALARY',
+          occurredAt: DateTime(now.year, now.month, now.day, 9, 15),
+          note: '月度工资入账',
+        ),
+      );
+      await repo.create(
+        FinanceDraft(
+          direction: FinanceDirection.expense,
+          amountMinor: 42050,
+          category: 'FOOD',
+          expenseNature: ExpenseNature.need,
+          occurredAt: DateTime(now.year, now.month, now.day, 12, 30),
+          note: '日常买菜与午餐',
+        ),
+      );
+      await repo.create(
+        FinanceDraft(
+          direction: FinanceDirection.expense,
+          amountMinor: 18500,
+          category: 'ENTERTAINMENT',
+          expenseNature: ExpenseNature.want,
+          occurredAt: DateTime(now.year, now.month, now.day, 20, 45),
+          note: '周末观影聚餐',
+        ),
+      );
+
+      await _pump(
+        tester,
+        database,
+        size: const Size(340, 800),
+        theme: LifeHubTheme.dark(),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('回本月'), findsNothing);
+      expect(find.byIcon(Icons.more_horiz), findsNothing);
+      expect(find.text('本月已超支，请注意节约开支'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('日常买菜与午餐'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('12:30'), findsOneWidget);
+      expect(find.text('20:45'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('上个月'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('上个月'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('回本月'), findsOneWidget);
+      expect(find.text('本月暂无记录，轻触右下角「记一笔」添加'), findsOneWidget);
+
+      await tester.tap(find.text('回本月'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('回本月'), findsNothing);
+      expect(find.text('${now.year}年${now.month}月'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

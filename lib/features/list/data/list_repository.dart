@@ -3,6 +3,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:uuid/uuid.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
+
 class ListWithStats {
   const ListWithStats({
     required this.list,
@@ -146,18 +147,26 @@ class ListRepository {
         if (!includeArchived) filter = filter & row.archived.equals(false);
         return filter;
       })
-      ..orderBy([(row) => OrderingTerm(expression: row.createdAt)]);
+      ..orderBy([
+        (row) => OrderingTerm.desc(row.updatedAt),
+        (row) => OrderingTerm.desc(row.createdAt),
+      ]);
     return query.get();
   }
 
   Stream<List<ListEntry>> watchLists() {
     final query = _database.select(_database.lists)
       ..where((row) => row.deletedAt.isNull() & row.archived.equals(false))
-      ..orderBy([(row) => OrderingTerm(expression: row.createdAt)]);
+      ..orderBy([
+        (row) => OrderingTerm.desc(row.updatedAt),
+        (row) => OrderingTerm.desc(row.createdAt),
+      ]);
     return query.watch();
   }
 
-  Future<List<ListWithStats>> listsWithStats({bool includeArchived = false}) async {
+  Future<List<ListWithStats>> listsWithStats({
+    bool includeArchived = false,
+  }) async {
     final allLists = await lists(includeArchived: includeArchived);
     if (allLists.isEmpty) return [];
 
@@ -210,6 +219,41 @@ class ListRepository {
       await _log('LIST_ITEM', id, 'CREATE');
     });
     return getItem(id);
+  }
+
+  Future<ListItemEntry> updateItemText(String id, String text) async {
+    final current = await getItem(id);
+    final value = text.trim();
+    if (value.isEmpty) {
+      throw ArgumentError.value(text, 'text', 'List item text is required.');
+    }
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await _database.transaction(() async {
+      await (_database.update(_database.listItems)
+            ..where((row) => row.id.equals(id)))
+          .write(ListItemsCompanion(
+        textValue: Value(value),
+        updatedAt: Value(now),
+        version: Value(current.version + 1),
+      ));
+      await _log('LIST_ITEM', id, 'UPDATE');
+    });
+    return getItem(id);
+  }
+
+  Future<void> deleteItem(String id) async {
+    final current = await getItem(id);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await _database.transaction(() async {
+      await (_database.update(_database.listItems)
+            ..where((row) => row.id.equals(id)))
+          .write(ListItemsCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+        version: Value(current.version + 1),
+      ));
+      await _log('LIST_ITEM', id, 'DELETE');
+    });
   }
 
   Future<ListItemEntry> getItem(String id) async {
@@ -356,11 +400,16 @@ class ListRepository {
 
   Future<TaskEntry> convertItemToTask(String itemId) async {
     final item = await getItem(itemId);
+    final parentList = await getList(item.listId);
     final id = const Uuid().v4();
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     await _database.transaction(() async {
       await _database.into(_database.tasks).insert(
-            TasksCompanion.insert(id: Value(id), title: item.textValue),
+            TasksCompanion.insert(
+              id: Value(id),
+              title: item.textValue,
+              projectId: Value(parentList.projectId),
+            ),
           );
       await (_database.update(_database.listItems)
             ..where((row) => row.id.equals(item.id)))

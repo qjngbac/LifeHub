@@ -118,6 +118,69 @@ class TripRepository {
             ..orderBy([(row) => OrderingTerm(expression: row.startDate)]))
           .get();
 
+  Future<TripProfileEntry> update(String id, TripDraft draft) async {
+    final name = draft.name.trim();
+    if (name.isEmpty) throw ArgumentError.value(draft.name, 'name');
+    final start = DateKeys.toLocalDateKey(draft.startDate);
+    final end = DateKeys.toLocalDateKey(draft.endDate);
+    if (end < start) throw ArgumentError('Trip end date is before start date.');
+    final current = await get(id);
+    final project = await projectFor(current);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await _database.transaction(() async {
+      await (_database.update(_database.projects)
+            ..where((row) => row.id.equals(current.projectId)))
+          .write(ProjectsCompanion(
+        name: Value(name),
+        description: Value(_optional(draft.description)),
+        color: Value(draft.color),
+        startAt: Value(DateTime(draft.startDate.year, draft.startDate.month,
+                draft.startDate.day)
+            .toUtc()
+            .millisecondsSinceEpoch),
+        dueAt: Value(DateTime(draft.endDate.year, draft.endDate.month,
+                draft.endDate.day, 23, 59)
+            .toUtc()
+            .millisecondsSinceEpoch),
+        updatedAt: Value(now),
+        version: Value(project.version + 1),
+      ));
+      await (_database.update(_database.tripProfiles)
+            ..where((row) => row.id.equals(id)))
+          .write(TripProfilesCompanion(
+        startDate: Value(start),
+        endDate: Value(end),
+        notes: Value(_optional(draft.notes)),
+        updatedAt: Value(now),
+        version: Value(current.version + 1),
+      ));
+      await _database.into(_database.changeLogs).insert(
+            ChangeLogsCompanion.insert(
+              entityType: 'TRIP',
+              entityId: id,
+              operation: 'UPDATE',
+            ),
+          );
+    });
+    return get(id);
+  }
+
+  Future<List<TripOverview>> loadOverviewList({
+    Set<String> statuses = const {'PLANNING', 'COMPLETED'},
+  }) async {
+    final trips = await list(statuses: statuses);
+    if (trips.isEmpty) return const [];
+    final results = <TripOverview>[];
+    for (final trip in trips) {
+      try {
+        results.add(await overview(trip.id));
+      } on Object {
+        // Skip orphaned trips whose backing project no longer exists.
+      }
+    }
+    return results;
+  }
+
   Future<ProjectEntry> projectFor(TripProfileEntry trip) =>
       (_database.select(_database.projects)
             ..where((row) => row.id.equals(trip.projectId)))

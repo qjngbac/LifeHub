@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
+import 'package:lifehub/features/finance/data/account_repository.dart';
+import 'package:lifehub/features/finance/data/finance_entry_metadata.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 export 'package:lifehub/features/finance/domain/finance_models.dart';
 
@@ -21,6 +24,7 @@ class FinanceSummary {
 class FinanceRepository {
   FinanceRepository(this._database);
   final AppDatabase _database;
+  late final _accounts = AccountRepository(_database);
 
   static int parseMinor(String input) {
     final value = input.trim();
@@ -61,6 +65,12 @@ class FinanceRepository {
   Future<FinanceEntry> create(FinanceDraft draft) async {
     _validate(draft);
     return _database.transaction(() async {
+      if (draft.direction == FinanceDirection.transfer) {
+        await _accounts.validateTransferAccounts(
+          draft.accountId,
+          draft.targetAccountId,
+        );
+      }
       final entry = await _database.into(_database.financeEntries).insertReturning(
             FinanceEntriesCompanion.insert(
               direction: draft.direction,
@@ -72,6 +82,7 @@ class FinanceRepository {
               sensitive: Value(draft.sensitive),
               accountId: Value(draft.accountId),
               targetAccountId: Value(draft.targetAccountId),
+                metadata: _transferMetadata(draft, const {}),
               subCategory: Value(draft.subCategory),
               expenseNature: Value(draft.expenseNature),
               isReimbursable: Value(draft.isReimbursable),
@@ -83,37 +94,50 @@ class FinanceRepository {
             ),
           );
 
-      if (draft.accountId != null) {
-        if (draft.direction == FinanceDirection.expense) {
-          await _adjustAccountBalance(draft.accountId!, -draft.amountMinor);
-        } else if (draft.direction == FinanceDirection.income) {
-          await _adjustAccountBalance(draft.accountId!, draft.amountMinor);
-        } else if (draft.direction == FinanceDirection.transfer) {
-          await _adjustAccountBalance(draft.accountId!, -draft.amountMinor);
-          if (draft.targetAccountId != null) {
-            await _adjustAccountBalance(draft.targetAccountId!, draft.amountMinor);
-          }
-        }
-      }
-
+      await _applyAccountImpact(entry, 1);
       return entry;
     });
   }
 
-  Future<void> _adjustAccountBalance(String accountId, int deltaMinor) async {
-    final account = await (_database.select(_database.financeAccounts)
-          ..where((row) => row.id.equals(accountId) & row.deletedAt.isNull()))
-        .getSingleOrNull();
-    if (account != null) {
-      final newBalance = account.balanceMinor + deltaMinor;
-      await (_database.update(_database.financeAccounts)
-            ..where((row) => row.id.equals(accountId)))
-          .write(FinanceAccountsCompanion(
-        balanceMinor: Value(newBalance),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-        version: Value(account.version + 1),
-      ));
+  Future<void> _applyAccountImpact(FinanceEntry entry, int sign) async {
+    final source = entry.accountId;
+    final target = entry.targetAccountId;
+    final delta = sign * entry.amountMinor;
+    final sourceDelta = switch (entry.direction) {
+      FinanceDirection.income => delta,
+      FinanceDirection.expense || FinanceDirection.transfer => -delta,
+      _ => null,
+    };
+    if (source != null && sourceDelta != null) {
+      await _accounts.adjustBalance(source, sourceDelta);
     }
+    if (entry.direction == FinanceDirection.transfer &&
+        target != null &&
+        (source != null || !_hasUnverifiedTransferTarget(entry))) {
+      await _accounts.adjustBalance(target, delta);
+    }
+  }
+
+  // Older import and repository paths recorded the same target-only row shape,
+  // but only the import applied a balance delta.
+  static bool _hasUnverifiedTransferTarget(FinanceEntry entry) =>
+      entry.direction == FinanceDirection.transfer &&
+      entry.accountId == null &&
+      entry.targetAccountId != null &&
+      readFinanceEntryMetadata(entry.metadata)[transferTargetAppliedField] !=
+          true;
+
+  static Value<String> _transferMetadata(
+    FinanceDraft draft,
+    Map<String, Object?> metadata,
+  ) {
+    if (draft.direction == FinanceDirection.transfer &&
+        draft.accountId == null &&
+        draft.targetAccountId != null &&
+        metadata[transferTargetAppliedField] != true) {
+      return Value(jsonEncode({...metadata, transferTargetAppliedField: true}));
+    }
+    return const Value.absent();
   }
 
   Future<List<FinanceEntry>> list({
@@ -289,52 +313,115 @@ class FinanceRepository {
     );
   }
 
+  Future<void> _applyReimbursementImpact(FinanceEntry entry, int sign) async {
+    if (entry.reimburseStatus != 'REIMBURSED') return;
+    final meta = readFinanceEntryMetadata(entry.metadata);
+    final accountId = meta[reimbursedTargetAccountIdField];
+    final amountMinor = meta[reimbursedAmountMinorField];
+    if (accountId is! String || accountId.isEmpty) return;
+    if (amountMinor is! int || amountMinor <= 0) return;
+    await _accounts.adjustBalance(accountId, sign * amountMinor);
+  }
+
   Future<void> markReimbursed(String id, {String? targetAccountId}) async {
-    final entry = await (_database.select(_database.financeEntries)
-          ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
-        .getSingleOrNull();
-    if (entry == null) return;
-
     await _database.transaction(() async {
-      await (_database.update(_database.financeEntries)
-            ..where((row) => row.id.equals(id)))
-          .write(FinanceEntriesCompanion(
-        reimburseStatus: const Value('REIMBURSED'),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-        version: Value(entry.version + 1),
-      ));
-
-      if (targetAccountId != null) {
-        await _adjustAccountBalance(targetAccountId, entry.amountMinor);
+      final entries = _database.financeEntries;
+      final current = await (_database.select(entries)
+            ..where(
+              (row) =>
+                  row.id.equals(id) &
+                  row.deletedAt.isNull() &
+                  row.isReimbursable.equals(true) &
+                  row.reimburseStatus.equals('UNPAID'),
+            ))
+          .getSingleOrNull();
+      if (current == null) return;
+      if (targetAccountId != null &&
+          await _accounts.getAccount(targetAccountId) == null) {
+        throw ArgumentError(tr('报销入账账户不存在或已删除'));
       }
+      final updatedMeta = targetAccountId == null
+          ? null
+          : jsonEncode({
+              ...readFinanceEntryMetadata(current.metadata),
+              reimbursedTargetAccountIdField: targetAccountId,
+              reimbursedAmountMinorField: current.amountMinor,
+            });
+      final changed = await (_database.update(entries)
+            ..where(
+              (row) =>
+                  row.id.equals(id) &
+                  row.deletedAt.isNull() &
+                  row.isReimbursable.equals(true) &
+                  row.reimburseStatus.equals('UNPAID'),
+            ))
+          .writeReturning(FinanceEntriesCompanion.custom(
+        reimburseStatus: const Variable('REIMBURSED'),
+        metadata: updatedMeta == null ? null : Variable(updatedMeta),
+        updatedAt: Variable(DateTime.now().millisecondsSinceEpoch),
+        version: entries.version + const Variable(1),
+      ));
+      if (changed.isEmpty || targetAccountId == null) return;
+      await _accounts.adjustBalance(targetAccountId, changed.single.amountMinor);
     });
   }
 
   Future<void> update(String id, FinanceDraft draft) async {
     _validate(draft);
-    final old = await (_database.select(_database.financeEntries)
-          ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
-        .getSingleOrNull();
-    if (old == null) return;
-
     await _database.transaction(() async {
-      if (old.accountId != null) {
-        if (old.direction == FinanceDirection.expense) {
-          await _adjustAccountBalance(old.accountId!, old.amountMinor);
-        } else if (old.direction == FinanceDirection.income) {
-          await _adjustAccountBalance(old.accountId!, -old.amountMinor);
-        } else if (old.direction == FinanceDirection.transfer) {
-          await _adjustAccountBalance(old.accountId!, old.amountMinor);
-          if (old.targetAccountId != null) {
-            await _adjustAccountBalance(old.targetAccountId!, -old.amountMinor);
-          }
-        }
+      final old = await (_database.select(_database.financeEntries)
+            ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
+          .getSingleOrNull();
+      if (old == null) return;
+
+      final accountsChanged = old.direction != draft.direction ||
+          old.accountId != draft.accountId ||
+          old.targetAccountId != draft.targetAccountId;
+      final impactChanged =
+          accountsChanged || old.amountMinor != draft.amountMinor;
+      final unverifiedTarget = _hasUnverifiedTransferTarget(old);
+      if (unverifiedTarget && impactChanged) {
+        throw ArgumentError(tr('无法确认该旧转账是否已入账，不能修改金额或账户'));
+      }
+      if (impactChanged && draft.direction == FinanceDirection.transfer) {
+        await _accounts.validateTransferAccounts(
+          draft.accountId,
+          draft.targetAccountId,
+        );
       }
 
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-      await (_database.update(_database.financeEntries)
+      // Hiding a settled entry from reimbursements must not reopen the payment.
+      final reimburseStatus = switch ((old.reimburseStatus, draft.isReimbursable)) {
+        ('REIMBURSED', _) => 'REIMBURSED',
+        (final status, true) => draft.reimburseStatus ?? status ?? 'UNPAID',
+        _ => null,
+      };
+      final oldMeta = readFinanceEntryMetadata(old.metadata);
+      final hasReimbursementImpact = old.reimburseStatus == 'REIMBURSED' &&
+          oldMeta[reimbursedTargetAccountIdField] is String &&
+          oldMeta[reimbursedAmountMinorField] is int;
+      final reimbursementChanged = hasReimbursementImpact &&
+          (old.amountMinor != draft.amountMinor ||
+              old.direction != draft.direction);
+      final Value<String> nextMetadata;
+      if (unverifiedTarget) {
+        nextMetadata = const Value.absent();
+      } else if (reimbursementChanged) {
+        final merged = Map<String, Object?>.from(oldMeta);
+        if (draft.direction == FinanceDirection.expense) {
+          merged[reimbursedAmountMinorField] = draft.amountMinor;
+        } else {
+          merged.remove(reimbursedTargetAccountIdField);
+          merged.remove(reimbursedAmountMinorField);
+        }
+        nextMetadata = Value(jsonEncode(merged));
+      } else {
+        nextMetadata = _transferMetadata(draft, oldMeta);
+      }
+      final updated = await (_database.update(_database.financeEntries)
             ..where((row) => row.id.equals(id)))
-          .write(FinanceEntriesCompanion(
+          .writeReturning(FinanceEntriesCompanion(
         direction: Value(draft.direction),
         amountMinor: Value(draft.amountMinor),
         currency: Value(draft.currency),
@@ -342,11 +429,10 @@ class FinanceRepository {
         subCategory: Value(draft.subCategory),
         accountId: Value(draft.accountId),
         targetAccountId: Value(draft.targetAccountId),
+        metadata: nextMetadata,
         expenseNature: Value(draft.expenseNature),
         isReimbursable: Value(draft.isReimbursable),
-        reimburseStatus: Value(draft.isReimbursable
-            ? (draft.reimburseStatus ?? old.reimburseStatus ?? 'UNPAID')
-            : null),
+        reimburseStatus: Value(reimburseStatus),
         tagsJson: Value(draft.tags.isNotEmpty ? jsonEncode(draft.tags) : null),
         relatedEntryId: Value(draft.relatedEntryId),
         occurredAt: Value(draft.occurredAt.millisecondsSinceEpoch),
@@ -356,40 +442,25 @@ class FinanceRepository {
         version: Value(old.version + 1),
       ));
 
-      if (draft.accountId != null) {
-        if (draft.direction == FinanceDirection.expense) {
-          await _adjustAccountBalance(draft.accountId!, -draft.amountMinor);
-        } else if (draft.direction == FinanceDirection.income) {
-          await _adjustAccountBalance(draft.accountId!, draft.amountMinor);
-        } else if (draft.direction == FinanceDirection.transfer) {
-          await _adjustAccountBalance(draft.accountId!, -draft.amountMinor);
-          if (draft.targetAccountId != null) {
-            await _adjustAccountBalance(draft.targetAccountId!, draft.amountMinor);
-          }
-        }
+      if (impactChanged) {
+        await _applyAccountImpact(old, -1);
+        await _applyAccountImpact(updated.single, 1);
+      }
+      if (reimbursementChanged) {
+        await _applyReimbursementImpact(old, -1);
+        await _applyReimbursementImpact(updated.single, 1);
       }
     });
   }
 
   Future<void> delete(String id) async {
-    final entry = await (_database.select(_database.financeEntries)
-          ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
-        .getSingleOrNull();
-    if (entry == null) return;
-
     await _database.transaction(() async {
-      if (entry.accountId != null) {
-        if (entry.direction == FinanceDirection.expense) {
-          await _adjustAccountBalance(entry.accountId!, entry.amountMinor);
-        } else if (entry.direction == FinanceDirection.income) {
-          await _adjustAccountBalance(entry.accountId!, -entry.amountMinor);
-        } else if (entry.direction == FinanceDirection.transfer) {
-          await _adjustAccountBalance(entry.accountId!, entry.amountMinor);
-          if (entry.targetAccountId != null) {
-            await _adjustAccountBalance(entry.targetAccountId!, -entry.amountMinor);
-          }
-        }
-      }
+      final entry = await (_database.select(_database.financeEntries)
+            ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
+          .getSingleOrNull();
+      if (entry == null) return;
+      await _applyAccountImpact(entry, -1);
+      await _applyReimbursementImpact(entry, -1);
 
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
       await (_database.update(_database.financeEntries)

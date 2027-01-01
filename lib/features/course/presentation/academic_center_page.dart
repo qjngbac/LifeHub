@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/database/app_database.dart';
+import 'package:lifehub/core/notifications/notification_actions.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/course/data/academic_repository.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
+import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 class AcademicCenterPage extends ConsumerStatefulWidget {
@@ -26,6 +28,8 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
   late final TabController _tabController;
   String? _selectedCourseId;
   int _revision = 0;
+  int _loadedKey = -1;
+  Future<GlobalAcademicOverview>? _overviewFuture;
 
   @override
   void initState() {
@@ -43,171 +47,174 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     super.dispose();
   }
 
-  void _refresh() {
+  void _refresh({bool syncReminders = false}) {
+    ref.read(refreshProvider.notifier).state++;
+    if (syncReminders) {
+      refreshReminders(ref);
+    }
     if (mounted) {
       setState(() => _revision++);
     }
   }
 
   Color _parseColor(String? hex) {
-    if (hex == null || hex.isEmpty) return const Color(0xFF4F46E5);
-    final clean = hex.replaceFirst('#', '');
+    if (hex == null || hex.trim().isEmpty) return const Color(0xFF4F46E5);
+    final clean = hex.trim().replaceFirst('#', '');
     if (clean.length == 6) {
-      return Color(int.parse('FF$clean', radix: 16));
+      final parsed = int.tryParse('FF$clean', radix: 16);
+      if (parsed != null) return Color(parsed);
     } else if (clean.length == 8) {
-      return Color(int.parse(clean, radix: 16));
+      final parsed = int.tryParse(clean, radix: 16);
+      if (parsed != null) return Color(parsed);
     }
     return const Color(0xFF4F46E5);
   }
 
+  Color _adaptiveCourseColor(String? hex, Brightness brightness) {
+    final base = _parseColor(hex);
+    if (brightness != Brightness.dark) return base;
+    final hsl = HSLColor.fromColor(base);
+    if (hsl.lightness < 0.65) {
+      return hsl
+          .withLightness(0.68)
+          .withSaturation((hsl.saturation * 0.95).clamp(0.45, 0.85))
+          .toColor();
+    }
+    return base;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final db = ref.watch(databaseProvider);
     final repository = AcademicRepository(db);
+    final loadKey = Object.hash(globalRefresh, _revision, widget.semesterId);
+    if (_overviewFuture == null || _loadedKey != loadKey) {
+      _loadedKey = loadKey;
+      _overviewFuture = repository.globalOverview(semesterId: widget.semesterId);
+    }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('学业中心')),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(icon: Icon(Icons.assignment_outlined), text: tr('作业')),
-            Tab(icon: Icon(Icons.event_note_outlined), text: tr('考试')),
-            Tab(icon: Icon(Icons.bookmarks_outlined), text: tr('资料')),
-            Tab(icon: Icon(Icons.grade_outlined), text: tr('成绩')),
-          ],
-        ),
-      ),
-      body: FutureBuilder<GlobalAcademicOverview>(
-        key: ValueKey(_revision),
-        future: repository.globalOverview(semesterId: widget.semesterId),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                    const SizedBox(height: 12),
-                    Text(tr('加载学业数据失败：{0}', [snapshot.error])),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _refresh,
-                      child: Text(tr('重试')),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
+    return FutureBuilder<GlobalAcademicOverview>(
+      future: _overviewFuture,
+      builder: (context, snapshot) {
+        final courses = snapshot.data?.courses ?? const <CourseEntry>[];
+        final hasCourses = snapshot.hasData && courses.isNotEmpty;
 
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(tr('学业中心')),
+            bottom: TabBar(
+              controller: _tabController,
+              tabs: [
+                Tab(icon: Icon(Icons.assignment_outlined), text: tr('作业')),
+                Tab(icon: Icon(Icons.event_note_outlined), text: tr('考试')),
+                Tab(icon: Icon(Icons.bookmarks_outlined), text: tr('资料')),
+                Tab(icon: Icon(Icons.grade_outlined), text: tr('成绩')),
+              ],
+            ),
+          ),
+          floatingActionButton: hasCourses
+              ? _buildFabForCurrentTab(repository, courses)
+              : null,
+          body: _buildBody(context, repository, snapshot),
+        );
+      },
+    );
+  }
 
-          final data = snapshot.data!;
-          final courses = data.courses;
-
-          if (courses.isEmpty) {
-            return ActionableEmptyState(
-              icon: Icons.school_outlined,
-              title: tr('暂无课程信息'),
-              message: tr('请先在课程表中添加本学期的课程，即可统一记录作业、考试、资料与成绩。'),
-              actionLabel: tr('返回课程表'),
-              onAction: () => Navigator.pop(context),
-            );
-          }
-
-          // Filter by selected course
-          final filteredAssignments = _selectedCourseId == null
-              ? data.assignments
-              : data.assignments
-                  .where((a) => a.courseId == _selectedCourseId)
-                  .toList();
-
-          final filteredExams = _selectedCourseId == null
-              ? data.exams
-              : data.exams.where((e) => e.courseId == _selectedCourseId).toList();
-
-          final filteredMaterials = _selectedCourseId == null
-              ? data.materials
-              : data.materials
-                  .where((m) => m.courseId == _selectedCourseId)
-                  .toList();
-
-          final filteredGrades = _selectedCourseId == null
-              ? data.grades
-              : data.grades
-                  .where((g) => g.courseId == _selectedCourseId)
-                  .toList();
-
-          final pendingAssignmentsCount = filteredAssignments.where((a) => !a.submitted).length;
-
-          return Column(
+  Widget _buildBody(
+    BuildContext context,
+    AcademicRepository repository,
+    AsyncSnapshot<GlobalAcademicOverview> snapshot,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    if (snapshot.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // 0. Academic Overview Dashboard Card
-              _buildAcademicOverviewCard(
-                pendingAssignments: pendingAssignmentsCount,
-                upcomingExams: filteredExams.length,
-                materialCount: filteredMaterials.length,
-                gradeCount: filteredGrades.length,
-              ),
-
-              // 1. Course Filter Chips Bar
-              _buildCourseChips(courses),
-
-              // 2. TabBarView for Content
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    // Tab 0: Assignments
-                    _buildAssignmentsTab(
-                      repository,
-                      filteredAssignments,
-                      courses,
-                    ),
-
-                    // Tab 1: Exams
-                    _buildExamsTab(
-                      repository,
-                      filteredExams,
-                      courses,
-                    ),
-
-                    // Tab 2: Materials
-                    _buildMaterialsTab(
-                      repository,
-                      filteredMaterials,
-                      courses,
-                    ),
-
-                    // Tab 3: Grades
-                    _buildGradesTab(
-                      repository,
-                      filteredGrades,
-                      courses,
-                    ),
-                  ],
-                ),
+              Icon(Icons.error_outline, size: 48, color: scheme.error),
+              const SizedBox(height: 12),
+              Text(tr('加载学业数据失败：{0}', [snapshot.error])),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _refresh,
+                child: Text(tr('重试')),
               ),
             ],
-          );
-        },
-      ),
-      floatingActionButton: FutureBuilder<GlobalAcademicOverview>(
-        key: ValueKey('fab_$_revision'),
-        future: repository.globalOverview(semesterId: widget.semesterId),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData || snapshot.data!.courses.isEmpty) {
-            return const SizedBox.shrink();
-          }
-          final courses = snapshot.data!.courses;
-          return _buildFabForCurrentTab(repository, courses);
-        },
-      ),
+          ),
+        ),
+      );
+    }
+
+    if (!snapshot.hasData) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final data = snapshot.data!;
+    final courses = data.courses;
+
+    if (courses.isEmpty) {
+      return ActionableEmptyState(
+        icon: Icons.school_outlined,
+        title: tr('暂无课程信息'),
+        message: tr('请先在课程表中添加本学期的课程，即可统一记录作业、考试、资料与成绩。'),
+        actionLabel: tr('返回课程表'),
+        onAction: () => Navigator.pop(context),
+      );
+    }
+
+    if (_selectedCourseId != null &&
+        !courses.any((c) => c.id == _selectedCourseId)) {
+      _selectedCourseId = null;
+    }
+
+    final filteredAssignments = _selectedCourseId == null
+        ? data.assignments
+        : data.assignments
+            .where((a) => a.courseId == _selectedCourseId)
+            .toList();
+
+    final filteredExams = _selectedCourseId == null
+        ? data.exams
+        : data.exams.where((e) => e.courseId == _selectedCourseId).toList();
+
+    final filteredMaterials = _selectedCourseId == null
+        ? data.materials
+        : data.materials
+            .where((m) => m.courseId == _selectedCourseId)
+            .toList();
+
+    final filteredGrades = _selectedCourseId == null
+        ? data.grades
+        : data.grades.where((g) => g.courseId == _selectedCourseId).toList();
+
+    final pendingAssignmentsCount =
+        filteredAssignments.where((a) => !a.submitted).length;
+
+    return Column(
+      children: [
+        _buildAcademicOverviewCard(
+          pendingAssignments: pendingAssignmentsCount,
+          upcomingExams: filteredExams.length,
+          materialCount: filteredMaterials.length,
+          gradeCount: filteredGrades.length,
+        ),
+        _buildCourseChips(courses),
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              _buildAssignmentsTab(repository, filteredAssignments, courses),
+              _buildExamsTab(repository, filteredExams, courses),
+              _buildMaterialsTab(repository, filteredMaterials, courses),
+              _buildGradesTab(repository, filteredGrades, courses),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -219,11 +226,17 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final warnOrange =
+        isDark ? const Color(0xFFFB923C) : const Color(0xFFD97706);
+    final examRed = isDark ? const Color(0xFFF87171) : colorScheme.error;
+    final gradeGreen =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(14),
@@ -238,7 +251,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
               label: tr('待交作业'),
               count: pendingAssignments,
               color: pendingAssignments > 0
-                  ? Colors.orange.shade700
+                  ? warnOrange
                   : colorScheme.onSurfaceVariant,
               icon: Icons.assignment_outlined,
               tabIndex: 0,
@@ -247,9 +260,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             _buildStatItem(
               label: tr('即将考试'),
               count: upcomingExams,
-              color: upcomingExams > 0
-                  ? Colors.red.shade700
-                  : colorScheme.onSurfaceVariant,
+              color: upcomingExams > 0 ? examRed : colorScheme.onSurfaceVariant,
               icon: Icons.event_note_outlined,
               tabIndex: 1,
             ),
@@ -265,7 +276,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             _buildStatItem(
               label: tr('成绩记录'),
               count: gradeCount,
-              color: Colors.green.shade700,
+              color: gradeGreen,
               icon: Icons.grade_outlined,
               tabIndex: 3,
             ),
@@ -291,50 +302,52 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     required int tabIndex,
   }) {
     final isSelected = _tabController.index == tabIndex;
+    final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          _tabController.animateTo(tabIndex);
-        },
+        onTap: () => _tabController.animateTo(tabIndex),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: color,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 11,
-                    color: isSelected
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.outline,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.normal,
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.outline,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 11,
+                      color: isSelected ? scheme.primary : scheme.outline,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 2),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
+                        color: isSelected ? scheme.primary : scheme.outline,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -344,14 +357,16 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
   }
 
   Widget _buildCourseChips(List<CourseEntry> courses) {
+    final scheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: scheme.surface,
         border: Border(
           bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+            color: scheme.outlineVariant.withValues(alpha: 0.35),
           ),
         ),
       ),
@@ -364,9 +379,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
               label: Text(tr('全部课程 ({0})', [courses.length])),
               selected: _selectedCourseId == null,
               onSelected: (selected) {
-                if (selected) {
-                  setState(() => _selectedCourseId = null);
-                }
+                if (selected) setState(() => _selectedCourseId = null);
               },
             ),
             for (final c in courses) ...[
@@ -375,14 +388,12 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                 showCheckmark: false,
                 avatar: CircleAvatar(
                   radius: 6,
-                  backgroundColor: _parseColor(c.color),
+                  backgroundColor: _adaptiveCourseColor(c.color, brightness),
                 ),
                 label: Text(c.name),
                 selected: _selectedCourseId == c.id,
                 onSelected: (selected) {
-                  setState(() {
-                    _selectedCourseId = selected ? c.id : null;
-                  });
+                  setState(() => _selectedCourseId = selected ? c.id : null);
                 },
               ),
             ],
@@ -408,36 +419,41 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       );
     }
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       itemCount: assignments.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final item = assignments[index];
         final now = DateTime.now();
-        final isOverdue = item.dueAt != null &&
-            item.dueAt!.isBefore(now) &&
-            !item.submitted;
+        final isOverdue =
+            item.dueAt != null && item.dueAt!.isBefore(now) && !item.submitted;
+        final courseColor =
+            _adaptiveCourseColor(item.courseColor, theme.brightness);
 
         return Card(
-          elevation: 0.5,
+          elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
               color: isOverdue
-                  ? Colors.red.withValues(alpha: 0.4)
-                  : Theme.of(context).dividerColor.withValues(alpha: 0.12),
+                  ? scheme.error.withValues(alpha: 0.5)
+                  : scheme.outlineVariant.withValues(alpha: 0.45),
+              width: 0.8,
             ),
           ),
           child: ListTile(
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             leading: Checkbox(
               value: item.submitted,
               onChanged: (_) async {
                 await repo.toggleAssignmentStatus(item.taskId);
-                _refresh();
+                _refresh(syncReminders: true);
               },
             ),
             title: Text(
@@ -446,9 +462,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                 fontWeight: FontWeight.w600,
                 decoration:
                     item.submitted ? TextDecoration.lineThrough : null,
-                color: item.submitted
-                    ? Theme.of(context).hintColor
-                    : Theme.of(context).textTheme.bodyLarge?.color,
+                color: item.submitted ? scheme.outline : scheme.onSurface,
               ),
             ),
             subtitle: Column(
@@ -461,10 +475,11 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: _parseColor(item.courseColor)
-                            .withValues(alpha: 0.15),
+                        color: courseColor.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -472,7 +487,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _parseColor(item.courseColor),
+                          color: courseColor,
                         ),
                       ),
                     ),
@@ -481,7 +496,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         tr('提交：{0}', [item.submissionMethod]),
                         style: TextStyle(
                           fontSize: 12,
-                          color: Theme.of(context).hintColor,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     if (item.deadlineLabel != null)
@@ -489,8 +504,11 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         item.deadlineLabel!,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isOverdue ? Colors.red : Theme.of(context).hintColor,
+                          color: isOverdue
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
                           fontWeight: isOverdue ? FontWeight.w600 : null,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                   ],
@@ -498,14 +516,15 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
               ],
             ),
             trailing: IconButton(
+              tooltip: tr('删除作业'),
               icon: const Icon(Icons.delete_outline, size: 20),
-              color: Theme.of(context).hintColor,
+              color: scheme.outline,
               onPressed: () => _confirmDelete(
                 title: tr('删除作业'),
                 content: tr('确定要删除作业“{0}”吗？', [item.title]),
                 onConfirm: () async {
                   await repo.deleteAssignment(item.taskId);
-                  _refresh();
+                  _refresh(syncReminders: true);
                 },
               ),
             ),
@@ -531,16 +550,24 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       );
     }
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final now = DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       itemCount: exams.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final exam = exams[index];
-        final now = DateTime.now();
-        final daysLeft = exam.start.difference(now).inDays;
+        final startOfExam =
+            DateTime(exam.start.year, exam.start.month, exam.start.day);
+        final daysLeft = startOfExam.difference(startOfToday).inDays;
+        final courseColor =
+            _adaptiveCourseColor(exam.courseColor, theme.brightness);
 
-        String countdownLabel;
+        final String countdownLabel;
         if (daysLeft < 0) {
           countdownLabel = tr('考试已结束');
         } else if (daysLeft == 0) {
@@ -548,14 +575,18 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
         } else {
           countdownLabel = tr('还有 {0} 天', [daysLeft]);
         }
+        final isUrgent = daysLeft <= 3 && daysLeft >= 0;
 
         return Card(
-          elevation: 0.5,
+          elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+              color: isUrgent
+                  ? scheme.error.withValues(alpha: 0.45)
+                  : scheme.outlineVariant.withValues(alpha: 0.45),
+              width: 0.8,
             ),
           ),
           child: Padding(
@@ -568,10 +599,11 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: _parseColor(exam.courseColor)
-                            .withValues(alpha: 0.15),
+                        color: courseColor.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -579,7 +611,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: _parseColor(exam.courseColor),
+                          color: courseColor,
                         ),
                       ),
                     ),
@@ -588,21 +620,21 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                       child: Text(
                         exam.title,
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 15.5,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: daysLeft <= 3 && daysLeft >= 0
-                            ? Colors.red.withValues(alpha: 0.12)
-                            : Theme.of(context)
-                                .colorScheme
-                                .primaryContainer
-                                .withValues(alpha: 0.5),
+                        color: isUrgent
+                            ? scheme.error.withValues(alpha: 0.14)
+                            : scheme.primaryContainer.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -610,9 +642,10 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: daysLeft <= 3 && daysLeft >= 0
-                              ? Colors.red
-                              : Theme.of(context).colorScheme.primary,
+                          color: isUrgent
+                              ? scheme.error
+                              : scheme.onPrimaryContainer,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -621,14 +654,16 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(Icons.schedule,
-                        size: 16, color: Theme.of(context).hintColor),
+                    Icon(Icons.schedule, size: 16, color: scheme.outline),
                     const SizedBox(width: 6),
-                    Text(
-                      exam.scheduleLabel,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(context).textTheme.bodyMedium?.color,
+                    Expanded(
+                      child: Text(
+                        exam.scheduleLabel,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],
@@ -637,14 +672,19 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.location_on_outlined,
-                          size: 16, color: Theme.of(context).hintColor),
+                      Icon(
+                        Icons.location_on_outlined,
+                        size: 16,
+                        color: scheme.outline,
+                      ),
                       const SizedBox(width: 6),
-                      Text(
-                        exam.location!,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                      Expanded(
+                        child: Text(
+                          exam.location!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: scheme.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -656,7 +696,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                     tr('备注：{0}', [exam.notes]),
                     style: TextStyle(
                       fontSize: 12,
-                      color: Theme.of(context).hintColor,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -664,7 +704,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.red.shade400,
+                      foregroundColor: scheme.error,
                       visualDensity: VisualDensity.compact,
                     ),
                     icon: const Icon(Icons.delete_outline, size: 16),
@@ -674,7 +714,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                       content: tr('确定要删除“{0}”吗？', [exam.title]),
                       onConfirm: () async {
                         await repo.deleteExam(exam.eventId);
-                        _refresh();
+                        _refresh(syncReminders: true);
                       },
                     ),
                   ),
@@ -703,19 +743,25 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       );
     }
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       itemCount: materials.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final mat = materials[index];
+        final courseColor =
+            _adaptiveCourseColor(mat.courseColor, theme.brightness);
         return Card(
-          elevation: 0.5,
+          elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
+              width: 0.8,
             ),
           ),
           child: InkWell(
@@ -730,10 +776,11 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color: _parseColor(mat.courseColor)
-                              .withValues(alpha: 0.15),
+                          color: courseColor.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -741,7 +788,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: _parseColor(mat.courseColor),
+                            color: courseColor,
                           ),
                         ),
                       ),
@@ -756,8 +803,9 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                         ),
                       ),
                       IconButton(
+                        tooltip: tr('删除资料'),
                         icon: const Icon(Icons.delete_outline, size: 18),
-                        color: Theme.of(context).hintColor,
+                        color: scheme.outline,
                         onPressed: () => _confirmDelete(
                           title: tr('删除课程资料'),
                           content: tr('确定要删除“{0}”吗？', [mat.title]),
@@ -777,7 +825,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Theme.of(context).hintColor,
+                        color: scheme.onSurfaceVariant,
                         height: 1.4,
                       ),
                     ),
@@ -807,7 +855,8 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
       );
     }
 
-    // Calculate summary statistics
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     double totalWeightedScore = 0;
     double totalWeight = 0;
     for (final g in grades) {
@@ -819,152 +868,171 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     final avgScore = totalWeight > 0 ? (totalWeightedScore / totalWeight) : 0;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       children: [
-        // Summary Header Card
         Card(
           elevation: 0,
-          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35),
+          color: scheme.primaryContainer.withValues(alpha: 0.35),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-            ),
+            side: BorderSide(color: scheme.primary.withValues(alpha: 0.25)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                Column(
-                  children: [
-                    Text(
-                      avgScore.toStringAsFixed(1),
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
+                Expanded(
+                  child: Column(
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          avgScore.toStringAsFixed(1),
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: scheme.primary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr('加权平均分'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).hintColor,
+                      const SizedBox(height: 2),
+                      Text(
+                        tr('加权平均分'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 Container(
                   height: 36,
                   width: 1,
-                  color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
+                  color: scheme.outlineVariant.withValues(alpha: 0.45),
                 ),
-                Column(
-                  children: [
-                    Text(
-                      '${grades.length}',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
+                Expanded(
+                  child: Column(
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${grades.length}',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: scheme.primary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr('已录入项'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).hintColor,
+                      const SizedBox(height: 2),
+                      Text(
+                        tr('已录入项'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
-
-        // Grade items
         for (final item in grades) ...[
-          Card(
-            elevation: 0.5,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
-              ),
-            ),
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              title: Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: _parseColor(item.courseColor).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      item.courseName,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: _parseColor(item.courseColor),
-                      ),
-                    ),
+          Builder(
+            builder: (context) {
+              final courseColor =
+                  _adaptiveCourseColor(item.courseColor, theme.brightness);
+              return Card(
+                elevation: 0,
+                margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                    width: 0.8,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.grade.title,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              subtitle: item.grade.notes != null && item.grade.notes!.isNotEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        tr('备注：{0}', [item.grade.notes]),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).hintColor,
+                ),
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  title: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: courseColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          item.courseName,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: courseColor,
+                          ),
                         ),
                       ),
-                    )
-                  : null,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${item.grade.score}/${item.grade.maximum}',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          item.grade.title,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    color: Theme.of(context).hintColor,
-                    onPressed: () => _confirmDelete(
-                      title: tr('删除成绩记录'),
-                      content: tr('确定要删除“{0}”的成绩记录吗？', [item.grade.title]),
-                      onConfirm: () async {
-                        await repo.deleteGrade(item.grade.id);
-                        _refresh();
-                      },
-                    ),
+                  subtitle:
+                      item.grade.notes != null && item.grade.notes!.isNotEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                tr('备注：{0}', [item.grade.notes]),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          : null,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${item.grade.score}/${item.grade.maximum}',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: scheme.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: tr('删除成绩'),
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        color: scheme.outline,
+                        onPressed: () => _confirmDelete(
+                          title: tr('删除成绩记录'),
+                          content: tr('确定要删除“{0}”的成绩记录吗？', [item.grade.title]),
+                          onConfirm: () async {
+                            await repo.deleteGrade(item.grade.id);
+                            _refresh();
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 8),
         ],
@@ -1003,475 +1071,114 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     };
   }
 
-  // ================= Dialogs =================
+  // ================= Lifecycle-Safe Dialogs =================
   Future<void> _showAddAssignmentDialog(
     AcademicRepository repo,
     List<CourseEntry> courses,
   ) async {
-    String selectedCourse = _selectedCourseId ?? courses.first.id;
-    final titleController = TextEditingController();
-    final methodController = TextEditingController();
-    DateTime? dueDate;
-    TimeOfDay? dueTime;
-
-    final confirmed = await showDialog<bool>(
+    final result = await showDialog<
+        ({
+          String courseId,
+          String title,
+          String? submissionMethod,
+          DateTime? dueAt,
+        })>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text(tr('添加作业')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedCourse,
-                    decoration: InputDecoration(labelText: tr('所属课程')),
-                    items: courses
-                        .map((c) => DropdownMenuItem(
-                              value: c.id,
-                              child: Text(c.name),
-                            ))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) setDialogState(() => selectedCourse = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: tr('作业名称'),
-                      hintText: tr('如：第4章课后练习、期中论文'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: methodController,
-                    decoration: InputDecoration(
-                      labelText: tr('提交方式（可选）'),
-                      hintText: tr('如：雨课堂、邮箱、纸质递交'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.calendar_today_outlined),
-                    title: Text(tr('截止日期（可选）')),
-                    subtitle: Text(
-                      dueDate == null
-                          ? tr('未设置')
-                          : '${dueDate!.year}-${dueDate!.month}-${dueDate!.day} '
-                              '${dueTime?.format(context) ?? ''}',
-                    ),
-                    onTap: () async {
-                      final pickedDate = await showDatePicker(
-                        context: context,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2100),
-                        initialDate: dueDate ?? DateTime.now(),
-                      );
-                      if (pickedDate != null) {
-                        if (!context.mounted) return;
-                        final pickedTime = await showTimePicker(
-                          context: context,
-                          initialTime:
-                              dueTime ?? const TimeOfDay(hour: 23, minute: 59),
-                        );
-                        setDialogState(() {
-                          dueDate = pickedDate;
-                          dueTime = pickedTime;
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr('取消')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (titleController.text.trim().isEmpty) return;
-                  Navigator.pop(dialogContext, true);
-                },
-                child: Text(tr('保存')),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _CenterAssignmentDialog(
+        courses: courses,
+        initialCourseId: _selectedCourseId ?? courses.first.id,
       ),
     );
-
-    if (confirmed == true) {
-      DateTime? dueAt;
-      if (dueDate != null) {
-        dueAt = DateTime(
-          dueDate!.year,
-          dueDate!.month,
-          dueDate!.day,
-          dueTime?.hour ?? 23,
-          dueTime?.minute ?? 59,
-        );
-      }
-      await repo.createAssignment(
-        courseId: selectedCourse,
-        title: titleController.text.trim(),
-        submissionMethod: methodController.text.trim().isEmpty
-            ? null
-            : methodController.text.trim(),
-        dueAt: dueAt,
-      );
-      _refresh();
-    }
+    if (result == null) return;
+    await repo.createAssignment(
+      courseId: result.courseId,
+      title: result.title,
+      submissionMethod: result.submissionMethod,
+      dueAt: result.dueAt,
+    );
+    _refresh(syncReminders: true);
   }
 
   Future<void> _showAddExamDialog(
     AcademicRepository repo,
     List<CourseEntry> courses,
   ) async {
-    String selectedCourse = _selectedCourseId ?? courses.first.id;
-    final titleController = TextEditingController();
-    final locationController = TextEditingController();
-    final notesController = TextEditingController();
-    DateTime examDate = DateTime.now().add(const Duration(days: 7));
-    TimeOfDay startTime = const TimeOfDay(hour: 9, minute: 0);
-    TimeOfDay endTime = const TimeOfDay(hour: 11, minute: 0);
-
-    final confirmed = await showDialog<bool>(
+    final result = await showDialog<
+        ({
+          String courseId,
+          String title,
+          DateTime start,
+          DateTime end,
+          String? location,
+          String? notes,
+        })>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text(tr('添加考试日程')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedCourse,
-                    decoration: InputDecoration(labelText: tr('所属课程')),
-                    items: courses
-                        .map((c) => DropdownMenuItem(
-                              value: c.id,
-                              child: Text(c.name),
-                            ))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) setDialogState(() => selectedCourse = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: tr('考试名称'),
-                      hintText: tr('如：期中考试、期末闭卷'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.event_outlined),
-                    title: Text(tr('考试日期')),
-                    subtitle: Text(
-                        '${examDate.year}-${examDate.month}-${examDate.day}'),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2100),
-                        initialDate: examDate,
-                      );
-                      if (picked != null) {
-                        setDialogState(() => examDate = picked);
-                      }
-                    },
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(tr('开始时间')),
-                          subtitle: Text(startTime.format(context)),
-                          onTap: () async {
-                            final val = await showTimePicker(
-                              context: context,
-                              initialTime: startTime,
-                            );
-                            if (val != null) {
-                              setDialogState(() => startTime = val);
-                            }
-                          },
-                        ),
-                      ),
-                      Expanded(
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(tr('结束时间')),
-                          subtitle: Text(endTime.format(context)),
-                          onTap: () async {
-                            final val = await showTimePicker(
-                              context: context,
-                              initialTime: endTime,
-                            );
-                            if (val != null) {
-                              setDialogState(() => endTime = val);
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  TextField(
-                    controller: locationController,
-                    decoration: InputDecoration(
-                      labelText: tr('考场地点（可选）'),
-                      hintText: tr('如：教三-301、第一阶梯教室'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: notesController,
-                    decoration: InputDecoration(
-                      labelText: tr('备注（可选）'),
-                      hintText: tr('如：携带计算器、闭卷'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr('取消')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (titleController.text.trim().isEmpty) return;
-                  Navigator.pop(dialogContext, true);
-                },
-                child: Text(tr('保存')),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _CenterExamDialog(
+        courses: courses,
+        initialCourseId: _selectedCourseId ?? courses.first.id,
       ),
     );
-
-    if (confirmed == true) {
-      final start = DateTime(examDate.year, examDate.month, examDate.day,
-          startTime.hour, startTime.minute);
-      final end = DateTime(examDate.year, examDate.month, examDate.day,
-          endTime.hour, endTime.minute);
-      await repo.createExam(
-        courseId: selectedCourse,
-        title: titleController.text.trim(),
-        start: start,
-        end: end,
-        location: locationController.text.trim().isEmpty
-            ? null
-            : locationController.text.trim(),
-        notes: notesController.text.trim().isEmpty
-            ? null
-            : notesController.text.trim(),
-      );
-      _refresh();
-    }
+    if (result == null) return;
+    await repo.createExam(
+      courseId: result.courseId,
+      title: result.title,
+      start: result.start,
+      end: result.end,
+      location: result.location,
+      notes: result.notes,
+    );
+    _refresh(syncReminders: true);
   }
 
   Future<void> _showAddMaterialDialog(
     AcademicRepository repo,
     List<CourseEntry> courses,
   ) async {
-    String selectedCourse = _selectedCourseId ?? courses.first.id;
-    final titleController = TextEditingController();
-    final contentController = TextEditingController();
-
-    final confirmed = await showDialog<bool>(
+    final result = await showDialog<
+        ({String courseId, String title, String? content})>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text(tr('添加课程资料')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedCourse,
-                    decoration: InputDecoration(labelText: tr('所属课程')),
-                    items: courses
-                        .map((c) => DropdownMenuItem(
-                              value: c.id,
-                              child: Text(c.name),
-                            ))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) setDialogState(() => selectedCourse = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: tr('资料标题'),
-                      hintText: tr('如：第3章核心公式集、复习参考大纲'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: contentController,
-                    maxLines: 4,
-                    decoration: InputDecoration(
-                      labelText: tr('资料内容或摘录（可选）'),
-                      hintText: tr('粘贴知识点重点、参考链接或书目...'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr('取消')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (titleController.text.trim().isEmpty) return;
-                  Navigator.pop(dialogContext, true);
-                },
-                child: Text(tr('保存')),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _CenterMaterialDialog(
+        courses: courses,
+        initialCourseId: _selectedCourseId ?? courses.first.id,
       ),
     );
-
-    if (confirmed == true) {
-      await repo.createMaterial(
-        courseId: selectedCourse,
-        title: titleController.text.trim(),
-        content: contentController.text.trim().isEmpty
-            ? null
-            : contentController.text.trim(),
-      );
-      _refresh();
-    }
+    if (result == null) return;
+    await repo.createMaterial(
+      courseId: result.courseId,
+      title: result.title,
+      content: result.content,
+    );
+    _refresh();
   }
 
   Future<void> _showAddGradeDialog(
     AcademicRepository repo,
     List<CourseEntry> courses,
   ) async {
-    String selectedCourse = _selectedCourseId ?? courses.first.id;
-    final titleController = TextEditingController(text: tr('平时测验'));
-    final scoreController = TextEditingController();
-    final maxController = TextEditingController(text: '100');
-
-    final confirmed = await showDialog<bool>(
+    final draft = await showDialog<CourseGradeDraft>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text(tr('录入成绩')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedCourse,
-                    decoration: InputDecoration(labelText: tr('所属课程')),
-                    items: courses
-                        .map((c) => DropdownMenuItem(
-                              value: c.id,
-                              child: Text(c.name),
-                            ))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) setDialogState(() => selectedCourse = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: tr('成绩项目名称'),
-                      hintText: tr('如：期中成绩、作业1、随堂小测'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: scoreController,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(labelText: tr('得分')),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: maxController,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(labelText: tr('满分')),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr('取消')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final s = double.tryParse(scoreController.text.trim());
-                  final m = double.tryParse(maxController.text.trim());
-                  if (s == null || m == null || m <= 0) return;
-                  Navigator.pop(dialogContext, true);
-                },
-                child: Text(tr('保存')),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _CenterGradeDialog(
+        courses: courses,
+        initialCourseId: _selectedCourseId ?? courses.first.id,
       ),
     );
-
-    if (confirmed == true) {
-      final s = double.parse(scoreController.text.trim());
-      final m = double.parse(maxController.text.trim());
-      await repo.saveGrade(CourseGradeDraft(
-        courseId: selectedCourse,
-        title: titleController.text.trim().isEmpty
-            ? tr('成绩记录')
-            : titleController.text.trim(),
-        score: s,
-        maximum: m,
-      ));
-      _refresh();
-    }
+    if (draft == null) return;
+    await repo.saveGrade(draft);
+    _refresh();
   }
 
   Future<void> _showMaterialDetailDialog(
     GlobalAcademicMaterial material,
     AcademicRepository repo,
   ) async {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final courseColor =
+        _adaptiveCourseColor(material.courseColor, theme.brightness);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1486,11 +1193,10 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: _parseColor(material.courseColor)
-                          .withValues(alpha: 0.15),
+                      color: courseColor.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1498,7 +1204,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _parseColor(material.courseColor),
+                        color: courseColor,
                       ),
                     ),
                   ),
@@ -1507,7 +1213,8 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                     tooltip: tr('复制内容'),
                     icon: const Icon(Icons.copy_outlined, size: 20),
                     onPressed: () {
-                      final text = '${material.title}\n\n${material.content ?? ''}';
+                      final text =
+                          '${material.title}\n\n${material.content ?? ''}';
                       Clipboard.setData(ClipboardData(text: text));
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(tr('已复制资料内容'))),
@@ -1517,7 +1224,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   IconButton(
                     tooltip: tr('删除资料'),
                     icon: const Icon(Icons.delete_outline, size: 20),
-                    color: Colors.red,
+                    color: scheme.error,
                     onPressed: () {
                       Navigator.pop(sheetContext);
                       _confirmDelete(
@@ -1546,7 +1253,8 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                    color:
+                        scheme.surfaceContainerHighest.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: SelectableText(
@@ -1557,7 +1265,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
               else
                 Text(
                   tr('（无正文内容）'),
-                  style: TextStyle(color: Theme.of(context).hintColor),
+                  style: TextStyle(color: scheme.outline),
                 ),
             ],
           ),
@@ -1571,6 +1279,7 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     required String content,
     required Future<void> Function() onConfirm,
   }) async {
+    final scheme = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1582,7 +1291,10 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
             child: Text(tr('取消')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(tr('删除')),
           ),
@@ -1593,5 +1305,627 @@ class _AcademicCenterPageState extends ConsumerState<AcademicCenterPage>
     if (confirmed == true) {
       await onConfirm();
     }
+  }
+}
+
+class _CenterAssignmentDialog extends StatefulWidget {
+  const _CenterAssignmentDialog({
+    required this.courses,
+    required this.initialCourseId,
+  });
+
+  final List<CourseEntry> courses;
+  final String initialCourseId;
+
+  @override
+  State<_CenterAssignmentDialog> createState() =>
+      _CenterAssignmentDialogState();
+}
+
+class _CenterAssignmentDialogState extends State<_CenterAssignmentDialog> {
+  late String _selectedCourse;
+  final _title = TextEditingController();
+  final _method = TextEditingController();
+  DateTime? _dueDate;
+  TimeOfDay? _dueTime;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCourse = widget.initialCourseId;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _method.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _title.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = tr('请输入作业名称'));
+      return;
+    }
+    DateTime? dueAt;
+    if (_dueDate != null) {
+      dueAt = DateTime(
+        _dueDate!.year,
+        _dueDate!.month,
+        _dueDate!.day,
+        _dueTime?.hour ?? 23,
+        _dueTime?.minute ?? 59,
+      );
+    }
+    final method = _method.text.trim();
+    Navigator.pop(context, (
+      courseId: _selectedCourse,
+      title: title,
+      submissionMethod: method.isEmpty ? null : method,
+      dueAt: dueAt,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyboardSafeFormDialog(
+      title: Text(tr('添加作业')),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _selectedCourse,
+            decoration: InputDecoration(labelText: tr('所属课程')),
+            items: widget.courses
+                .map(
+                  (c) => DropdownMenuItem(
+                    value: c.id,
+                    child: Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (val) {
+              if (val != null) setState(() => _selectedCourse = val);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _title,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: tr('作业名称 *'),
+              hintText: tr('如：第4章课后练习、期中论文'),
+              errorText: _error,
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _method,
+            decoration: InputDecoration(
+              labelText: tr('提交方式（可选）'),
+              hintText: tr('如：雨课堂、邮箱、纸质递交'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.calendar_today_outlined),
+            title: Text(tr('截止日期（可选）')),
+            subtitle: Text(
+              _dueDate == null
+                  ? tr('未设置')
+                  : '${_dueDate!.year}-${_dueDate!.month.toString().padLeft(2, '0')}-${_dueDate!.day.toString().padLeft(2, '0')} '
+                      '${_dueTime?.format(context) ?? ''}',
+            ),
+            trailing: _dueDate != null
+                ? IconButton(
+                    tooltip: tr('清除截止日期'),
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() {
+                      _dueDate = null;
+                      _dueTime = null;
+                    }),
+                  )
+                : null,
+            onTap: () async {
+              final pickedDate = await showDatePicker(
+                context: context,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+                initialDate: _dueDate ?? DateTime.now(),
+              );
+              if (pickedDate != null && context.mounted) {
+                final pickedTime = await showTimePicker(
+                  context: context,
+                  initialTime:
+                      _dueTime ?? const TimeOfDay(hour: 23, minute: 59),
+                );
+                if (!mounted) return;
+                setState(() {
+                  _dueDate = pickedDate;
+                  _dueTime = pickedTime;
+                });
+              }
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(onPressed: _submit, child: Text(tr('保存'))),
+      ],
+    );
+  }
+}
+
+class _CenterExamDialog extends StatefulWidget {
+  const _CenterExamDialog({
+    required this.courses,
+    required this.initialCourseId,
+  });
+
+  final List<CourseEntry> courses;
+  final String initialCourseId;
+
+  @override
+  State<_CenterExamDialog> createState() => _CenterExamDialogState();
+}
+
+class _CenterExamDialogState extends State<_CenterExamDialog> {
+  late String _selectedCourse;
+  final _title = TextEditingController();
+  final _location = TextEditingController();
+  final _notes = TextEditingController();
+  DateTime _examDate = DateTime.now().add(const Duration(days: 7));
+  TimeOfDay _startTime = const TimeOfDay(hour: 9, minute: 0);
+  TimeOfDay _endTime = const TimeOfDay(hour: 11, minute: 0);
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCourse = widget.initialCourseId;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _location.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _title.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = tr('请输入考试名称'));
+      return;
+    }
+    final start = DateTime(
+      _examDate.year,
+      _examDate.month,
+      _examDate.day,
+      _startTime.hour,
+      _startTime.minute,
+    );
+    final end = DateTime(
+      _examDate.year,
+      _examDate.month,
+      _examDate.day,
+      _endTime.hour,
+      _endTime.minute,
+    );
+    if (!end.isAfter(start)) {
+      setState(() => _error = tr('结束时间必须晚于开始时间'));
+      return;
+    }
+    final loc = _location.text.trim();
+    final notes = _notes.text.trim();
+    Navigator.pop(context, (
+      courseId: _selectedCourse,
+      title: title,
+      start: start,
+      end: end,
+      location: loc.isEmpty ? null : loc,
+      notes: notes.isEmpty ? null : notes,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyboardSafeFormDialog(
+      title: Text(tr('添加考试日程')),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _selectedCourse,
+            decoration: InputDecoration(labelText: tr('所属课程')),
+            items: widget.courses
+                .map(
+                  (c) => DropdownMenuItem(
+                    value: c.id,
+                    child: Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (val) {
+              if (val != null) setState(() => _selectedCourse = val);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _title,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: tr('考试名称 *'),
+              hintText: tr('如：期中考试、期末闭卷'),
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.event_outlined),
+            title: Text(tr('考试日期')),
+            subtitle: Text(
+              '${_examDate.year}-${_examDate.month.toString().padLeft(2, '0')}-${_examDate.day.toString().padLeft(2, '0')}',
+            ),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+                initialDate: _examDate,
+              );
+              if (picked != null) setState(() => _examDate = picked);
+            },
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('开始时间')),
+                  subtitle: Text(_startTime.format(context)),
+                  onTap: () async {
+                    final val = await showTimePicker(
+                      context: context,
+                      initialTime: _startTime,
+                    );
+                    if (val != null) {
+                      setState(() {
+                        _startTime = val;
+                        _error = null;
+                      });
+                    }
+                  },
+                ),
+              ),
+              Expanded(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('结束时间')),
+                  subtitle: Text(_endTime.format(context)),
+                  onTap: () async {
+                    final val = await showTimePicker(
+                      context: context,
+                      initialTime: _endTime,
+                    );
+                    if (val != null) {
+                      setState(() {
+                        _endTime = val;
+                        _error = null;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          TextField(
+            controller: _location,
+            decoration: InputDecoration(
+              labelText: tr('考场地点（可选）'),
+              hintText: tr('如：教三-301、第一阶梯教室'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notes,
+            decoration: InputDecoration(
+              labelText: tr('备注（可选）'),
+              hintText: tr('如：携带计算器、闭卷'),
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(onPressed: _submit, child: Text(tr('保存'))),
+      ],
+    );
+  }
+}
+
+class _CenterMaterialDialog extends StatefulWidget {
+  const _CenterMaterialDialog({
+    required this.courses,
+    required this.initialCourseId,
+  });
+
+  final List<CourseEntry> courses;
+  final String initialCourseId;
+
+  @override
+  State<_CenterMaterialDialog> createState() => _CenterMaterialDialogState();
+}
+
+class _CenterMaterialDialogState extends State<_CenterMaterialDialog> {
+  late String _selectedCourse;
+  final _title = TextEditingController();
+  final _content = TextEditingController();
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCourse = widget.initialCourseId;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _content.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _title.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = tr('请输入资料标题'));
+      return;
+    }
+    final content = _content.text.trim();
+    Navigator.pop(context, (
+      courseId: _selectedCourse,
+      title: title,
+      content: content.isEmpty ? null : content,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyboardSafeFormDialog(
+      title: Text(tr('添加课程资料')),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _selectedCourse,
+            decoration: InputDecoration(labelText: tr('所属课程')),
+            items: widget.courses
+                .map(
+                  (c) => DropdownMenuItem(
+                    value: c.id,
+                    child: Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (val) {
+              if (val != null) setState(() => _selectedCourse = val);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _title,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: tr('资料标题 *'),
+              hintText: tr('如：第3章核心公式集、复习参考大纲'),
+              errorText: _error,
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _content,
+            maxLines: 4,
+            decoration: InputDecoration(
+              labelText: tr('资料内容或摘录（可选）'),
+              hintText: tr('粘贴知识点重点、参考链接或书目...'),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(onPressed: _submit, child: Text(tr('保存'))),
+      ],
+    );
+  }
+}
+
+class _CenterGradeDialog extends StatefulWidget {
+  const _CenterGradeDialog({
+    required this.courses,
+    required this.initialCourseId,
+  });
+
+  final List<CourseEntry> courses;
+  final String initialCourseId;
+
+  @override
+  State<_CenterGradeDialog> createState() => _CenterGradeDialogState();
+}
+
+class _CenterGradeDialogState extends State<_CenterGradeDialog> {
+  late String _selectedCourse;
+  final _title = TextEditingController(text: tr('平时测验'));
+  final _score = TextEditingController();
+  final _max = TextEditingController(text: '100');
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCourse = widget.initialCourseId;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _score.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final s = double.tryParse(_score.text.trim());
+    final m = double.tryParse(_max.text.trim());
+    if (s == null || m == null || m <= 0) {
+      setState(() => _error = tr('请输入有效的得分与满分'));
+      return;
+    }
+    if (s < 0 || s > m) {
+      setState(() => _error = tr('得分必须在 0 和满分之间'));
+      return;
+    }
+    Navigator.pop(
+      context,
+      CourseGradeDraft(
+        courseId: _selectedCourse,
+        title: _title.text.trim().isEmpty ? tr('成绩记录') : _title.text.trim(),
+        score: s,
+        maximum: m,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyboardSafeFormDialog(
+      title: Text(tr('录入成绩')),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _selectedCourse,
+            decoration: InputDecoration(labelText: tr('所属课程')),
+            items: widget.courses
+                .map(
+                  (c) => DropdownMenuItem(
+                    value: c.id,
+                    child: Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (val) {
+              if (val != null) setState(() => _selectedCourse = val);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _title,
+            decoration: InputDecoration(
+              labelText: tr('成绩项目名称'),
+              hintText: tr('如：期中成绩、作业1、随堂小测'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _score,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: tr('得分')),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _max,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: tr('满分')),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(onPressed: _submit, child: Text(tr('保存'))),
+      ],
+    );
   }
 }

@@ -28,49 +28,55 @@ Future<MoodDraft?> showMoodRecordDialog(
       builder: (context, setState) => AlertDialog(
         title: Text(tr('{0}月{1}日的心情', [date.month, date.day])),
         content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: MoodCatalog.values.map((option) {
-                final selected = code == option.code;
-                return ChoiceChip(
-                  selected: selected,
-                  avatar: Text(option.emoji),
-                  label: Text(option.label),
-                  selectedColor: option.color.withValues(alpha: .36),
-                  onSelected: (_) => setState(() => code = option.code),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 18),
-            Row(children: [
-              Text(tr('感受强度')),
-              Expanded(
-                child: Slider(
-                  value: intensity.toDouble(),
-                  min: 1,
-                  max: 5,
-                  divisions: 4,
-                  label: '$intensity',
-                  onChanged: (value) =>
-                      setState(() => intensity = value.round()),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: MoodCatalog.values.map((option) {
+                  final selected = code == option.code;
+                  return ChoiceChip(
+                    showCheckmark: false,
+                    selected: selected,
+                    avatar: Text(option.emoji),
+                    label: Text(option.label),
+                    selectedColor: option.color.withValues(alpha: .36),
+                    onSelected: (_) => setState(() => code = option.code),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Text(tr('感受强度')),
+                  Expanded(
+                    child: Slider(
+                      value: intensity.toDouble(),
+                      min: 1,
+                      max: 5,
+                      divisions: 4,
+                      label: '$intensity',
+                      onChanged: (value) =>
+                          setState(() => intensity = value.round()),
+                    ),
+                  ),
+                  Text('$intensity'),
+                ],
+              ),
+              TextField(
+                controller: note,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: tr('想说的话（可选）'),
+                  hintText: tr('只保存在本机，不进入全局搜索'),
                 ),
               ),
-              Text('$intensity'),
-            ]),
-            TextField(
-              controller: note,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 1000,
-              decoration: InputDecoration(
-                labelText: tr('想说的话（可选）'),
-                hintText: tr('只保存在本机，不进入全局搜索'),
-              ),
-            ),
-          ]),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -203,6 +209,7 @@ Future<LifeEventDraft?> showLifeEventDialog(
                   date: date,
                   timeMinutes:
                       time == null ? null : time!.hour * 60 + time!.minute,
+                  eventType: current?.eventType ?? 'LIFE',
                   note: note.text,
                   relationshipId: relationshipId,
                 ),
@@ -237,28 +244,31 @@ Future<RelationshipDraft?> showRelationshipDialog(
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => KeyboardSafeFormDialog(
         title: Text(current == null ? tr('建立关系档案') : tr('修改关系档案')),
-        body: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: name,
-            autofocus: true,
-            decoration: InputDecoration(labelText: tr('对方名称')),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: nickname,
-            decoration: InputDecoration(labelText: tr('昵称（可选）')),
-          ),
-          _DateField(
-            label: tr('在一起的日期（可选）'),
-            date: start,
-            onChanged: (value) => setState(() => start = value),
-          ),
-          _DateField(
-            label: tr('生日（可选）'),
-            date: birthday,
-            onChanged: (value) => setState(() => birthday = value),
-          ),
-        ]),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              autofocus: true,
+              decoration: InputDecoration(labelText: tr('对方名称')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: nickname,
+              decoration: InputDecoration(labelText: tr('昵称（可选）')),
+            ),
+            _DateField(
+              label: tr('在一起的日期（可选）'),
+              date: start,
+              onChanged: (value) => setState(() => start = value),
+            ),
+            _DateField(
+              label: tr('生日（可选）'),
+              date: birthday,
+              onChanged: (value) => setState(() => birthday = value),
+            ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -272,6 +282,7 @@ Future<RelationshipDraft?> showRelationshipDialog(
                 RelationshipDraft(
                   name: name.text,
                   nickname: nickname.text,
+                  relationType: current?.relationType ?? 'PARTNER',
                   startDate: start,
                   birthday: birthday,
                 ),
@@ -292,37 +303,60 @@ Future<CycleDraft?> showCycleDialog(
   BuildContext context, {
   required String relationshipId,
   required DateTime selectedDate,
+  CycleRecordEntry? current,
 }) async {
-  var start = selectedDate;
-  DateTime? end;
-  final note = TextEditingController();
+  var start = current == null
+      ? selectedDate
+      : DateKeys.fromLocalDateKey(current.startDate);
+  DateTime? end = current?.endDate == null
+      ? null
+      : DateKeys.fromLocalDateKey(current!.endDate!);
+  if (end != null && end.isBefore(start)) end = start;
+  final note = TextEditingController(text: current?.note ?? '');
   final result = await showDialog<CycleDraft>(
     context: context,
     barrierDismissible: false,
     builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text(tr('手动记录生理期')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(tr('仅记录实际日期，不做医疗判断或周期预测。')),
-          _DateField(
-            label: tr('开始日期'),
-            date: start,
-            allowClear: false,
-            onChanged: (value) {
-              if (value != null) setState(() => start = value);
-            },
-          ),
-          _DateField(
-            label: tr('结束日期（可稍后补充）'),
-            date: end,
-            firstDate: start,
-            onChanged: (value) => setState(() => end = value),
-          ),
-          TextField(
-            controller: note,
-            decoration: InputDecoration(labelText: tr('备注（可选）')),
-          ),
-        ]),
+      builder: (context, setState) => KeyboardSafeFormDialog(
+        title: Text(current == null ? tr('手动记录生理期') : tr('编辑生理期记录')),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr('仅记录实际日期，不做医疗判断或周期预测。'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            _DateField(
+              label: tr('开始日期'),
+              date: start,
+              allowClear: false,
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    start = value;
+                    if (end != null && end!.isBefore(start)) {
+                      end = start;
+                    }
+                  });
+                }
+              },
+            ),
+            _DateField(
+              label: tr('结束日期（可稍后补充）'),
+              date: end,
+              firstDate: start,
+              onChanged: (value) => setState(() => end = value),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: note,
+              decoration: InputDecoration(labelText: tr('备注（可选）')),
+            ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

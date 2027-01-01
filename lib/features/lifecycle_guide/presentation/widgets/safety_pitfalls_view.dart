@@ -46,7 +46,8 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: SizedBox(
-            height: 40,
+            height: (40.0 * MediaQuery.textScalerOf(context).scale(1.0))
+                .clamp(40.0, 56.0),
             child: ListView.separated(
               key: const PageStorageKey('safety_pitfalls_categories'),
               scrollDirection: Axis.horizontal,

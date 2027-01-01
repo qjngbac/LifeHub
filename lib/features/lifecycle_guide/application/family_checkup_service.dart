@@ -13,41 +13,63 @@ class FamilyCheckupService {
     if (allCheckups.isEmpty) return const [];
 
     final matched = <CheckupScheduleItem>[];
-    final isFemale = memberName.contains('女') ||
-        memberName.contains('妈') ||
-        memberName.contains('妻') ||
-        memberName.contains('妹') ||
-        memberName.contains('姐') ||
-        memberName.contains('婆') ||
+    final isFemaleSpecialStage =
+        stageIndex == 8 || stageIndex == 9 || stageIndex == 10;
+    final genderSearchName = memberName.replaceAll('父母', '');
+    final isFemale = isFemaleSpecialStage ||
+        genderSearchName.contains('女') ||
+        genderSearchName.contains('妈') ||
+        genderSearchName.contains('母') ||
+        genderSearchName.contains('妻') ||
+        genderSearchName.contains('妹') ||
+        genderSearchName.contains('姐') ||
+        genderSearchName.contains('婆') ||
         roleLabel.contains('女性') ||
         roleLabel.contains('孕') ||
+        roleLabel.contains('经期') ||
         roleLabel.contains('更年期') ||
-        stageIndex == 4;
+        roleLabel.contains('专项 A') ||
+        roleLabel.contains('专项 B') ||
+        roleLabel.contains('专项 C');
 
-    final isMale = memberName.contains('爸') ||
-        memberName.contains('父') ||
-        memberName.contains('夫') ||
-        memberName.contains('哥') ||
-        memberName.contains('弟') ||
-        memberName.contains('公') ||
-        memberName.contains('男');
+    final isMale = !isFemaleSpecialStage &&
+        (genderSearchName.contains('爸') ||
+            genderSearchName.contains('父') ||
+            genderSearchName.contains('夫') ||
+            genderSearchName.contains('哥') ||
+            genderSearchName.contains('弟') ||
+            genderSearchName.contains('公') ||
+            genderSearchName.contains('男'));
 
     for (final c in allCheckups) {
       final item = c.item;
       final target = c.target;
 
       // Filter by gender specific
-      if (item.contains('前列腺') || target.contains('男性')) {
+      if (item.contains('前列腺') ||
+          (target.contains('男性') && !target.contains('女性'))) {
         if (!isMale && !target.contains('全员')) continue;
       }
-      if (item.contains('乳腺') || item.contains('宫颈') || target.contains('女性')) {
+      if (item.contains('乳腺') ||
+          item.contains('宫颈') ||
+          (target.contains('女性') && !target.contains('男性'))) {
         if (!isFemale && !target.contains('全员')) continue;
       }
 
-      // Stage-specific matching
+      // Aligned with catalog.json 11 stages:
+      // 0: 婴幼儿 (0–3)
+      // 1: 儿童 (3–12)
+      // 2: 青少年 (12–18)
+      // 3: 青年 (18–25)
+      // 4: 成年 (25–35)
+      // 5: 中年 (35–50)
+      // 6: 中老年 (50–65)
+      // 7: 老年 (65+)
+      // 8: 专项 A（孕期 · 哺乳期）
+      // 9: 专项 B（经期）
+      // 10: 专项 C（更年期）
       switch (stageIndex) {
-        case 0: // 婴幼儿
-        case 1: // 学龄前
+        case 0: // 婴幼儿 (0-3岁)
           if (item.contains('视力') ||
               item.contains('口腔') ||
               item.contains('血常规') ||
@@ -56,66 +78,85 @@ class FamilyCheckupService {
           }
           break;
 
-        case 2: // 学龄期
+        case 1: // 儿童 (3-12岁)
+        case 2: // 青少年 (12-18岁)
           if (item.contains('视力') ||
               item.contains('口腔') ||
               item.contains('血常规') ||
-              item.contains('体重')) {
+              item.contains('体重') ||
+              item.contains('骨龄') ||
+              item.contains('脊柱侧弯')) {
             matched.add(c);
           }
           break;
 
-        case 3: // 青年
+        case 3: // 青年 (18-25岁)
           if (item.contains('血压') ||
               item.contains('口腔') ||
               item.contains('肝功能') ||
               item.contains('血常规') ||
               item.contains('视力') ||
-              item.contains('甲状腺')) {
-            matched.add(c);
-          }
-          break;
-
-        case 4: // 育龄女性
-          if (item.contains('乳腺') ||
-              item.contains('宫颈') ||
               item.contains('甲状腺') ||
-              item.contains('血压') ||
-              item.contains('血常规') ||
-              item.contains('口腔')) {
+              item.contains('幽门螺杆菌')) {
             matched.add(c);
           }
           break;
 
-        case 5: // 职业承压期 25-50
+        case 4: // 成年 (25-35岁)
+          if (item.contains('血压') ||
+              item.contains('血糖') ||
+              item.contains('血脂') ||
+              item.contains('肝功能') ||
+              item.contains('血常规') ||
+              item.contains('甲状腺') ||
+              item.contains('口腔') ||
+              item.contains('腹部超声') ||
+              item.contains('心电图') ||
+              (isFemale &&
+                  (item.contains('乳腺') ||
+                      item.contains('宫颈') ||
+                      item.contains('铁蛋白')))) {
+            matched.add(c);
+          }
+          break;
+
+        case 5: // 中年 (35-50岁)
           if (item.contains('胃肠镜') ||
               item.contains('血糖') ||
               item.contains('血脂') ||
               item.contains('肝功能') ||
               item.contains('血压') ||
               item.contains('口腔') ||
-              (isFemale && (item.contains('乳腺') || item.contains('宫颈')))) {
-            matched.add(c);
-          }
-          break;
-
-        case 6: // 中年转折 45-60
-          if (item.contains('胃肠镜') ||
-              item.contains('骨密度') ||
-              item.contains('血糖') ||
-              item.contains('血脂') ||
-              item.contains('肺部') ||
-              item.contains('结肠') ||
-              (isFemale && item.contains('乳腺')) ||
+              item.contains('腹部超声') ||
+              item.contains('心电图') ||
+              item.contains('颈动脉') ||
+              item.contains('血尿酸') ||
+              (isFemale && (item.contains('乳腺') || item.contains('宫颈'))) ||
               (isMale && item.contains('前列腺'))) {
             matched.add(c);
           }
           break;
 
-        case 7: // 老年 60-75
-        case 8: // 高龄 75+
+        case 6: // 中老年 (50-65岁)
+          if (item.contains('胃肠镜') ||
+              item.contains('骨密度') ||
+              item.contains('血糖') ||
+              item.contains('血脂') ||
+              item.contains('血压') ||
+              item.contains('肺部') ||
+              item.contains('结肠') ||
+              item.contains('颈动脉') ||
+              item.contains('眼压') ||
+              (isFemale && (item.contains('乳腺') || item.contains('宫颈'))) ||
+              (isMale && item.contains('前列腺'))) {
+            matched.add(c);
+          }
+          break;
+
+        case 7: // 老年 (65岁以上)
           if (item.contains('骨密度') ||
               item.contains('视力') ||
+              item.contains('眼压') ||
               item.contains('听力') ||
               item.contains('胃肠镜') ||
               item.contains('血压') ||
@@ -123,20 +164,57 @@ class FamilyCheckupService {
               item.contains('血脂') ||
               item.contains('结肠') ||
               item.contains('肺部') ||
+              item.contains('认知功能') ||
+              (isFemale && item.contains('乳腺')) ||
               (isMale && item.contains('前列腺'))) {
             matched.add(c);
           }
           break;
 
-        case 9: // 慢病共病
-        case 10: // 姑息
+        case 8: // 专项 A（孕期 · 哺乳期）
+          if (item.contains('血常规') ||
+              item.contains('甲状腺') ||
+              item.contains('血糖') ||
+              item.contains('血压') ||
+              item.contains('口腔') ||
+              item.contains('尿常规') ||
+              item.contains('铁蛋白') ||
+              item.contains('肝功能')) {
+            matched.add(c);
+          }
+          break;
+
+        case 9: // 专项 B（经期）
+          if (item.contains('血常规') ||
+              item.contains('铁蛋白') ||
+              item.contains('甲状腺') ||
+              item.contains('乳腺') ||
+              item.contains('宫颈') ||
+              item.contains('血压')) {
+            matched.add(c);
+          }
+          break;
+
+        case 10: // 专项 C（更年期）
+          if (item.contains('骨密度') ||
+              item.contains('乳腺') ||
+              item.contains('宫颈') ||
+              item.contains('血脂') ||
+              item.contains('血糖') ||
+              item.contains('血压') ||
+              item.contains('甲状腺') ||
+              item.contains('铁蛋白') ||
+              item.contains('眼压')) {
+            matched.add(c);
+          }
+          break;
+
         default:
           if (item.contains('血压') ||
               item.contains('血糖') ||
               item.contains('血脂') ||
               item.contains('肝功能') ||
-              item.contains('视力') ||
-              item.contains('骨密度')) {
+              item.contains('视力')) {
             matched.add(c);
           }
           break;
@@ -148,8 +226,14 @@ class FamilyCheckupService {
       unique[m.item] = m;
     }
     if (unique.isEmpty) {
-      for (final c in allCheckups.take(5)) {
+      for (final c in allCheckups) {
+        final target = c.target;
+        final maleOnly = target.contains('男性') && !target.contains('女性');
+        final femaleOnly = target.contains('女性') && !target.contains('男性');
+        if (maleOnly && !isMale && !target.contains('全员')) continue;
+        if (femaleOnly && !isFemale && !target.contains('全员')) continue;
         unique[c.item] = c;
+        if (unique.length >= 5) break;
       }
     }
     return unique.values.toList();

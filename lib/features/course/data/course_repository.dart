@@ -384,30 +384,32 @@ class CourseRepository {
   }
 
   Future<CourseEntry> updateCourse(String id, CourseDraft draft) async {
-    final current = await (_database.select(_database.courses)
-          ..where((row) => row.id.equals(id)))
-        .getSingleOrNull();
-    if (current == null) throw StateError('Course not found.');
-    final semester = await (_database.select(_database.semesters)
-          ..where((row) => row.id.equals(draft.semesterId)))
-        .getSingleOrNull();
-    if (semester == null) throw StateError('Semester not found.');
-    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-    await (_database.update(_database.courses)
-          ..where((row) => row.id.equals(id)))
-        .write(CoursesCompanion(
-      name: Value(_required(draft.name, 'name')),
-      semesterId: Value(draft.semesterId),
-      teacher: Value(_optional(draft.teacher)),
-      room: Value(_optional(draft.room)),
-      color: Value(draft.color),
-      updatedAt: Value(now),
-      version: Value(current.version + 1),
-    ));
-    await _log('COURSE', id, operation: 'UPDATE');
-    return (_database.select(_database.courses)
-          ..where((row) => row.id.equals(id)))
-        .getSingle();
+    return _database.transaction(() async {
+      final current = await (_database.select(_database.courses)
+            ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
+          .getSingleOrNull();
+      if (current == null) throw StateError('Course not found.');
+      final semester = await (_database.select(_database.semesters)
+            ..where((row) => row.id.equals(draft.semesterId)))
+          .getSingleOrNull();
+      if (semester == null) throw StateError('Semester not found.');
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await (_database.update(_database.courses)
+            ..where((row) => row.id.equals(id)))
+          .write(CoursesCompanion(
+        name: Value(_required(draft.name, 'name')),
+        semesterId: Value(draft.semesterId),
+        teacher: Value(_optional(draft.teacher)),
+        room: Value(_optional(draft.room)),
+        color: Value(draft.color),
+        updatedAt: Value(now),
+        version: Value(current.version + 1),
+      ));
+      await _log('COURSE', id, operation: 'UPDATE');
+      return (_database.select(_database.courses)
+            ..where((row) => row.id.equals(id)))
+          .getSingle();
+    });
   }
 
   Future<void> deleteCourse(String id) async {
@@ -419,42 +421,92 @@ class CourseRepository {
     await _database.transaction(() async {
       await (_database.update(_database.courseSchedules)
             ..where((row) => row.courseId.equals(id) & row.deletedAt.isNull()))
-          .write(CourseSchedulesCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
+          .write(CourseSchedulesCompanion.custom(
+        deletedAt: Variable(now),
+        updatedAt: Variable(now),
+        version: _database.courseSchedules.version + const Variable(1),
       ));
 
-      // Cascade soft-delete materials linked to this course
+      // Unlink materials linked to this course, and only soft-delete materials
+      // exclusively belonging to this course (never soft-delete shared materials).
       final linkedMaterials = await (_database.select(_database.entityLinks)
             ..where((row) =>
-                (row.sourceType.equals('COURSE') &
-                    row.sourceId.equals(id) &
-                    row.targetType.equals('SAVED_ITEM')) |
-                (row.targetType.equals('COURSE') &
-                    row.targetId.equals(id) &
-                    row.sourceType.equals('SAVED_ITEM'))))
+                row.deletedAt.isNull() &
+                ((row.sourceType.equals('COURSE') &
+                        row.sourceId.equals(id) &
+                        row.targetType.equals('SAVED_ITEM')) |
+                    (row.targetType.equals('COURSE') &
+                        row.targetId.equals(id) &
+                        row.sourceType.equals('SAVED_ITEM')))))
+          .get();
+      final associatedMaterials = await (_database.select(_database.savedItems)
+            ..where((row) =>
+                row.deletedAt.isNull() &
+                row.associationType.equals('COURSE') &
+                row.associationId.equals(id)))
           .get();
       final materialIds = <String>{
         for (final link in linkedMaterials)
           link.sourceType == 'SAVED_ITEM' ? link.sourceId : link.targetId,
+        for (final item in associatedMaterials) item.id,
       };
-
-      if (materialIds.isNotEmpty) {
-        await (_database.update(_database.savedItems)
-              ..where((row) => row.id.isIn(materialIds)))
-            .write(SavedItemsCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
+      if (linkedMaterials.isNotEmpty) {
+        final linkIds = linkedMaterials.map((link) => link.id).toList();
+        await (_database.update(_database.entityLinks)
+              ..where((row) => row.id.isIn(linkIds)))
+            .write(EntityLinksCompanion.custom(
+          deletedAt: Variable(now),
+          updatedAt: Variable(now),
+          version: _database.entityLinks.version + const Variable(1),
         ));
       }
-      await (_database.update(_database.savedItems)
-            ..where((row) =>
-                row.associationType.equals('COURSE') &
-                row.associationId.equals(id)))
-          .write(SavedItemsCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-      ));
+      final exclusiveMaterialIds = <String>[];
+      final detachSharedIds = <String>[];
+      for (final materialId in materialIds) {
+        final otherLinks = await (_database.select(_database.entityLinks)
+              ..where((row) =>
+                  row.deletedAt.isNull() &
+                  ((row.sourceType.equals('SAVED_ITEM') &
+                          row.sourceId.equals(materialId)) |
+                      (row.targetType.equals('SAVED_ITEM') &
+                          row.targetId.equals(materialId))))
+              ..limit(1))
+            .get();
+        final item = await (_database.select(_database.savedItems)
+              ..where((row) => row.id.equals(materialId)))
+            .getSingleOrNull();
+        if (item == null || item.deletedAt != null) continue;
+        if (otherLinks.isNotEmpty) {
+          if (item.associationType == 'COURSE' && item.associationId == id) {
+            detachSharedIds.add(materialId);
+          }
+          continue;
+        }
+        final ownedByOther = item.associationId != null &&
+            !(item.associationType == 'COURSE' && item.associationId == id);
+        if (!ownedByOther) {
+          exclusiveMaterialIds.add(materialId);
+        }
+      }
+      if (detachSharedIds.isNotEmpty) {
+        await (_database.update(_database.savedItems)
+              ..where((row) => row.id.isIn(detachSharedIds)))
+            .write(SavedItemsCompanion.custom(
+          associationType: const Constant(null),
+          associationId: const Constant(null),
+          updatedAt: Variable(now),
+          version: _database.savedItems.version + const Variable(1),
+        ));
+      }
+      if (exclusiveMaterialIds.isNotEmpty) {
+        await (_database.update(_database.savedItems)
+              ..where((row) => row.id.isIn(exclusiveMaterialIds)))
+            .write(SavedItemsCompanion.custom(
+          deletedAt: Variable(now),
+          updatedAt: Variable(now),
+          version: _database.savedItems.version + const Variable(1),
+        ));
+      }
 
       await (_database.update(_database.courses)
             ..where((row) => row.id.equals(id)))
@@ -629,6 +681,12 @@ class CourseRepository {
       final course = coursesById[schedule.courseId];
       final semester = course == null ? null : semestersById[course.semesterId];
       if (course == null || semester == null) continue;
+      final clampedWeeks = DateKeys.parseWeekSetClamped(
+        schedule.weekSet,
+        totalWeeks: semester.totalWeeks,
+      ).toList()
+        ..sort();
+      if (clampedWeeks.isEmpty) continue;
       final excluded = (jsonDecode(schedule.excludedDates) as List)
           .map((value) => value as int)
           .toSet();
@@ -650,7 +708,7 @@ class CourseRepository {
           weekday: schedule.weekday,
           startMinutes: schedule.startMinutes,
           endMinutes: schedule.endMinutes,
-          weekSet: schedule.weekSet,
+          weekSet: clampedWeeks.join(','),
           excludedDateKeys: excluded,
           roomOverride: schedule.roomOverride,
           reminderMinutes: schedule.reminderMinutes,

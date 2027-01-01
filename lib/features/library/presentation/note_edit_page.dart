@@ -16,7 +16,7 @@ import 'package:lifehub/l10n/app_localizations.dart';
 // 这里保持再导出，便于既有引用方与测试直接 import 本文件。
 export 'package:lifehub/features/library/domain/markdown_editing.dart';
 
-final List<({String name, String hex, Color color})> noteColors = [
+const List<({String name, String hex, Color color})> noteColors = [
   (name: tr('默认白'), hex: '#FFFFFF', color: Colors.white),
   (name: tr('温润鹅黄'), hex: '#FFF9C4', color: Color(0xFFFFF9C4)),
   (name: tr('清新薄荷'), hex: '#E8F5E9', color: Color(0xFFE8F5E9)),
@@ -26,7 +26,7 @@ final List<({String name, String hex, Color color})> noteColors = [
   (name: tr('暖杏柔橙'), hex: '#FFF3E0', color: Color(0xFFFFF3E0)),
 ];
 
-final List<({String name, double size})> noteFontSizes = [
+const List<({String name, double size})> noteFontSizes = [
   (name: tr('紧凑 (小)'), size: 15.0),
   (name: tr('标准 (默认)'), size: 17.0),
   (name: tr('稍大 (舒服)'), size: 19.5),
@@ -67,24 +67,39 @@ class NoteUndoController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void runWithoutRecording(void Function() action) {
+    _isPerformingUndoRedo = true;
+    try {
+      action();
+    } finally {
+      _isPerformingUndoRedo = false;
+    }
+  }
+
   TextEditingValue? undo(TextEditingValue current) {
     if (!canUndo) return null;
     _isPerformingUndoRedo = true;
-    _redoStack.add(current);
-    final previous = _undoStack.removeLast();
-    _isPerformingUndoRedo = false;
-    notifyListeners();
-    return previous;
+    try {
+      _redoStack.add(current);
+      final previous = _undoStack.removeLast();
+      notifyListeners();
+      return previous;
+    } finally {
+      _isPerformingUndoRedo = false;
+    }
   }
 
   TextEditingValue? redo(TextEditingValue current) {
     if (!canRedo) return null;
     _isPerformingUndoRedo = true;
-    _undoStack.add(current);
-    final next = _redoStack.removeLast();
-    _isPerformingUndoRedo = false;
-    notifyListeners();
-    return next;
+    try {
+      _undoStack.add(current);
+      final next = _redoStack.removeLast();
+      notifyListeners();
+      return next;
+    } finally {
+      _isPerformingUndoRedo = false;
+    }
   }
 }
 
@@ -161,6 +176,19 @@ class NoteTextEditingController extends TextEditingController {
           );
           return;
         }
+        final continued = continueListOnLineBreak(
+          oldText: oldText,
+          newText: newText,
+          insertionStart: commonPrefix,
+          insertedLength: insertedLength,
+        );
+        if (continued != null) {
+          super.value = TextEditingValue(
+            text: continued.text,
+            selection: TextSelection.collapsed(offset: continued.cursor),
+          );
+          return;
+        }
       }
     }
 
@@ -194,6 +222,7 @@ class NoteTextEditingController extends TextEditingController {
       letterSpacing: 0,
     );
 
+    final colorScheme = Theme.of(context).colorScheme;
     for (int i = 0; i < lines.length; i++) {
       final line = lines[i];
       final lineEnding = i < lines.length - 1 ? '\n' : '';
@@ -218,6 +247,43 @@ class NoteTextEditingController extends TextEditingController {
           baseStyle.copyWith(
             fontSize: _fontSize * 1.18,
             fontWeight: FontWeight.bold,
+          ),
+          hiddenTokenStyle,
+          spans,
+        );
+      } else if (line.startsWith('- [ ] ')) {
+        // 未完成待办项：突出主色标记，保持字符长度严格一致
+        spans.add(
+          TextSpan(
+            text: '- [ ] ',
+            style: baseStyle.copyWith(
+              color: colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+        _parseInline(
+          line.substring(6) + lineEnding,
+          baseStyle,
+          hiddenTokenStyle,
+          spans,
+        );
+      } else if (line.startsWith('- [x] ') || line.startsWith('- [X] ')) {
+        // 已完成待办项：绿色标记，正文柔和灰显并加删除线
+        spans.add(
+          TextSpan(
+            text: line.substring(0, 6),
+            style: baseStyle.copyWith(
+              color: const Color(0xFF10B981),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+        _parseInline(
+          line.substring(6) + lineEnding,
+          baseStyle.copyWith(
+            color: colorScheme.outline,
+            decoration: TextDecoration.lineThrough,
           ),
           hiddenTokenStyle,
           spans,
@@ -326,7 +392,8 @@ class NoteEditPage extends ConsumerStatefulWidget {
   ConsumerState<NoteEditPage> createState() => _NoteEditPageState();
 }
 
-class _NoteEditPageState extends ConsumerState<NoteEditPage> {
+class _NoteEditPageState extends ConsumerState<NoteEditPage>
+    with WidgetsBindingObserver {
   late final TextEditingController _titleController;
   late final NoteTextEditingController _contentController;
   late final NoteUndoController _undoController;
@@ -350,18 +417,21 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
   bool _initialSensitive = false;
   List<String> _initialTags = [];
 
-  bool _isSaving = false;
+  Future<bool>? _saveInProgress;
+  Future<bool>? _tagLoad;
+  bool _closing = false;
   bool _hasModified = false;
 
   // 上一次渲染所用的样式激活态与正文快照，用于抑制拖选过程中的无谓重建
   bool _boldActive = false;
   bool _italicActive = false;
   bool _strikeActive = false;
-  String _lastRecordedContent = '';
+  TextEditingValue _lastRecordedValue = TextEditingValue.empty;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _undoController = NoteUndoController();
     _undoController.addListener(() {
       if (mounted) setState(() {});
@@ -415,14 +485,10 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
 
     _titleController.addListener(_onTitleChanged);
     _contentController.addListener(_onContentChanged);
-    _lastRecordedContent = _contentController.text;
+    _lastRecordedValue = _contentController.value;
 
-    if (_contentController.text.isNotEmpty) {
-      _undoController.recordChange(_contentController.value);
-    }
-
-    if (_noteId != null) {
-      _loadTags();
+    if (_noteId case final id?) {
+      _tagLoad = _loadTags(id);
     }
 
     // 首帧后校准一次工具栏样式激活态（初始选区在样式块内时也能正确高亮）
@@ -459,14 +525,16 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
   }
 
   void _onContentChanged() {
-    final text = _contentController.text;
-    if (text != _lastRecordedContent) {
-      // 正文真的变了：写入撤销栈，并强制刷新（字数、脏标记都要跟着更新）
-      _lastRecordedContent = text;
-      _undoController.recordChange(_contentController.value);
+    final currentValue = _contentController.value;
+    if (currentValue.text != _lastRecordedValue.text) {
+      // 正文真的变了：压入变更前快照，保证首次撤销即生效且可撤回空白
+      final previousValue = _lastRecordedValue;
+      _lastRecordedValue = currentValue;
+      _undoController.recordChange(previousValue);
       _syncStateIfNeeded(force: true);
       return;
     }
+    _lastRecordedValue = currentValue;
     // 仅光标 / 选区变化：只有加粗、斜体、删除线高亮态变化时才重建，
     // 这样长按拖选时不会每帧重刷整页。
     _syncStateIfNeeded();
@@ -534,7 +602,10 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
   void _handleUndo() {
     final prev = _undoController.undo(_contentController.value);
     if (prev != null) {
-      _contentController.value = prev;
+      _undoController.runWithoutRecording(() {
+        _lastRecordedValue = prev;
+        _contentController.value = prev;
+      });
       _syncStateIfNeeded(force: true);
     }
   }
@@ -542,7 +613,10 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
   void _handleRedo() {
     final next = _undoController.redo(_contentController.value);
     if (next != null) {
-      _contentController.value = next;
+      _undoController.runWithoutRecording(() {
+        _lastRecordedValue = next;
+        _contentController.value = next;
+      });
       _syncStateIfNeeded(force: true);
     }
   }
@@ -599,20 +673,40 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
     );
   }
 
-  Future<void> _loadTags() async {
-    if (_noteId == null) return;
-    final repo = SavedItemRepository(ref.read(databaseProvider));
-    final tagEntries = await repo.tagsFor(_noteId!);
-    if (mounted) {
-      setState(() {
-        _tags = tagEntries.map((t) => t.name).toList();
-        _initialTags = List<String>.from(_tags);
-      });
+  Future<bool> _loadTags(String id) async {
+    try {
+      final repo = SavedItemRepository(ref.read(databaseProvider));
+      final tagEntries = await repo.tagsFor(id);
+      if (mounted) {
+        setState(() {
+          _tags = tagEntries.map((t) => t.name).toList();
+          _initialTags = List<String>.from(_tags);
+        });
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 一离开前台就启动保存，尽早在后台进程被回收前落库。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    switch (state) {
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _saveNote();
+      case AppLifecycleState.resumed:
+        break;
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (_sensitive) {
       ref.read(appLockProvider.notifier).lock();
     }
@@ -643,34 +737,53 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
     return Theme.of(context).scaffoldBackgroundColor;
   }
 
-  Future<void> _saveNote() async {
-    if (_isSaving) return;
+  Future<bool> _saveNote() =>
+      _saveInProgress ??= _savePendingChanges().whenComplete(() {
+        _saveInProgress = null;
+      });
 
-    // 核心逻辑修复：如果没有任何实质修改，绝不触发更新，杜绝点进退出误刷新更新时间
-    if (_noteId != null && !_hasRealModifications) {
-      return;
+  Future<bool> _savePendingChanges() async {
+    final database = ref.read(databaseProvider);
+    final repo = SavedItemRepository(database);
+    final refresh = ref.read(refreshProvider.notifier);
+    try {
+      while (mounted && _hasRealModifications) {
+        await _saveSnapshot(database, repo);
+        refresh.state++;
+      }
+      return true;
+    } catch (_) {
+      if (mounted) {
+        _showCapsuleToast(
+          icon: Icons.error_outline,
+          message: tr('便签保存失败，请重试'),
+          width: 210,
+        );
+      }
+      return false;
     }
+  }
 
+  Future<void> _saveSnapshot(
+    AppDatabase database,
+    SavedItemRepository repo,
+  ) async {
+    final id = _noteId;
     final userTitle = _titleController.text.trim();
     // 正文原样保存：首尾空行属于排版（代码块、行尾双空格换行），
     // 只用 trim 判断“是否真的写了内容”，绝不动原文。
     final content = _contentController.text;
     final hasContent = content.trim().isNotEmpty;
-
-    // 如果标题和正文全为空，不保存空便签
-    if (_noteId == null && userTitle.isEmpty && !hasContent) {
-      return;
-    }
-
-    _isSaving = true;
-    final repo = SavedItemRepository(ref.read(databaseProvider));
-    // 提前捕获通知器：PopScope 触发的保存可能在 await 期间失去 widget，
-    // 之后再 read(ref) 会抛异常；通知器本身不依赖 widget 生命周期。
-    final refresh = ref.read(refreshProvider.notifier);
+    final sensitive = _sensitive;
+    final fontSize = _fontSize;
+    // 标签只在用户编辑后写入，正文落库时可以继续等待原标签加载。
+    final changedTags = listEquals(_tags, _initialTags)
+        ? null
+        : List<String>.of(_tags);
     final meta = NoteMetadata(
       isPinned: _isPinned,
       colorHex: _colorHex,
-      fontSize: _fontSize,
+      fontSize: fontSize,
     );
 
     // 智能提取标题：如果用户没写标题，直接选用正文第一行作为标题
@@ -692,49 +805,42 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
       finalTitle = tr('无标题便签');
     }
 
-    try {
-      if (_noteId == null) {
-        final created = await repo.create(
-          SavedItemDraft(
-            title: finalTitle,
-            itemType: SavedItemType.note,
-            content: hasContent ? content : null,
-            sourceUri: meta.toSourceUri(),
-            sensitive: _sensitive,
-          ),
-        );
-        _noteId = created.id;
-        if (_tags.isNotEmpty) {
-          await repo.replaceTags(created.id, _tags);
-        }
-      } else {
-        await repo.update(
-          _noteId!,
-          SavedItemDraft(
-            title: finalTitle,
-            itemType: SavedItemType.note,
-            content: hasContent ? content : null,
-            sourceUri: meta.toSourceUri(),
-            sensitive: _sensitive,
-          ),
-        );
-        await repo.replaceTags(_noteId!, _tags);
+    final draft = SavedItemDraft(
+      title: finalTitle,
+      itemType: SavedItemType.note,
+      content: hasContent ? content : null,
+      sourceUri: meta.toSourceUri(),
+      sensitive: sensitive,
+    );
+    final saved = await database.transaction(() async {
+      final item = id == null
+          ? await repo.create(draft)
+          : await repo.update(id, draft);
+      if (changedTags != null) {
+        await repo.replaceTags(item.id, changedTags);
       }
-      refresh.state++;
+      return item;
+    });
 
-      _initialTitle = _titleController.text;
-      _initialContent = _contentController.text;
-      _initialPinned = _isPinned;
-      _initialColorHex = _colorHex;
-      _initialFontSize = _fontSize;
-      _initialSensitive = _sensitive;
-      _initialTags = List<String>.from(_tags);
-      _updatedAt = DateTime.now();
-      _hasModified = false;
-      _lastRecordedContent = _contentController.text;
-      if (mounted) _syncStateIfNeeded(force: true);
+    _noteId = saved.id;
+    _initialTitle = userTitle;
+    _initialContent = content;
+    _initialPinned = meta.isPinned;
+    _initialColorHex = meta.colorHex;
+    _initialFontSize = fontSize;
+    _initialSensitive = sensitive;
+    if (changedTags != null) _initialTags = changedTags;
+    _updatedAt = DateTime.fromMillisecondsSinceEpoch(saved.updatedAt);
+    if (mounted) _syncStateIfNeeded(force: true);
+  }
+
+  Future<void> _saveAndClose() async {
+    if (_closing) return;
+    _closing = true;
+    try {
+      if (await _saveNote() && mounted) Navigator.of(context).pop();
     } finally {
-      _isSaving = false;
+      _closing = false;
     }
   }
 
@@ -795,8 +901,6 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
       }
     }
 
-    _undoController.recordChange(_contentController.value);
-
     final result = toggleMarkdownStyle(
       text: text,
       targetStart: targetStart,
@@ -819,8 +923,6 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
     final selection = _contentController.selection;
     final offset = selection.isValid ? selection.start : text.length;
 
-    _undoController.recordChange(_contentController.value);
-
     final lastNewline = text.lastIndexOf('\n', offset > 0 ? offset - 1 : 0);
     final lineStart = (lastNewline == -1 || text.isEmpty) ? 0 : lastNewline + 1;
     final lineEnd = text.indexOf('\n', lineStart);
@@ -834,7 +936,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
       newText = text.replaceRange(lineStart, lineStart + prefix.length, '');
       newOffset = (offset - prefix.length).clamp(lineStart, newText.length);
     } else {
-      final prefixList = ['# ', '## ', '- [ ] ', '- [x] ', '• '];
+      final prefixList = ['# ', '## ', '- [ ] ', '- [x] ', '- [X] ', '• '];
       String? matchedExisting;
       for (final p in prefixList) {
         if (currentLine.startsWith(p)) {
@@ -859,6 +961,37 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
           TextSelection.collapsed(offset: newOffset.clamp(0, newText.length)),
     );
     _syncStateIfNeeded(force: true);
+  }
+
+  /// 待办清单三态循环：普通行 → 未完成（- [ ] ）→ 已完成（- [x] ）→ 普通行
+  void _toggleTodoPrefix() {
+    final text = _contentController.text;
+    final selection = _contentController.selection;
+    final offset = selection.isValid ? selection.start : text.length;
+    final lastNewline = text.lastIndexOf('\n', offset > 0 ? offset - 1 : 0);
+    final lineStart = (lastNewline == -1 || text.isEmpty) ? 0 : lastNewline + 1;
+    final lineEnd = text.indexOf('\n', lineStart);
+    final currentLine = text.substring(
+      lineStart,
+      lineEnd == -1 ? text.length : lineEnd,
+    );
+
+    if (currentLine.startsWith('- [ ] ')) {
+      _insertLinePrefix('- [x] ');
+    } else if (currentLine.startsWith('- [x] ') ||
+        currentLine.startsWith('- [X] ')) {
+      final newText = text.replaceRange(lineStart, lineStart + 6, '');
+      final newOffset = (offset - 6).clamp(lineStart, newText.length);
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection.collapsed(
+          offset: newOffset.clamp(0, newText.length),
+        ),
+      );
+      _syncStateIfNeeded(force: true);
+    } else {
+      _insertLinePrefix('- [ ] ');
+    }
   }
 
   void _showFontSizeDialog() {
@@ -935,17 +1068,86 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
   }
 
   Future<void> _addTagDialog() async {
+    final tagLoad = _tagLoad;
+    if (tagLoad != null && !await tagLoad) {
+      if (!mounted) return;
+      _tagLoad = _loadTags(_noteId!);
+      _showCapsuleToast(
+        icon: Icons.error_outline,
+        message: tr('标签暂时无法加载，请重试'),
+        width: 220,
+      );
+      return;
+    }
+    if (!mounted) return;
     await _scrollToTags();
     if (!mounted) return;
+    List<String> suggestions = const [];
+    try {
+      final repo = SavedItemRepository(ref.read(databaseProvider));
+      final allTags = await repo.listAllTags();
+      final existingLower = _tags.map((e) => e.toLowerCase()).toSet();
+      suggestions = allTags
+          .map((t) => t.name)
+          .where((name) => !existingLower.contains(name.toLowerCase()))
+          .toList();
+    } catch (_) {}
+    if (!mounted) return;
+
     final controller = TextEditingController();
+    void submitTag(BuildContext dialogCtx, String raw) {
+      final text = raw.trim().replaceAll('#', '');
+      if (text.isNotEmpty &&
+          !_tags.any((t) => t.toLowerCase() == text.toLowerCase())) {
+        setState(() {
+          _tags.add(text);
+          _hasModified = true;
+        });
+        _saveNote();
+      }
+      Navigator.pop(dialogCtx);
+    }
+
     final route = DialogRoute<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('添加便签标签')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: tr('标签名（如：工作、灵感、待办）')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (value) => submitTag(ctx, value),
+                decoration: InputDecoration(hintText: tr('标签名（如：工作、灵感、待办）')),
+              ),
+              if (suggestions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  tr('常用标签（点选即可添加）'),
+                  style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final name in suggestions.take(12))
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text('# $name'),
+                        onPressed: () => submitTag(ctx, name),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -953,17 +1155,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
             child: Text(tr('取消')),
           ),
           FilledButton(
-            onPressed: () {
-              final text = controller.text.trim().replaceAll('#', '');
-              if (text.isNotEmpty && !_tags.contains(text)) {
-                setState(() {
-                  _tags.add(text);
-                  _hasModified = true;
-                });
-                _saveNote();
-              }
-              Navigator.pop(ctx);
-            },
+            onPressed: () => submitTag(ctx, controller.text),
             child: Text(tr('添加')),
           ),
         ],
@@ -999,11 +1191,9 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
     final bgColor = _pageBackground(context);
 
     return PopScope(
-      canPop: true,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) {
-          _saveNote();
-        }
+        if (!didPop) _saveAndClose();
       },
       child: Scaffold(
         backgroundColor: bgColor,
@@ -1014,46 +1204,21 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
           leading: IconButton(
             tooltip: tr('返回并保存'),
             icon: const Icon(Icons.arrow_back),
-            onPressed: () async {
-              await _saveNote();
-              if (context.mounted) Navigator.pop(context);
-            },
+            onPressed: _saveAndClose,
           ),
           actions: [
-            // 撤销
-            IconButton(
-              tooltip: tr('撤销'),
-              icon: Icon(
-                Icons.undo_rounded,
-                color: _undoController.canUndo
-                    ? theme.colorScheme.onSurface
-                    : theme.disabledColor.withValues(alpha: 0.35),
-              ),
-              onPressed: _undoController.canUndo ? _handleUndo : null,
-            ),
-            // 重做
-            IconButton(
-              tooltip: tr('重做'),
-              icon: Icon(
-                Icons.redo_rounded,
-                color: _undoController.canRedo
-                    ? theme.colorScheme.onSurface
-                    : theme.disabledColor.withValues(alpha: 0.35),
-              ),
-              onPressed: _undoController.canRedo ? _handleRedo : null,
-            ),
             IconButton(
               tooltip: _isPinned ? tr('取消置顶') : tr('置顶便签'),
               icon: Icon(
                 _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                 color: _isPinned ? theme.colorScheme.primary : null,
               ),
-              onPressed: () {
+              onPressed: () async {
                 setState(() {
                   _isPinned = !_isPinned;
                   _hasModified = true;
                 });
-                _saveNote();
+                if (!await _saveNote() || !mounted) return;
                 _showCapsuleToast(
                   icon: _isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
                   message: _isPinned ? tr('已置顶该便签') : tr('已取消置顶'),
@@ -1160,7 +1325,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
             TextButton(
               onPressed: () async {
                 FocusScope.of(context).unfocus();
-                await _saveNote();
+                if (!await _saveNote() || !mounted) return;
                 _showCapsuleToast(
                   icon: Icons.check_circle_outline_rounded,
                   message: tr('已保存'),
@@ -1222,7 +1387,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
                     _sensitive = !_sensitive;
                     _hasModified = true;
                   });
-                  await _saveNote();
+                  if (!await _saveNote() || !mounted) return;
                   _showCapsuleToast(
                     icon: _sensitive ? Icons.lock_rounded : Icons.lock_open_rounded,
                     message: _sensitive ? tr('已开启私密保护') : tr('已关闭私密保护'),
@@ -1666,12 +1831,12 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage> {
                 icon: const Icon(Icons.title, size: 21),
                 onPressed: () => _insertLinePrefix('# '),
               ),
-              // 8. 待办清单 ☑
+              // 8. 待办清单 ☑（三态循环：普通 → 待办 → 已完成 → 普通）
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: tr('待办清单'),
                 icon: const Icon(Icons.check_box_outlined, size: 20),
-                onPressed: () => _insertLinePrefix('- [ ] '),
+                onPressed: _toggleTodoPrefix,
               ),
               // 9. 项目符号 •
               IconButton(

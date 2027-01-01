@@ -44,6 +44,19 @@ class GoalDraft {
   final double? manualProgress;
 }
 
+class GoalOverviewItem {
+  const GoalOverviewItem({
+    required this.goal,
+    required this.progress,
+  });
+
+  final GoalEntry goal;
+  final double progress;
+
+  bool get isCompleted =>
+      goal.status == GoalStatus.completed || progress >= 1.0;
+}
+
 class GoalRepository {
   GoalRepository(this._database);
 
@@ -99,6 +112,33 @@ class GoalRepository {
     return get(id);
   }
 
+  Future<void> archive(String id) async {
+    final current = await get(id);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await (_database.update(_database.goals)
+          ..where((row) => row.id.equals(id)))
+        .write(GoalsCompanion(
+      status: const Value(GoalStatus.archived),
+      updatedAt: Value(now),
+      version: Value(current.version + 1),
+    ));
+    await _log('GOAL', id, 'ARCHIVE');
+  }
+
+  Future<void> restore(String id) async {
+    final current = await get(id);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final ratio = await progress(id);
+    await (_database.update(_database.goals)
+          ..where((row) => row.id.equals(id)))
+        .write(GoalsCompanion(
+      status: Value(ratio >= 1.0 ? GoalStatus.completed : GoalStatus.active),
+      updatedAt: Value(now),
+      version: Value(current.version + 1),
+    ));
+    await _log('GOAL', id, 'RESTORE');
+  }
+
   Future<List<GoalEntry>> list({bool includeArchived = false}) {
     final query = _database.select(_database.goals)
       ..where((row) {
@@ -113,6 +153,20 @@ class GoalRepository {
         (row) => OrderingTerm(expression: row.createdAt),
       ]);
     return query.get();
+  }
+
+  Future<({List<GoalOverviewItem> items, int archivedCount})>
+      loadOverview() async {
+    final all = await list(includeArchived: true);
+    final active = all.where((g) => g.status != GoalStatus.archived).toList();
+    final archivedCount = all.length - active.length;
+    final items = await Future.wait(
+      active.map((goal) async {
+        final value = await progress(goal.id);
+        return GoalOverviewItem(goal: goal, progress: value);
+      }),
+    );
+    return (items: items, archivedCount: archivedCount);
   }
 
   Future<MilestoneEntry> addMilestone(
@@ -142,9 +196,48 @@ class GoalRepository {
           ),
         );
     await _log('MILESTONE', id, 'CREATE');
+    await _syncCompletionStatus(goalId);
     return (_database.select(_database.milestones)
           ..where((row) => row.id.equals(id)))
         .getSingle();
+  }
+
+  Future<MilestoneEntry> updateMilestone(String id, String name) async {
+    final current = await (_database.select(_database.milestones)
+          ..where((row) => row.id.equals(id)))
+        .getSingleOrNull();
+    if (current == null) throw StateError('Milestone not found.');
+    final value = name.trim();
+    if (value.isEmpty) throw ArgumentError.value(name, 'name');
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await (_database.update(_database.milestones)
+          ..where((row) => row.id.equals(id)))
+        .write(MilestonesCompanion(
+      name: Value(value),
+      updatedAt: Value(now),
+      version: Value(current.version + 1),
+    ));
+    await _log('MILESTONE', id, 'UPDATE');
+    return (_database.select(_database.milestones)
+          ..where((row) => row.id.equals(id)))
+        .getSingle();
+  }
+
+  Future<void> deleteMilestone(String id) async {
+    final current = await (_database.select(_database.milestones)
+          ..where((row) => row.id.equals(id)))
+        .getSingleOrNull();
+    if (current == null) return;
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await (_database.update(_database.milestones)
+          ..where((row) => row.id.equals(id)))
+        .write(MilestonesCompanion(
+      deletedAt: Value(now),
+      updatedAt: Value(now),
+      version: Value(current.version + 1),
+    ));
+    await _log('MILESTONE', id, 'DELETE');
+    await _syncCompletionStatus(current.goalId);
   }
 
   Future<List<MilestoneEntry>> milestones(String goalId) =>
@@ -171,6 +264,7 @@ class GoalRepository {
       updatedAt: Value(now),
       version: Value(current.version + 1),
     ));
+    await _syncCompletionStatus(current.goalId);
   }
 
   Future<void> link(
@@ -197,6 +291,7 @@ class GoalRepository {
           version: Value(existing.version + 1),
         ));
       }
+      await _syncCompletionStatus(goalId);
       return;
     }
     await _database.into(_database.entityLinks).insert(
@@ -207,6 +302,7 @@ class GoalRepository {
             targetId: targetId,
           ),
         );
+    await _syncCompletionStatus(goalId);
   }
 
   Future<List<EntityLinkEntry>> links(String goalId) =>
@@ -235,6 +331,7 @@ class GoalRepository {
       deletedAt: Value(now),
       updatedAt: Value(now),
     ));
+    await _syncCompletionStatus(goalId);
   }
 
   Future<GoalEntry> updateManualProgress(String goalId, double progress) async {
@@ -246,10 +343,14 @@ class GoalRepository {
       throw StateError('Only manual goals accept manual progress.');
     }
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final nextStatus = current.status == GoalStatus.archived
+        ? GoalStatus.archived
+        : (progress >= 1.0 ? GoalStatus.completed : GoalStatus.active);
     await (_database.update(_database.goals)
           ..where((row) => row.id.equals(goalId)))
         .write(GoalsCompanion(
       manualProgress: Value(progress),
+      status: Value(nextStatus),
       updatedAt: Value(now),
       version: Value(current.version + 1),
     ));
@@ -288,14 +389,41 @@ class GoalRepository {
             .map((value) => value.targetId)
             .toList();
         if (linked.isEmpty) return 0;
+        final existingProjects = await (_database.select(_database.projects)
+              ..where((row) => row.id.isIn(linked) & row.deletedAt.isNull()))
+            .get();
+        if (existingProjects.isEmpty) return 0;
         var sum = 0.0;
-        for (final id in linked) {
-          sum += await ProjectRepository(_database).progress(id);
+        final projectRepo = ProjectRepository(_database);
+        for (final project in existingProjects) {
+          sum += await projectRepo.progress(project.id);
         }
-        return sum / linked.length;
+        return sum / existingProjects.length;
       default:
         throw StateError('Unknown goal progress mode.');
     }
+  }
+
+  Future<void> _syncCompletionStatus(String goalId) async {
+    final current = await (_database.select(_database.goals)
+          ..where((row) => row.id.equals(goalId) & row.deletedAt.isNull()))
+        .getSingleOrNull();
+    if (current == null ||
+        (current.status != GoalStatus.active &&
+            current.status != GoalStatus.completed)) {
+      return;
+    }
+    final ratio = await progress(goalId);
+    final nextStatus = ratio >= 1.0 ? GoalStatus.completed : GoalStatus.active;
+    if (nextStatus == current.status) return;
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await (_database.update(_database.goals)
+          ..where((row) => row.id.equals(goalId)))
+        .write(GoalsCompanion(
+      status: Value(nextStatus),
+      updatedAt: Value(now),
+      version: Value(current.version + 1),
+    ));
   }
 
   Future<void> delete(String id) async {

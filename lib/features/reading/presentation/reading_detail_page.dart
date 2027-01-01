@@ -23,14 +23,21 @@ class ReadingDetailPage extends ConsumerStatefulWidget {
 class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
   int revision = 0;
 
+  void _notifyRefresh() {
+    ref.read(refreshProvider.notifier).state++;
+    if (mounted) setState(() => revision++);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = ReadingRepository(ref.read(databaseProvider));
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return FutureBuilder<ReadingItemEntry>(
-      key: ValueKey(revision),
+      key: ValueKey('$revision-$globalRefresh'),
       future: repository.get(widget.itemId),
       builder: (context, snapshot) {
         final item = snapshot.data;
@@ -43,7 +50,9 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(snapshot.hasError ? tr('加载失败，记录可能不存在或已删除') : tr('记录不存在或已删除')),
+                  Text(
+                    snapshot.hasError ? tr('加载失败，记录可能不存在或已删除') : tr('记录不存在或已删除'),
+                  ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => setState(() => revision++),
@@ -62,17 +71,26 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
           );
         }
 
-        final hasTotal = item.totalProgress != null && item.totalProgress! > 0;
+        final effectiveTotal = item.progressUnit == 'PERCENT'
+            ? (item.totalProgress ?? 100)
+            : item.totalProgress;
+        final hasTotal = effectiveTotal != null && effectiveTotal > 0;
         final fraction = hasTotal
-            ? (item.currentProgress / item.totalProgress!).clamp(0.0, 1.0)
+            ? (item.currentProgress / effectiveTotal).clamp(0.0, 1.0)
             : null;
-        final percent = fraction != null
-            ? (fraction * 100).toStringAsFixed(0)
-            : null;
+        final percent =
+            fraction != null ? (fraction * 100).toStringAsFixed(0) : null;
         final unit = readingUnitLabel(item.progressUnit);
         final typeEnum = _parseType(item.readingType);
+        final typeColor = readingTypeColor(typeEnum, theme.brightness);
         final isFinished = item.status == 'COMPLETED' ||
-            (hasTotal && item.currentProgress >= item.totalProgress!);
+            (hasTotal && item.currentProgress >= effectiveTotal);
+        final doneColor =
+            isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+        final ratingFg =
+            isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
+        final ratingBg =
+            isDark ? const Color(0xFF451A03) : const Color(0xFFFEF3C7);
 
         return Scaffold(
           appBar: AppBar(
@@ -90,8 +108,11 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete_outline,
-                            size: 18, color: colorScheme.error),
+                        Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: colorScheme.error,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           tr('删除读物'),
@@ -122,17 +143,17 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 书卷封面拟态
+                      // 书卷封面拟态（与读物类型主题色呼应）
                       Container(
                         width: 58,
                         height: 78,
                         decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer
-                              .withValues(alpha: 0.4),
+                          color: typeColor.withValues(
+                            alpha: isDark ? 0.18 : 0.12,
+                          ),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: colorScheme.outlineVariant
-                                .withValues(alpha: 0.35),
+                            color: typeColor.withValues(alpha: 0.35),
                             width: 0.8,
                           ),
                         ),
@@ -145,8 +166,7 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                               width: 5,
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: colorScheme.primary
-                                      .withValues(alpha: 0.25),
+                                  color: typeColor.withValues(alpha: 0.45),
                                   borderRadius: const BorderRadius.only(
                                     topLeft: Radius.circular(10),
                                     bottomLeft: Radius.circular(10),
@@ -157,7 +177,7 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                             Center(
                               child: Icon(
                                 readingTypeIcon(typeEnum),
-                                color: colorScheme.primary,
+                                color: typeColor,
                                 size: 28,
                               ),
                             ),
@@ -193,7 +213,9 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: colorScheme.surfaceContainerHighest,
                                     borderRadius: BorderRadius.circular(6),
@@ -202,19 +224,23 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                                     '${readingTypeLabel(typeEnum)} · $unit',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: colorScheme.outline,
+                                      color: colorScheme.onSurfaceVariant,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: isFinished
-                                        ? Colors.green.withValues(alpha: 0.15)
-                                        : colorScheme.primaryContainer
-                                            .withValues(alpha: 0.4),
+                                        ? doneColor.withValues(alpha: 0.16)
+                                        : item.status == 'DROPPED'
+                                            ? colorScheme.errorContainer
+                                            : colorScheme.primaryContainer
+                                                .withValues(alpha: 0.55),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
@@ -222,8 +248,10 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: isFinished
-                                          ? Colors.green
-                                          : colorScheme.primary,
+                                          ? doneColor
+                                          : item.status == 'DROPPED'
+                                              ? colorScheme.onErrorContainer
+                                              : colorScheme.onPrimaryContainer,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -231,23 +259,31 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                                 if (item.rating != null)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: Colors.amber.withValues(alpha: 0.18),
+                                      color: ratingBg,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(Icons.star_rounded,
-                                            size: 13, color: Colors.amber),
+                                        Icon(
+                                          Icons.star_rounded,
+                                          size: 13,
+                                          color: ratingFg,
+                                        ),
                                         const SizedBox(width: 3),
                                         Text(
                                           tr('{0} 分', [item.rating]),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
-                                            color: Colors.amber,
+                                            color: ratingFg,
                                             fontWeight: FontWeight.bold,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                         ),
                                       ],
@@ -284,8 +320,11 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.trending_up_rounded,
-                                  size: 18, color: colorScheme.primary),
+                              Icon(
+                                Icons.trending_up_rounded,
+                                size: 18,
+                                color: colorScheme.primary,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 tr('阅读进度追踪'),
@@ -298,9 +337,12 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                           if (percent != null)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: colorScheme.primary.withValues(alpha: 0.1),
+                                color:
+                                    colorScheme.primary.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -309,6 +351,9 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.primary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ),
@@ -318,11 +363,12 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                       // 进度数值指示
                       Text(
                         hasTotal
-                            ? '${item.currentProgress} / ${item.totalProgress} $unit'
+                            ? '${item.currentProgress} / $effectiveTotal $unit'
                             : tr('已读 {0} {1}', [item.currentProgress, unit]),
                         style: theme.textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -356,36 +402,42 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                             OutlinedButton.icon(
                               icon: const Icon(Icons.remove, size: 16),
                               label: const Text('-1'),
-                              onPressed: () => _updateRelative(
-                                  repository, item, -1),
+                              onPressed: () =>
+                                  _updateRelative(repository, item, -1),
                             ),
-                          FilledButton.tonalIcon(
-                            icon: const Icon(Icons.add, size: 16),
-                            label: const Text('+1'),
-                            onPressed: () => _updateRelative(
-                                repository, item, 1),
-                          ),
-                          FilledButton.tonalIcon(
-                            icon: const Icon(Icons.add, size: 16),
-                            label: const Text('+5'),
-                            onPressed: () => _updateRelative(
-                                repository, item, 5),
-                          ),
+                          if (!isFinished) ...[
+                            FilledButton.tonalIcon(
+                              icon: const Icon(Icons.add, size: 16),
+                              label: const Text('+1'),
+                              onPressed: () =>
+                                  _updateRelative(repository, item, 1),
+                            ),
+                            FilledButton.tonalIcon(
+                              icon: const Icon(Icons.add, size: 16),
+                              label: const Text('+5'),
+                              onPressed: () =>
+                                  _updateRelative(repository, item, 5),
+                            ),
+                          ],
                           FilledButton.tonalIcon(
                             icon: const Icon(Icons.edit_note_rounded, size: 16),
                             label: Text(tr('指定进度')),
-                            onPressed: () => _editProgressDialog(
-                                repository, item),
+                            onPressed: () =>
+                                _editProgressDialog(repository, item),
                           ),
-                          if (!isFinished && hasTotal)
+                          if (!isFinished)
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                backgroundColor: Colors.green,
+                                backgroundColor: const Color(0xFF059669),
+                                foregroundColor: Colors.white,
                               ),
-                              icon: const Icon(Icons.done_all_rounded, size: 16),
+                              icon: const Icon(
+                                Icons.done_all_rounded,
+                                size: 16,
+                              ),
                               label: Text(tr('读完此书')),
-                              onPressed: () => _markCompleted(
-                                  repository, item),
+                              onPressed: () =>
+                                  _markCompleted(repository, item),
                             ),
                         ],
                       ),
@@ -413,8 +465,11 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.format_quote_rounded,
-                                size: 18, color: colorScheme.primary),
+                            Icon(
+                              Icons.format_quote_rounded,
+                              size: 18,
+                              color: colorScheme.primary,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               tr('读书笔记与随感'),
@@ -464,118 +519,40 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
     ReadingItemEntry item,
     int delta,
   ) async {
-    final next = (item.currentProgress + delta).clamp(
-      0,
-      item.totalProgress ?? 9999999,
-    );
+    final maxProgress = item.progressUnit == 'PERCENT'
+        ? (item.totalProgress ?? 100)
+        : (item.totalProgress ?? 9999999);
+    final next = (item.currentProgress + delta).clamp(0, maxProgress);
     HapticFeedback.lightImpact();
     await repository.updateProgress(item.id, next);
-    if (mounted) setState(() => revision++);
+    _notifyRefresh();
   }
 
   Future<void> _markCompleted(
     ReadingRepository repository,
     ReadingItemEntry item,
   ) async {
-    if (item.totalProgress == null || item.totalProgress! <= 0) return;
     HapticFeedback.mediumImpact();
-    await repository.updateProgress(item.id, item.totalProgress!);
-    if (mounted) setState(() => revision++);
+    await repository.markCompleted(item.id);
+    _notifyRefresh();
   }
 
   Future<void> _editProgressDialog(
     ReadingRepository repository,
     ReadingItemEntry item,
   ) async {
-    final ctrl = TextEditingController(text: '${item.currentProgress}');
     final unit = readingUnitLabel(item.progressUnit);
-    String? errorText;
-    final next = await showDialog<int>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: Text(tr('修改《{0}》进度', [item.title])),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (item.totalProgress != null && item.totalProgress! > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    tr('全书共 {0} {1}', [item.totalProgress, unit]),
-                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                ),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: tr('当前进度 ({0})', [unit]),
-                  border: const OutlineInputBorder(),
-                  suffixText: unit,
-                  errorText: errorText,
-                ),
-                onChanged: (_) {
-                  if (errorText != null) {
-                    setDlgState(() => errorText = null);
-                  }
-                },
-              ),
-              if (item.totalProgress != null && item.totalProgress! > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.check_circle_outline, size: 16),
-                    label: Text(tr('设为已读完 ({0} {1})', [item.totalProgress, unit])),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                    ),
-                    onPressed: () {
-                      ctrl.text = '${item.totalProgress}';
-                      setDlgState(() => errorText = null);
-                    },
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, null),
-              child: Text(tr('取消')),
-            ),
-            FilledButton(
-              onPressed: () {
-                final val = int.tryParse(ctrl.text.trim());
-                if (val == null || val < 0) {
-                  setDlgState(() => errorText = tr('请输入大于或等于 0 的有效数字'));
-                  return;
-                }
-                if (item.totalProgress != null &&
-                    item.totalProgress! > 0 &&
-                    val > item.totalProgress!) {
-                  setDlgState(() => errorText =
-                      tr('输入进度 ({0}) 不能超过全书总数 ({1} {2})', [val, item.totalProgress, unit]));
-                  return;
-                }
-                Navigator.pop(ctx, val);
-              },
-              child: Text(tr('保存')),
-            ),
-          ],
-        ),
-      ),
+    final next = await showReadingProgressDialog(
+      context,
+      item: item,
+      titlePrefix: tr('修改'),
     );
     if (next != null && mounted) {
       HapticFeedback.lightImpact();
       try {
         await repository.updateProgress(item.id, next);
+        _notifyRefresh();
         if (mounted) {
-          setState(() => revision++);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(tr('已更新《{0}》进度至 {1} {2}', [item.title, next, unit])),
@@ -587,7 +564,9 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(tr('更新进度失败：{0}', [e is RangeError ? tr('进度不能超过全书总数') : e.toString()])),
+              content: Text(
+                tr('更新进度失败：{0}', [e is RangeError ? tr('进度不能超过全书总数') : e.toString()]),
+              ),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
@@ -605,9 +584,10 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
       final draft = await showReadingForm(context, current: item);
       if (draft == null) return;
       await repository.update(item.id, draft);
-      if (mounted) setState(() => revision++);
+      _notifyRefresh();
       return;
     }
+    final scheme = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
@@ -622,7 +602,10 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
                 child: Text(tr('取消')),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.error,
+                  foregroundColor: scheme.onError,
+                ),
                 onPressed: () => Navigator.pop(context, true),
                 child: Text(tr('删除')),
               ),
@@ -632,6 +615,7 @@ class _ReadingDetailPageState extends ConsumerState<ReadingDetailPage> {
         false;
     if (!confirmed) return;
     await repository.delete(item.id);
+    ref.read(refreshProvider.notifier).state++;
     if (mounted) Navigator.pop(context);
   }
 

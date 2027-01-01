@@ -177,6 +177,51 @@ class AnniversaryRepository {
     return candidate;
   }
 
+  static bool occursOn(AnniversaryEntry entry, DateTime date) {
+    final target = DateTime(date.year, date.month, date.day);
+    final lunarInfo = LunarInfo.fromMetadata(entry.metadata);
+    if (lunarInfo.isLunar &&
+        lunarInfo.lunarMonth != null &&
+        lunarInfo.lunarDay != null) {
+      if (!entry.repeatYearly) {
+        final year =
+            lunarInfo.lunarYear ?? DateKeys.fromLocalDateKey(entry.date).year;
+        final solar = LunarDateHelper.lunarToSolar(
+          year: year,
+          month: lunarInfo.lunarMonth!,
+          day: lunarInfo.lunarDay!,
+          isLeapMonth: lunarInfo.isLeapMonth,
+        );
+        return solar.year == target.year &&
+            solar.month == target.month &&
+            solar.day == target.day;
+      }
+      for (var lunarYear = target.year - 1;
+          lunarYear <= target.year + 1;
+          lunarYear++) {
+        final solar = LunarDateHelper.lunarToSolar(
+          year: lunarYear,
+          month: lunarInfo.lunarMonth!,
+          day: lunarInfo.lunarDay!,
+          isLeapMonth: lunarInfo.isLeapMonth,
+        );
+        if (solar.year == target.year &&
+            solar.month == target.month &&
+            solar.day == target.day) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    final source = DateKeys.fromLocalDateKey(entry.date);
+    if (!entry.repeatYearly) {
+      return DateKeys.toLocalDateKey(target) == entry.date;
+    }
+    final day = source.day.clamp(1, DateTime(target.year, source.month + 1, 0).day);
+    return source.month == target.month && day == target.day;
+  }
+
   int daysUntil(AnniversaryEntry entry, DateTime from) {
     final today = DateTime(from.year, from.month, from.day);
     return nextOccurrence(entry, today).difference(today).inDays;

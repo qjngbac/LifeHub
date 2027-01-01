@@ -27,8 +27,25 @@ class RelationRepository {
               row.targetType.equals(target.type.toUpperCase()) &
               row.targetId.equals(target.id)))
         .getSingleOrNull();
-    if (existing != null && existing.deletedAt == null) return;
+    final normalizedType = relationType.toUpperCase();
     final trimmedNote = note?.trim();
+    if (existing != null && existing.deletedAt == null) {
+      final existingType = (existing.relationType ?? 'RELATED').toUpperCase();
+      if (existingType == 'RELATED' && normalizedType != 'RELATED') {
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        await (_database.update(_database.entityLinks)
+              ..where((row) => row.id.equals(existing.id)))
+            .write(EntityLinksCompanion(
+          relationType: Value(normalizedType),
+          note: trimmedNote != null && trimmedNote.isNotEmpty
+              ? Value(trimmedNote)
+              : const Value.absent(),
+          updatedAt: Value(now),
+          version: Value(existing.version + 1),
+        ));
+      }
+      return;
+    }
     if (existing != null) {
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
       await (_database.update(_database.entityLinks)
@@ -73,7 +90,10 @@ class RelationRepository {
     ));
   }
 
-  Future<List<EntityRelation>> relationsFor(EntityReference entity) async {
+  Future<List<EntityRelation>> relationsFor(
+    EntityReference entity, {
+    bool includeSensitive = true,
+  }) async {
     final type = entity.type.toUpperCase();
     final rows = await (_database.select(_database.entityLinks)
           ..where((row) =>
@@ -91,7 +111,10 @@ class RelationRepository {
         type: sourceIsEntity ? link.targetType : link.sourceType,
         id: sourceIsEntity ? link.targetId : link.sourceId,
       );
-      final resolved = await resolveEntity(other);
+      final resolved = await resolveEntity(
+        other,
+        includeSensitive: includeSensitive,
+      );
       if (resolved != null) {
         result.add(EntityRelation(
           linkId: link.id,
@@ -104,7 +127,10 @@ class RelationRepository {
     return result;
   }
 
-  Future<RelatedEntity?> resolveEntity(EntityReference reference) async {
+  Future<RelatedEntity?> resolveEntity(
+    EntityReference reference, {
+    bool includeSensitive = true,
+  }) async {
     switch (reference.type.toUpperCase()) {
       case 'TASK':
         final row = await (_database.select(_database.tasks)
@@ -166,14 +192,24 @@ class RelationRepository {
             .getSingleOrNull();
         return row == null
             ? null
-            : RelatedEntity(reference: reference, title: row.title);
+            : RelatedEntity(
+                reference: reference,
+                title: (!includeSensitive && row.sensitive)
+                    ? tr('敏感资料（隐私模式）')
+                    : row.title,
+              );
       case 'HOUSEHOLD':
         final row = await (_database.select(_database.householdItems)
               ..where((r) => r.id.equals(reference.id) & r.deletedAt.isNull()))
             .getSingleOrNull();
         return row == null
             ? null
-            : RelatedEntity(reference: reference, title: row.name);
+            : RelatedEntity(
+                reference: reference,
+                title: (!includeSensitive && row.sensitive)
+                    ? tr('敏感物资（隐私模式）')
+                    : row.name,
+              );
       case 'FINANCE':
         final row = await (_database.select(_database.financeEntries)
               ..where((r) => r.id.equals(reference.id) & r.deletedAt.isNull()))
@@ -182,7 +218,9 @@ class RelationRepository {
             ? null
             : RelatedEntity(
                 reference: reference,
-                title: row.note ?? (row.direction == 'INCOME' ? tr('收入') : tr('支出')),
+                title: (!includeSensitive && row.sensitive)
+                    ? tr('敏感收支（隐私模式）')
+                    : (row.note ?? (row.direction == 'INCOME' ? tr('收入') : tr('支出'))),
               );
       case 'CREDENTIAL':
         final row = await (_database.select(_database.credentialRecords)
@@ -190,7 +228,10 @@ class RelationRepository {
             .getSingleOrNull();
         return row == null
             ? null
-            : RelatedEntity(reference: reference, title: row.name);
+            : RelatedEntity(
+                reference: reference,
+                title: !includeSensitive ? tr('敏感证件（隐私模式）') : row.name,
+              );
       case 'SUBSCRIPTION':
         final row = await (_database.select(_database.subscriptions)
               ..where((r) => r.id.equals(reference.id) & r.deletedAt.isNull()))
@@ -224,28 +265,71 @@ class RelationRepository {
     }
   }
 
-  Future<RelationOverviewStats> getOverviewStats() async {
+  Future<bool> isSensitiveEntity(EntityReference reference) async {
+    switch (reference.type.toUpperCase()) {
+      case 'CREDENTIAL':
+        return true;
+      case 'SAVED_ITEM':
+        final row = await (_database.select(_database.savedItems)
+              ..where((r) => r.id.equals(reference.id) & r.deletedAt.isNull()))
+            .getSingleOrNull();
+        return row?.sensitive ?? false;
+      case 'HOUSEHOLD':
+        final row = await (_database.select(_database.householdItems)
+              ..where((r) => r.id.equals(reference.id) & r.deletedAt.isNull()))
+            .getSingleOrNull();
+        return row?.sensitive ?? false;
+      case 'FINANCE':
+        final row = await (_database.select(_database.financeEntries)
+              ..where((r) => r.id.equals(reference.id) & r.deletedAt.isNull()))
+            .getSingleOrNull();
+        return row?.sensitive ?? false;
+      default:
+        return false;
+    }
+  }
+
+  Future<RelationOverviewStats> getOverviewStats({
+    bool includeSensitive = true,
+  }) async {
     final links = await (_database.select(_database.entityLinks)
           ..where((row) => row.deletedAt.isNull()))
         .get();
-    final counts = <String, (EntityReference, int)>{};
+    final cache = <String, RelatedEntity?>{};
+    Future<RelatedEntity?> cachedResolve(EntityReference ref) async {
+      if (cache.containsKey(ref.key)) return cache[ref.key];
+      final resolved = await resolveEntity(
+        ref,
+        includeSensitive: includeSensitive,
+      );
+      cache[ref.key] = resolved;
+      return resolved;
+    }
+
+    final counts = <String, ({RelatedEntity entity, int count})>{};
+    var validLinks = 0;
     for (final row in links) {
-      final source = EntityReference(type: row.sourceType, id: row.sourceId);
-      final target = EntityReference(type: row.targetType, id: row.targetId);
-      counts[source.key] = (source, (counts[source.key]?.$2 ?? 0) + 1);
-      counts[target.key] = (target, (counts[target.key]?.$2 ?? 0) + 1);
+      final sourceRef =
+          EntityReference(type: row.sourceType, id: row.sourceId);
+      final targetRef =
+          EntityReference(type: row.targetType, id: row.targetId);
+      final sourceEntity = await cachedResolve(sourceRef);
+      final targetEntity = await cachedResolve(targetRef);
+      if (sourceEntity == null || targetEntity == null) continue;
+      validLinks++;
+      final prevSource = counts[sourceRef.key]?.count ?? 0;
+      counts[sourceRef.key] = (entity: sourceEntity, count: prevSource + 1);
+      final prevTarget = counts[targetRef.key]?.count ?? 0;
+      counts[targetRef.key] = (entity: targetEntity, count: prevTarget + 1);
     }
     final sorted = counts.values.toList()
-      ..sort((a, b) => b.$2.compareTo(a.$2));
-    final topHubs = <HubItem>[];
-    for (final item in sorted.take(3)) {
-      final entity = await resolveEntity(item.$1);
-      if (entity != null) {
-        topHubs.add(HubItem(entity: entity, count: item.$2));
-      }
-    }
+      ..sort((a, b) => b.count.compareTo(a.count));
+    final topHubs = [
+      for (final item in sorted.take(3))
+        HubItem(entity: item.entity, count: item.count),
+    ];
     return RelationOverviewStats(
-      totalLinks: links.length,
+      totalLinks: validLinks,
       linkedEntitiesCount: counts.length,
       topHubs: topHubs,
     );
@@ -254,6 +338,7 @@ class RelationRepository {
   Future<List<RelatedEntity>> candidates({
     String query = '',
     String? type,
+    bool includeSensitive = true,
   }) async {
     final keyword = query.trim().toLowerCase();
     final targetType = type?.toUpperCase();
@@ -356,11 +441,14 @@ class RelationRepository {
     if (shouldInclude('SAVED_ITEM')) {
       for (final row
           in await (_database.select(_database.savedItems)
-                ..where(
-                  (r) =>
-                      r.deletedAt.isNull() &
-                      r.title.like(pattern, escapeChar: r'\'),
-                )
+                ..where((r) {
+                  var expr = r.deletedAt.isNull() &
+                      r.title.like(pattern, escapeChar: r'\');
+                  if (!includeSensitive) {
+                    expr = expr & r.sensitive.equals(false);
+                  }
+                  return expr;
+                })
                 ..limit(30))
               .get()) {
         add('SAVED_ITEM', row.id, row.title);
@@ -383,22 +471,27 @@ class RelationRepository {
     if (shouldInclude('HOUSEHOLD')) {
       for (final row
           in await (_database.select(_database.householdItems)
-                ..where(
-                  (r) =>
-                      r.deletedAt.isNull() &
-                      r.name.like(pattern, escapeChar: r'\'),
-                )
+                ..where((r) {
+                  var expr = r.deletedAt.isNull() &
+                      r.name.like(pattern, escapeChar: r'\');
+                  if (!includeSensitive) {
+                    expr = expr & r.sensitive.equals(false);
+                  }
+                  return expr;
+                })
                 ..limit(30))
               .get()) {
         add('HOUSEHOLD', row.id, row.name);
       }
     }
     if (shouldInclude('FINANCE')) {
+      final sensitiveClause = includeSensitive ? '' : 'AND sensitive = 0 ';
       for (final row
           in await _database
               .customSelect(
                 tr('SELECT id, COALESCE(note, CASE WHEN direction = \'INCOME\' THEN \'收入\' ELSE \'支出\' END) AS title ') +
                 "FROM finance_entries WHERE deleted_at IS NULL "
+                "$sensitiveClause"
                 + tr('AND COALESCE(note, CASE WHEN direction = \'INCOME\' THEN \'收入\' ELSE \'支出\' END) ') +
                 "LIKE ? ESCAPE '\\' LIMIT 30",
                 variables: [Variable.withString(pattern)],
@@ -408,7 +501,7 @@ class RelationRepository {
         add('FINANCE', row.read<String>('id'), row.read<String>('title'));
       }
     }
-    if (shouldInclude('CREDENTIAL')) {
+    if (includeSensitive && shouldInclude('CREDENTIAL')) {
       for (final row
           in await (_database.select(_database.credentialRecords)
                 ..where(

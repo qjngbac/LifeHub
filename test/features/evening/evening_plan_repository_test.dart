@@ -142,4 +142,24 @@ void main() {
     expect(plan.tasks.map((row) => row.title),
         unorderedEquals([TaskStatus.todo, TaskStatus.inProgress]));
   });
+
+  test('loading day after tomorrow does not treat tomorrow tasks as overdue', () async {
+    final tasks = TaskRepository(database);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+    final dayAfter = today.add(const Duration(days: 2));
+
+    await tasks.create(TaskDraft(
+      title: '今日未完任务',
+      dueAt: DateTime(today.year, today.month, today.day, 18),
+    ));
+    await tasks.create(TaskDraft(
+      title: '明日计划任务',
+      dueAt: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 18),
+    ));
+
+    final plan = await repository.load(dayAfter);
+    expect(plan.overdueTasks.map((t) => t.title), ['今日未完任务']);
+  });
 }

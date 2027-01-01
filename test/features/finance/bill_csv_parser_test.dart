@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:archive/archive.dart';
 import 'package:fast_gbk/fast_gbk.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifehub/core/database/app_database.dart';
@@ -244,21 +245,78 @@ void main() {
       expect(items[2].amountMinor, 29);
     });
 
-    test('parses real Alipay CSV and WeChat XLSX files on disk if present', () {
-      final aliFile = File(r'd:\appDate\xwechat_files\wxid_1sqa6hldufdr22_e47c\msg\file\2026-09\支付宝交易明细(20260619-20260919) (1).csv');
-      if (aliFile.existsSync()) {
-        final bytes = aliFile.readAsBytesSync();
-        final items = BillCsvParser.parseBytes(bytes, fileName: 'alipay.csv');
-        expect(items.length, 375);
-      }
+    test('parses WeChat XLSX shared strings and numeric cells', () {
+      const worksheet = '''
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1"><c r="A1" t="s"><v>0</v></c></row>
+    <row r="2">
+      <c r="A2" t="inlineStr"><is><t>交易时间</t></is></c>
+      <c r="B2" t="inlineStr"><is><t>交易类型</t></is></c>
+      <c r="C2" t="inlineStr"><is><t>交易对方</t></is></c>
+      <c r="D2" t="inlineStr"><is><t>商品</t></is></c>
+      <c r="E2" t="inlineStr"><is><t>收/支</t></is></c>
+      <c r="F2" t="inlineStr"><is><t>金额(元)</t></is></c>
+      <c r="G2" t="inlineStr"><is><t>支付方式</t></is></c>
+      <c r="H2" t="inlineStr"><is><t>当前状态</t></is></c>
+      <c r="I2" t="inlineStr"><is><t>交易单号</t></is></c>
+      <c r="J2" t="inlineStr"><is><t>商户单号</t></is></c>
+    </row>
+    <row r="3">
+      <c r="A3" t="inlineStr"><is><t>2026-09-15 12:34:56</t></is></c>
+      <c r="B3" t="inlineStr"><is><t>商户消费</t></is></c>
+      <c r="C3" t="inlineStr"><is><t>测试商店</t></is></c>
+      <c r="D3" t="inlineStr"><is><t>测试商品</t></is></c>
+      <c r="E3" t="inlineStr"><is><t>支出</t></is></c>
+      <c r="F3"><v>12.34</v></c>
+      <c r="G3" t="inlineStr"><is><t>零钱</t></is></c>
+      <c r="H3" t="inlineStr"><is><t>支付成功</t></is></c>
+      <c r="I3" t="inlineStr"><is><t>WX-TEST-01</t></is></c>
+    </row>
+  </sheetData>
+</worksheet>
+''';
+      final archive = Archive()
+        ..addFile(ArchiveFile.string(
+          'xl/sharedStrings.xml',
+          '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+              '<si><t>微信支付账单明细</t></si></sst>',
+        ))
+        ..addFile(ArchiveFile.string('xl/worksheets/sheet1.xml', worksheet));
+      final items = BillCsvParser.parseBytes(
+        ZipEncoder().encode(archive),
+        fileName: 'wechat.xlsx',
+      );
 
-      final wxFile = File(r'd:\appDate\xwechat_files\wxid_1sqa6hldufdr22_e47c\msg\file\2026-09\微信支付账单流水文件(20260618-20260918)_20260918231801.xlsx');
-      if (wxFile.existsSync()) {
-        final bytes = wxFile.readAsBytesSync();
-        final items = BillCsvParser.parseBytes(bytes, fileName: 'wechat.xlsx');
-        expect(items.length, 232);
-      }
+      expect(items, hasLength(1));
+      final item = items.single;
+      expect(item.sourceType, BillSourceType.wechat);
+      expect(item.transactionTime, DateTime(2026, 9, 15, 12, 34, 56));
+      expect(item.amountMinor, 1234);
+      expect(item.direction, FinanceDirection.expense);
+      expect(item.counterparty, '测试商店');
+      expect(item.orderId, 'WX-TEST-01');
     });
+
+    for (final (variable, name, sourceType) in [
+      ('LIFEHUB_TEST_ALIPAY_CSV', 'alipay.csv', BillSourceType.alipay),
+      ('LIFEHUB_TEST_WECHAT_XLSX', 'wechat.xlsx', BillSourceType.wechat),
+    ]) {
+      final path = Platform.environment[variable];
+      final sample = path == null || path.isEmpty ? null : File(path);
+      test(
+        'parses an optional de-identified $name',
+        () async {
+          final bytes = await sample!.readAsBytes();
+          final items = BillCsvParser.parseBytes(bytes, fileName: name);
+          expect(items, isNotEmpty);
+          expect(items.map((item) => item.sourceType), everyElement(sourceType));
+        },
+        skip: sample?.existsSync() == true
+            ? false
+            : 'Set $variable to an existing de-identified fixture.',
+      );
+    }
 
     test('classifies Meituan Finance and ordinary recharge correctly', () {
       const wechatFinance = '''

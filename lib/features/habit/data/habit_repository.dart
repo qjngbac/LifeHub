@@ -21,6 +21,44 @@ class HabitDraft {
   final String? reminderPolicy;
 }
 
+class HabitOverviewItem {
+  const HabitOverviewItem({
+    required this.habit,
+    required this.recentLogs,
+    required this.streak,
+    required this.weeklyProgress,
+  });
+
+  final HabitEntry habit;
+  final Map<int, HabitLogEntry> recentLogs;
+  final int streak;
+  final double weeklyProgress;
+}
+
+class HabitDetailStats {
+  const HabitDetailStats({
+    required this.habit,
+    required this.logsByDate,
+    required this.currentStreak,
+    required this.bestStreak,
+    required this.last30DoneDays,
+    required this.last30ScheduledDays,
+    required this.totalDoneDays,
+  });
+
+  final HabitEntry habit;
+  final Map<int, HabitLogEntry> logsByDate;
+  final int currentStreak;
+  final int bestStreak;
+  final int last30DoneDays;
+  final int last30ScheduledDays;
+  final int totalDoneDays;
+
+  double get last30CompletionRate => last30ScheduledDays == 0
+      ? 0
+      : (last30DoneDays / last30ScheduledDays).clamp(0.0, 1.0);
+}
+
 class HabitRepository {
   HabitRepository(this._database);
 
@@ -35,19 +73,7 @@ class HabitRepository {
       throw ArgumentError.value(draft.targetCount, 'targetCount');
     }
     HabitRules.weeklyTarget(draft.scheduleRule);
-    if (draft.reminderPolicy != null) {
-      final parts = draft.reminderPolicy!.split(':');
-      final hour = parts.length == 2 ? int.tryParse(parts.first) : null;
-      final minute = parts.length == 2 ? int.tryParse(parts.last) : null;
-      if (hour == null ||
-          minute == null ||
-          hour < 0 ||
-          hour > 23 ||
-          minute < 0 ||
-          minute > 59) {
-        throw ArgumentError.value(draft.reminderPolicy, 'reminderPolicy');
-      }
-    }
+    _validateReminder(draft.reminderPolicy);
     final id = const Uuid().v4();
     await _database.transaction(() async {
       await _database.into(_database.habits).insert(
@@ -125,12 +151,11 @@ class HabitRepository {
     await get(habitId);
     if (value < 0) throw ArgumentError.value(value, 'value');
     final localDate = DateKeys.toLocalDateKey(date);
-    final existing = await (_database.select(_database.habitLogs)
-          ..where((row) =>
-              row.habitId.equals(habitId) & row.localDate.equals(localDate)))
-        .getSingleOrNull();
-    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     await _database.transaction(() async {
+      final existing = await (_database.select(_database.habitLogs)
+            ..where((row) =>
+                row.habitId.equals(habitId) & row.localDate.equals(localDate)))
+          .getSingleOrNull();
       if (existing == null) {
         final id = const Uuid().v4();
         await _database.into(_database.habitLogs).insert(
@@ -149,7 +174,8 @@ class HabitRepository {
             .write(HabitLogsCompanion(
           value: Value(value),
           status: Value(value > 0 ? 'DONE' : 'SKIPPED'),
-          updatedAt: Value(now),
+          deletedAt: const Value(null),
+          updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
           version: Value(existing.version + 1),
         ));
         await _log('HABIT_LOG', existing.id, 'UPDATE');
@@ -177,8 +203,11 @@ class HabitRepository {
     int dayCount,
   ) async {
     final start = endingOn.subtract(Duration(days: dayCount - 1));
-    final startKey = DateKeys.toLocalDateKey(DateTime(start.year, start.month, start.day));
-    final endKey = DateKeys.toLocalDateKey(DateTime(endingOn.year, endingOn.month, endingOn.day));
+    final startKey =
+        DateKeys.toLocalDateKey(DateTime(start.year, start.month, start.day));
+    final endKey = DateKeys.toLocalDateKey(
+      DateTime(endingOn.year, endingOn.month, endingOn.day),
+    );
     final values = await (_database.select(_database.habitLogs)
           ..where((row) =>
               row.localDate.isBiggerOrEqualValue(startKey) &
@@ -192,10 +221,73 @@ class HabitRepository {
     return result;
   }
 
+  /// 连续达标天数：
+  /// 1. 若当天（endingOn）尚未完成打卡，不立即清零进行中的连击，从前一天起续算；
+  /// 2. 对每周 N 次（WEEKLY_X）弹性规则，只要本周仍可达标或既往周达到周目标，
+  ///    休息日不会误打断连击。
   Future<int> streak(String habitId, DateTime endingOn) async {
     final habit = await get(habitId);
-    final values = {for (final log in await logs(habitId)) log.localDate: log};
-    var date = DateTime(endingOn.year, endingOn.month, endingOn.day);
+    final allLogs = await logs(habitId);
+    return _computeStreak(habit, allLogs, endingOn);
+  }
+
+  static int _computeStreak(
+    HabitEntry habit,
+    List<HabitLogEntry> allLogs,
+    DateTime endingOn,
+  ) {
+    final values = {for (final log in allLogs) log.localDate: log};
+    final today = DateTime(endingOn.year, endingOn.month, endingOn.day);
+
+    if (habit.scheduleRule.startsWith('WEEKLY_X:')) {
+      final target = HabitRules.weeklyTarget(habit.scheduleRule);
+      final currentMonday = today.subtract(Duration(days: today.weekday - 1));
+      var result = 0;
+
+      // 当前进行中的一周：累加已完成天数
+      var weekStart = currentMonday;
+      var thisWeekDone = 0;
+      for (var d = 0; d < today.weekday; d++) {
+        final day = weekStart.add(Duration(days: d));
+        final log = values[DateKeys.toLocalDateKey(day)];
+        if ((log?.value ?? 0) >= habit.targetCount) {
+          thisWeekDone++;
+        }
+      }
+      result += thisWeekDone;
+
+      // 若本周剩余天数已不可能达到周目标，则不再向前延续上周连击
+      final remainingDaysInWeek = 7 - today.weekday;
+      if (thisWeekDone + remainingDaysInWeek < target) {
+        return result;
+      }
+
+      // 向前逐周检查，完整达标周的完成天数累加，遇到未达标周即止
+      for (var w = 1; w <= 520; w++) {
+        final prevMonday = currentMonday.subtract(Duration(days: 7 * w));
+        var doneInWeek = 0;
+        for (var d = 0; d < 7; d++) {
+          final day = prevMonday.add(Duration(days: d));
+          final log = values[DateKeys.toLocalDateKey(day)];
+          if ((log?.value ?? 0) >= habit.targetCount) {
+            doneInWeek++;
+          }
+        }
+        if (doneInWeek < target) break;
+        result += doneInWeek;
+      }
+      return result;
+    }
+
+    var date = today;
+    // 若今天是计划日但尚未打卡，从昨天起续算正在保持的连击
+    if (HabitRules.isScheduled(habit.scheduleRule, date)) {
+      final todayLog = values[DateKeys.toLocalDateKey(date)];
+      if ((todayLog?.value ?? 0) < habit.targetCount) {
+        date = date.subtract(const Duration(days: 1));
+      }
+    }
+
     var result = 0;
     for (var checked = 0; checked < 3660; checked++) {
       if (!HabitRules.isScheduled(habit.scheduleRule, date)) {
@@ -214,10 +306,18 @@ class HabitRepository {
 
   Future<double> weeklyProgress(String habitId, DateTime withinWeek) async {
     final habit = await get(habitId);
+    final allLogs = await logs(habitId);
+    return _computeWeeklyProgress(habit, allLogs, withinWeek);
+  }
+
+  static double _computeWeeklyProgress(
+    HabitEntry habit,
+    List<HabitLogEntry> allLogs,
+    DateTime withinWeek,
+  ) {
     final day = DateTime(withinWeek.year, withinWeek.month, withinWeek.day);
     final monday = day.subtract(Duration(days: day.weekday - 1));
     final sunday = monday.add(const Duration(days: 6));
-    final allLogs = await logs(habitId);
     final completed = allLogs.where((log) {
       final date = DateKeys.fromLocalDateKey(log.localDate);
       return !date.isBefore(monday) &&
@@ -227,6 +327,56 @@ class HabitRepository {
     }).length;
     final target = HabitRules.weeklyTarget(habit.scheduleRule);
     return (completed / target).clamp(0.0, 1.0);
+  }
+
+  /// 一次批量加载活跃习惯、近 7 天记录、连续天数、本周进度与归档计数，消除页面 N+1 查询。
+  Future<({List<HabitOverviewItem> items, int archivedCount})> loadOverview(
+    DateTime today,
+  ) async {
+    final allHabits = await list(activeOnly: false);
+    final activeHabits = allHabits.where((h) => h.active).toList();
+    final archivedCount = allHabits.length - activeHabits.length;
+
+    if (activeHabits.isEmpty) {
+      return (items: const <HabitOverviewItem>[], archivedCount: archivedCount);
+    }
+
+    final activeIds = activeHabits.map((h) => h.id).toSet();
+    final allLogs = await (_database.select(_database.habitLogs)
+          ..where((row) => row.deletedAt.isNull()))
+        .get();
+
+    final logsByHabit = <String, List<HabitLogEntry>>{};
+    for (final log in allLogs) {
+      if (!activeIds.contains(log.habitId)) continue;
+      logsByHabit.putIfAbsent(log.habitId, () => []).add(log);
+    }
+
+    final start7 = today.subtract(const Duration(days: 6));
+    final startKey = DateKeys.toLocalDateKey(
+      DateTime(start7.year, start7.month, start7.day),
+    );
+    final endKey = DateKeys.toLocalDateKey(
+      DateTime(today.year, today.month, today.day),
+    );
+
+    final items = activeHabits.map((habit) {
+      final hLogs = logsByHabit[habit.id] ?? const <HabitLogEntry>[];
+      final recent = <int, HabitLogEntry>{};
+      for (final log in hLogs) {
+        if (log.localDate >= startKey && log.localDate <= endKey) {
+          recent[log.localDate] = log;
+        }
+      }
+      return HabitOverviewItem(
+        habit: habit,
+        recentLogs: recent,
+        streak: _computeStreak(habit, hLogs, today),
+        weeklyProgress: _computeWeeklyProgress(habit, hLogs, today),
+      );
+    }).toList();
+
+    return (items: items, archivedCount: archivedCount);
   }
 
   Future<void> archive(String habitId) async {
@@ -272,6 +422,56 @@ class HabitRepository {
       ));
       await _log('HABIT', habitId, 'DELETE');
     });
+  }
+
+  Future<HabitDetailStats> load30DayDetail(
+    String habitId,
+    DateTime today,
+  ) async {
+    final habit = await get(habitId);
+    final allLogs = await logs(habitId);
+    final logsByDate = {for (final log in allLogs) log.localDate: log};
+    final dayEnd = DateTime(today.year, today.month, today.day);
+    var last30Done = 0;
+    var last30Scheduled = 0;
+    for (var i = 0; i < 30; i++) {
+      final day = dayEnd.subtract(Duration(days: i));
+      final key = DateKeys.toLocalDateKey(day);
+      final done = (logsByDate[key]?.value ?? 0) >= habit.targetCount;
+      final scheduled = HabitRules.isScheduled(habit.scheduleRule, day);
+      if (scheduled) last30Scheduled++;
+      if (done) last30Done++;
+    }
+    final totalDone = allLogs.where((l) => l.value >= habit.targetCount).length;
+    final currentStreak = _computeStreak(habit, allLogs, dayEnd);
+
+    final doneDates = allLogs
+        .where((l) => l.value >= habit.targetCount)
+        .map((l) => DateKeys.fromLocalDateKey(l.localDate))
+        .toList()
+      ..sort();
+    var bestStreak = currentStreak;
+    var run = 0;
+    DateTime? prev;
+    for (final d in doneDates) {
+      if (prev != null && d.difference(prev).inDays == 1) {
+        run++;
+      } else if (prev == null || d.difference(prev).inDays > 1) {
+        run = 1;
+      }
+      if (run > bestStreak) bestStreak = run;
+      prev = d;
+    }
+
+    return HabitDetailStats(
+      habit: habit,
+      logsByDate: logsByDate,
+      currentStreak: currentStreak,
+      bestStreak: bestStreak,
+      last30DoneDays: last30Done,
+      last30ScheduledDays: last30Scheduled,
+      totalDoneDays: totalDone,
+    );
   }
 
   Future<void> _log(String type, String id, String operation) {

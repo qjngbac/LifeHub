@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/core/time/date_keys.dart';
+import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/data/subscription_repository.dart';
 import 'package:lifehub/features/finance/domain/subscription_rules.dart';
 import 'package:lifehub/features/finance/presentation/subscription_detail_page.dart';
@@ -18,6 +19,80 @@ class SubscriptionsPage extends ConsumerStatefulWidget {
 
 class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
   var revision = 0;
+
+  Future<void> _confirmCharge(
+    SubscriptionRepository repository,
+    SubscriptionEntry row,
+  ) async {
+    final accounts =
+        await AccountRepository(ref.read(databaseProvider)).listAccounts();
+    if (!mounted) return;
+    String? selectedAccountId = accounts.isNotEmpty ? accounts.first.id : null;
+    if (accounts.isNotEmpty) {
+      final picked = await showDialog<({bool confirmed, String? accountId})>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(tr('确认订阅扣费')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${row.name} · ${row.currency} ${(row.amountMinor / 100).toStringAsFixed(2)}',
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  initialValue: selectedAccountId,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: tr('扣款账户'),
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(tr('不关联账户')),
+                    ),
+                    ...accounts.map(
+                      (acc) => DropdownMenuItem<String?>(
+                        value: acc.id,
+                        child: Text(acc.name),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => selectedAccountId = value),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () =>
+                    Navigator.pop(ctx, (confirmed: false, accountId: null)),
+                child: Text(tr('取消')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(
+                  ctx,
+                  (confirmed: true, accountId: selectedAccountId),
+                ),
+                child: Text(tr('确认扣费')),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (picked == null || !picked.confirmed) return;
+      selectedAccountId = picked.accountId;
+    }
+    await repository.confirmCharge(
+      row.id,
+      cycleDate: row.nextRenewalDate,
+      accountId: selectedAccountId,
+    );
+    if (mounted) setState(() => revision++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -236,11 +311,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                           ],
                         ),
                         trailing: FilledButton.tonal(
-                          onPressed: () async {
-                            await repository.confirmCharge(row.id,
-                                cycleDate: row.nextRenewalDate);
-                            if (mounted) setState(() => revision++);
-                          },
+                          onPressed: () => _confirmCharge(repository, row),
                           child: Text(tr('确认扣费')),
                         ),
                         onTap: () => Navigator.push(

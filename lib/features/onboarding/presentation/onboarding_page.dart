@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:lifehub/features/data_hub/application/data_hub_preferences.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({required this.onFinished, super.key});
+  const OnboardingPage({
+    required this.onFinished,
+    this.onPresetSelected,
+    super.key,
+  });
 
   final Future<void> Function() onFinished;
+  final Future<void> Function(DataHubPreset preset)? onPresetSelected;
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -14,8 +20,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final controller = PageController();
   var page = 0;
   var finishing = false;
+  String? _selectedPresetId;
 
-  static List<_OnboardingItem> get pages => <_OnboardingItem>[
+  static final pages = <_OnboardingItem>[
     _OnboardingItem(
       icon: Icons.today_outlined,
       title: tr('先从今天开始'),
@@ -30,6 +37,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       icon: Icons.storage_outlined,
       title: tr('按需要整理数据页'),
       body: tr('数据页模块可以固定、排序或隐藏。隐藏只影响入口，不会删除任何本地数据。'),
+      showPresetPicker: true,
     ),
     _OnboardingItem(
       icon: Icons.shield_outlined,
@@ -44,9 +52,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
     super.dispose();
   }
 
-  Future<void> finish() async {
+  Future<void> finish({required bool applyPreset}) async {
     if (finishing) return;
     setState(() => finishing = true);
+    if (applyPreset && _selectedPresetId != null) {
+      final preset = DataHubPreset.byId(_selectedPresetId);
+      if (preset != null && widget.onPresetSelected != null) {
+        await widget.onPresetSelected!(preset);
+      }
+    }
     await widget.onFinished();
     if (mounted) setState(() => finishing = false);
   }
@@ -58,7 +72,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: finishing ? null : finish,
+                onPressed: finishing ? null : () => finish(applyPreset: false),
                 child: Text(tr('跳过引导')),
               ),
             ),
@@ -69,6 +83,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 onPageChanged: (value) => setState(() => page = value),
                 itemBuilder: (context, index) => _OnboardingCard(
                   item: pages[index],
+                  selectedPresetId: _selectedPresetId,
+                  onSelectPreset: (id) =>
+                      setState(() => _selectedPresetId = id),
                 ),
               ),
             ),
@@ -100,7 +117,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         ? null
                         : () async {
                             if (page == pages.length - 1) {
-                              await finish();
+                              await finish(applyPreset: true);
                             } else {
                               await controller.nextPage(
                                 duration: const Duration(milliseconds: 220),
@@ -119,36 +136,80 @@ class _OnboardingPageState extends State<OnboardingPage> {
 }
 
 class _OnboardingCard extends StatelessWidget {
-  const _OnboardingCard({required this.item});
+  const _OnboardingCard({
+    required this.item,
+    required this.selectedPresetId,
+    required this.onSelectPreset,
+  });
 
   final _OnboardingItem item;
+  final String? selectedPresetId;
+  final ValueChanged<String> onSelectPreset;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 320),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(item.icon,
-                  size: 88, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 32),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selected = DataHubPreset.byId(selectedPresetId);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 320),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(item.icon, size: 84, color: theme.colorScheme.primary),
+            const SizedBox(height: 28),
+            Text(
+              item.title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              item.body,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+            if (item.showPresetPicker) ...[
+              const SizedBox(height: 24),
               Text(
-                item.title,
+                tr('可选：先挑一套数据页布局（之后随时可改）'),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-              const SizedBox(height: 20),
-              Text(
-                item.body,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge,
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in DataHubPreset.presets)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(preset.title),
+                      selected: (selectedPresetId ?? 'all') == preset.id,
+                      onSelected: (_) => onSelectPreset(preset.id),
+                    ),
+                ],
               ),
+              if (selected != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  selected.description,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ],
             ],
-          ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _OnboardingItem {
@@ -156,9 +217,11 @@ class _OnboardingItem {
     required this.icon,
     required this.title,
     required this.body,
+    this.showPresetPicker = false,
   });
 
   final IconData icon;
   final String title;
   final String body;
+  final bool showPresetPicker;
 }

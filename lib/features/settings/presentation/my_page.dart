@@ -6,7 +6,10 @@ import 'package:lifehub/core/backup/backup_service.dart';
 import 'package:lifehub/core/backup/encrypted_backup_codec.dart';
 import 'package:lifehub/core/backup/automatic_backup_service.dart';
 import 'package:lifehub/core/backup/background_backup_scheduler.dart';
+import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/notifications/notification_service.dart';
+import 'package:lifehub/core/notifications/reminder_operation_queue.dart';
+import 'package:lifehub/features/focus/application/focus_deadline_monitor.dart';
 import 'package:lifehub/core/platform/widget_snapshot_service.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/core/security/app_lock.dart';
@@ -17,12 +20,14 @@ import 'package:lifehub/features/calendar/presentation/calendar_exchange_page.da
 import 'package:lifehub/features/reminder/presentation/reminder_center_page.dart';
 import 'package:lifehub/features/onboarding/presentation/onboarding_page.dart';
 import 'package:lifehub/features/settings/presentation/app_lock_page.dart';
+import 'package:lifehub/features/settings/presentation/appearance_settings_page.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 class MyPage extends ConsumerWidget {
   const MyPage({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(refreshProvider);
     final settings = ref.watch(appSettingsProvider);
     final preferences = ref.watch(sharedPreferencesProvider);
     final backupService = preferences == null
@@ -43,8 +48,8 @@ class MyPage extends ConsumerWidget {
             child: Column(
               children: LifeMode.values
                   .map((mode) => SwitchListTile(
-                        title: Text(tr('${mode.label}模式')),
-                        subtitle: Text(tr(_modeDescription(mode))),
+                        title: Text(tr('{0}模式', [mode.label])),
+                        subtitle: Text(_modeDescription(mode)),
                         value: settings.modes.contains(mode),
                         onChanged: (value) => ref
                             .read(appSettingsProvider.notifier)
@@ -54,14 +59,38 @@ class MyPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text(tr('外观与提醒'), style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('外观'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
           Card(
             child: Column(children: [
               ListTile(
-                leading: const Icon(Icons.palette_outlined),
-                title: Text(tr('主题')),
-                subtitle: Text(tr(_themeLabel(settings.themeMode))),
-                onTap: () => _chooseTheme(context, ref, settings.themeMode),
+              key: const ValueKey('my_appearance_entry'),
+              leading: const Icon(Icons.palette_outlined),
+              title: Text(tr('外观与主题')),
+              subtitle: Text(
+                '${_themeLabel(settings.themeMode)} · ${settings.accent.label} · ${settings.cardStyle.label}',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: settings.accent.seedColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AppearanceSettingsPage(),
+                ),
+              ),
               ),
               ListTile(
                 leading: const Icon(Icons.language_outlined),
@@ -71,11 +100,24 @@ class MyPage extends ConsumerWidget {
                     : tr('中文')),
                 onTap: () => _chooseLanguage(context, ref, settings.locale),
               ),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          Text(tr('提醒与引导'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(children: [
               ListTile(
                 leading: const Icon(Icons.notifications_outlined),
                 title: Text(tr('通知权限与提醒')),
                 subtitle: Text(tr('开启权限并重建未来 60 天提醒')),
                 onTap: () => _enableNotifications(context, ref),
+              ),
+              ListTile(
+                leading: const Icon(Icons.alarm_outlined),
+                title: Text(tr('准点提醒')),
+                subtitle: Text(tr('为用药、出发、比赛和专注结束启用系统精确闹钟')),
+                onTap: () => _enableExactAlarms(context, ref),
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.visibility_off_outlined),
@@ -197,9 +239,7 @@ class MyPage extends ConsumerWidget {
                 title: Text(tr('自动本地备份')),
                 subtitle: Text(backupService == null
                     ? tr('未配置')
-                    : AppLocalizations.isPtBr
-                        ? '${tr(_backupFrequencyLabel(backupFrequency))} · tarefa em segundo plano no Android · mantém ${backupService.retention} backups'
-                        : tr('{0} · Android 后台任务 · 保留 {1} 份', [_backupFrequencyLabel(backupFrequency), backupService.retention]) +
+                    : tr('{0} · 本机明文备份 · 保留 {1} 份', [_backupFrequencyLabel(backupFrequency), backupService.retention]) +
                         '${backupService.lastResult == null ? '' : ' · ${backupService.lastResult}'}'),
                 onTap: () => _chooseBackupFrequency(context, ref),
               ),
@@ -211,38 +251,10 @@ class MyPage extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: 20),
-          Center(child: Text(tr('LifeHub V1.10.19 · Android · 本地优先'))),
+          Center(child: Text(tr('LifeHub V1.10.40 · Android · 本地优先'))),
         ],
       ),
     );
-  }
-
-  Future<void> _chooseTheme(
-      BuildContext context, WidgetRef ref, ThemeMode current) async {
-    final mode = await showDialog<ThemeMode>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(tr('选择主题')),
-        children: [
-          RadioGroup<ThemeMode>(
-            groupValue: current,
-            onChanged: (value) => Navigator.pop(context, value),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: ThemeMode.values
-                  .map((mode) => RadioListTile<ThemeMode>(
-                        value: mode,
-                        title: Text(tr(_themeLabel(mode))),
-                      ))
-                  .toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (mode != null) {
-      await ref.read(appSettingsProvider.notifier).setTheme(mode);
-    }
   }
 
   Future<void> _chooseLanguage(
@@ -259,10 +271,10 @@ class MyPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 RadioListTile<Locale>(
-                  value: Locale('zh', 'CN'),
+                  value: const Locale('zh', 'CN'),
                   title: Text(tr('中文')),
                 ),
-                RadioListTile<Locale>(
+                const RadioListTile<Locale>(
                   value: Locale('pt', 'BR'),
                   title: Text('Português (Brasil)'),
                 ),
@@ -286,15 +298,23 @@ class MyPage extends ConsumerWidget {
       }
       final count = await NotificationService.instance
           .rebuildFuture(ref.read(databaseProvider));
-      if (context.mounted) {
-        _message(
-            context,
-            AppLocalizations.isPtBr
-                ? '$count lembretes futuros recriados'
-                : tr('已重建 {0} 条未来提醒', [count]));
-      }
+      if (context.mounted) _message(context, tr('已重建 {0} 条未来提醒', [count]));
     } catch (_) {
       if (context.mounted) _message(context, tr('提醒设置失败，请检查系统通知权限'));
+    }
+  }
+
+  Future<void> _enableExactAlarms(BuildContext context, WidgetRef ref) async {
+    try {
+      final service = NotificationService.instance;
+      final database = ref.read(databaseProvider);
+      final granted = await service.requestExactAlarmPermission();
+      if (granted) await service.rebuildFuture(database);
+      if (context.mounted) {
+        _message(context, granted ? tr('准点提醒已开启') : tr('未开启精确闹钟，将继续使用普通提醒'));
+      }
+    } catch (_) {
+      if (context.mounted) _message(context, tr('无法更新准点提醒，请检查系统闹钟权限'));
     }
   }
 
@@ -384,8 +404,10 @@ class MyPage extends ConsumerWidget {
   }
 
   Future<void> _importPicked(BuildContext context, WidgetRef ref) async {
-    final service = BackupService(ref.read(databaseProvider));
-    var committed = false;
+    final database = ref.read(databaseProvider);
+    final service = BackupService(database);
+    final BackupImportResult result;
+    final ImportMode mode;
     try {
       var source = await service.pickBackupText();
       if (source == null || !context.mounted) return;
@@ -400,7 +422,7 @@ class MyPage extends ConsumerWidget {
         0,
         (sum, value) => sum + value,
       );
-      final mode = await showDialog<ImportMode>(
+      final selectedMode = await showDialog<ImportMode>(
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
@@ -421,92 +443,44 @@ class MyPage extends ConsumerWidget {
           ],
         ),
       );
-      if (mode == null) return;
+      if (selectedMode == null) return;
+      mode = selectedMode;
       if (mode == ImportMode.replace) await service.exportToFile();
-      await service.importJson(source, mode: mode);
-      committed = true;
-      ref.read(refreshProvider.notifier).state++;
-      await NotificationService.instance
-          .rebuildFuture(ref.read(databaseProvider));
+      result = await service.importJson(source, mode: mode);
+    } on EncryptedBackupException catch (error) {
       if (context.mounted) {
-        _message(
-          context,
-          mode == ImportMode.merge ? tr('备份合并完成') : tr('备份替换完成'),
-        );
+        _message(context, error.message);
       }
+      return;
     } catch (_) {
       if (context.mounted) {
-        _message(context, committed
-            ? tr('备份已导入，提醒刷新失败；数据已更新')
-            : tr('备份无效，当前数据未被修改'));
+        _message(context, tr('备份无效，当前数据未被修改'));
       }
+      return;
     }
+    await _finishBackupRestore(
+      context.mounted ? context : null,
+      ref,
+      database,
+      result,
+      mode == ImportMode.merge ? tr('备份合并完成') : tr('备份替换完成'),
+    );
   }
 
   Future<String?> _passwordDialog(
     BuildContext context, {
     bool confirm = false,
-  }) async {
-    final password = TextEditingController();
-    final confirmation = TextEditingController();
-    String? error;
-    final result = await showDialog<String>(
+  }) {
+    return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(confirm ? tr('设置备份密码') : tr('输入备份密码')),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(tr('密码不会保存或上传。请自行妥善保管。')),
-              TextField(
-                controller: password,
-                autofocus: true,
-                obscureText: true,
-                decoration: InputDecoration(labelText: tr('密码（至少 8 个字符）')),
-              ),
-              if (confirm)
-                TextField(
-                  controller: confirmation,
-                  obscureText: true,
-                  decoration: InputDecoration(labelText: tr('再次输入密码')),
-                ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
-                ),
-            ]),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(tr('取消'))),
-            FilledButton(
-              onPressed: () {
-                if (password.text.length < 8) {
-                  setDialogState(() => error = tr('密码至少需要 8 个字符'));
-                } else if (confirm && password.text != confirmation.text) {
-                  setDialogState(() => error = tr('两次密码不一致'));
-                } else {
-                  Navigator.pop(context, password.text);
-                }
-              },
-              child: Text(confirm ? tr('继续导出') : tr('解密')),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _BackupPasswordDialog(confirm: confirm),
     );
-    password.dispose();
-    confirmation.dispose();
-    return result;
   }
 
   Future<void> _restore(BuildContext context, WidgetRef ref) async {
-    final service = BackupService(ref.read(databaseProvider));
+    final database = ref.read(databaseProvider);
+    final service = BackupService(database);
     late final List<File> files;
     try {
       files = await service.backupFiles();
@@ -536,21 +510,62 @@ class MyPage extends ConsumerWidget {
       ),
     );
     if (confirmed != true) return;
-    var committed = false;
     try {
-      await service.importFile(files.first);
-      committed = true;
-      ref.read(refreshProvider.notifier).state++;
-      await NotificationService.instance
-          .rebuildFuture(ref.read(databaseProvider));
-      if (context.mounted) _message(context, tr('备份恢复完成'));
+      await service.exportToFile();
+    } catch (_) {
+      // Best-effort pre-restore safety snapshot.
+    }
+    final BackupImportResult result;
+    try {
+      result = await service.importFile(files.first);
     } catch (_) {
       if (context.mounted) {
-        _message(context, committed
-            ? tr('备份已恢复，提醒刷新失败；数据已更新')
-            : tr('备份无效，当前数据未被修改'));
+        _message(context, tr('备份无效，当前数据未被修改'));
       }
+      return;
     }
+    await _finishBackupRestore(
+      context.mounted ? context : null,
+      ref,
+      database,
+      result,
+      tr('备份恢复完成'),
+    );
+  }
+
+  Future<void> _finishBackupRestore(
+    BuildContext? context,
+    WidgetRef ref,
+    AppDatabase database,
+    BackupImportResult result,
+    String message,
+  ) async {
+    if (context != null && context.mounted) {
+      ref.read(refreshProvider.notifier).state++;
+      await ref.read(focusDeadlineMonitorProvider).refresh();
+    }
+    final notifications = NotificationService.instance;
+    var reminderRefreshFailed = false;
+    await ReminderOperationQueue.run(() async {
+      for (final id in result.obsoleteNotificationIds) {
+        try {
+          await notifications.cancelReminder(id);
+        } catch (_) {
+          reminderRefreshFailed = true;
+        }
+      }
+      try {
+        await notifications.rebuildFuture(database);
+      } catch (_) {
+        reminderRefreshFailed = true;
+      }
+    });
+    if (context == null || !context.mounted) return;
+    final warnings = [
+      if (reminderRefreshFailed) tr('提醒刷新失败'),
+      if (result.attachmentCleanupFailed) tr('旧附件清理失败'),
+    ];
+    _message(context, [message, ...warnings].join('，'));
   }
 
   Future<void> _chooseBackupFrequency(
@@ -581,7 +596,7 @@ class MyPage extends ConsumerWidget {
                   children: BackupFrequency.values
                       .map((value) => RadioListTile<BackupFrequency>(
                             value: value,
-                            title: Text(tr(_backupFrequencyLabel(value))),
+                            title: Text(_backupFrequencyLabel(value)),
                           ))
                       .toList(),
                 ),
@@ -592,14 +607,18 @@ class MyPage extends ConsumerWidget {
                 items: const [3, 5, 10, 15, 20, 30]
                     .map((value) => DropdownMenuItem(
                           value: value,
-                          child: Text(AppLocalizations.isPtBr ? '$value backups' : tr('{0} 份', [value])),
+                          child: Text(tr('{0} 份', [value])),
                         ))
                     .toList(),
                 onChanged: (value) =>
                     setLocal(() => retention = value ?? retention),
               ),
               const SizedBox(height: 8),
-              Text(tr('由 Android 后台调度，具体执行时间可能因省电策略延后。')),
+              Text(
+                tr('自动备份以未加密 JSON 保存在应用私有目录，可能包含证件资料和附件。') +
+                tr('如需加密副本，可在「本地数据」中选择「导出密码加密备份」。') +
+                tr('\nAndroid 省电策略可能延后自动备份。'),
+              ),
             ]),
           ),
           actions: [
@@ -618,13 +637,105 @@ class MyPage extends ConsumerWidget {
     if (selected == null) return;
     await service.setFrequency(selected.$1);
     await service.setRetention(selected.$2);
-    await BackgroundBackupScheduler.sync(selected.$1);
-    if (context.mounted) _message(context, tr('自动备份设置已保存'));
+    ref.read(refreshProvider.notifier).state++;
+    var schedulerFailed = false;
+    try {
+      await BackgroundBackupScheduler.sync(selected.$1);
+    } on Object {
+      schedulerFailed = true;
+    }
+    if (context.mounted) {
+      _message(
+        context,
+        schedulerFailed ? tr('自动备份设置已保存，后台调度将在下次启动生效') : tr('自动备份设置已保存'),
+      );
+    }
   }
 
   void _message(BuildContext context, String value) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(value)));
+}
+
+class _BackupPasswordDialog extends StatefulWidget {
+  const _BackupPasswordDialog({required this.confirm});
+  final bool confirm;
+
+  @override
+  State<_BackupPasswordDialog> createState() => _BackupPasswordDialogState();
+}
+
+class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _confirmation = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_password.text.length < 8) {
+      setState(() => _error = tr('密码至少需要 8 个字符'));
+    } else if (widget.confirm && _password.text != _confirmation.text) {
+      setState(() => _error = tr('两次密码不一致'));
+    } else {
+      Navigator.pop(context, _password.text);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.confirm ? tr('设置备份密码') : tr('输入备份密码')),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('密码不会保存或上传。请自行妥善保管。')),
+          TextField(
+            controller: _password,
+            autofocus: true,
+            obscureText: true,
+            decoration: InputDecoration(labelText: tr('密码（至少 8 个字符）')),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: widget.confirm ? null : (_) => _submit(),
+          ),
+          if (widget.confirm)
+            TextField(
+              controller: _confirmation,
+              obscureText: true,
+              decoration: InputDecoration(labelText: tr('再次输入密码')),
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              onSubmitted: (_) => _submit(),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ]),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(widget.confirm ? tr('继续导出') : tr('解密')),
+        ),
+      ],
+    );
+  }
 }
 
 String _themeLabel(ThemeMode mode) => switch (mode) {

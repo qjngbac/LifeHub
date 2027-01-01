@@ -91,11 +91,13 @@ class LunarDatePickerWidget extends StatelessWidget {
                   EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
             items: [
-              for (int y = 1940; y <= 2060; y++)
+              for (int y = year < 1900 ? year : 1900;
+                  y <= (year > 2100 ? year : 2100);
+                  y++)
                 DropdownMenuItem(
                   value: y,
                   child: Text(
-                    '$y年 (${_getGanZhiZodiac(y)})',
+                    tr('{0}年 ({1})', [y, _getGanZhiZodiac(y)]),
                     style: const TextStyle(fontSize: 14),
                   ),
                 ),
@@ -105,7 +107,13 @@ class LunarDatePickerWidget extends StatelessWidget {
               final newLeapMonth =
                   LunarDateHelper.getLeapMonthInYear(newYear);
               final safeIsLeap = isLeapMonth && newLeapMonth == month;
-              onChanged(newYear, month, effectiveDay, safeIsLeap);
+              final newMaxDays = _monthDayCount(newYear, month, safeIsLeap);
+              onChanged(
+                newYear,
+                month,
+                day.clamp(1, newMaxDays),
+                safeIsLeap,
+              );
             },
           ),
           const SizedBox(height: 10),
@@ -137,7 +145,14 @@ class LunarDatePickerWidget extends StatelessWidget {
                     final parts = value.split('_');
                     final newMonth = int.parse(parts[0]);
                     final newIsLeap = parts[1] == 'true';
-                    onChanged(year, newMonth, effectiveDay, newIsLeap);
+                    final newMaxDays =
+                        _monthDayCount(year, newMonth, newIsLeap);
+                    onChanged(
+                      year,
+                      newMonth,
+                      day.clamp(1, newMaxDays),
+                      newIsLeap,
+                    );
                   },
                 ),
               ),
@@ -203,6 +218,15 @@ class LunarDatePickerWidget extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static int _monthDayCount(int year, int month, bool isLeap) {
+    try {
+      final lunarMonthObj =
+          LunarYear.fromYear(year).getMonth(isLeap ? -month : month);
+      if (lunarMonthObj != null) return lunarMonthObj.getDayCount();
+    } catch (_) {}
+    return 30;
   }
 
   static String _getGanZhiZodiac(int year) {

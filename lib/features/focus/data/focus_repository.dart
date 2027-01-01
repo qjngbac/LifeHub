@@ -15,6 +15,13 @@ abstract final class FocusMode {
   static const stopwatch = 'STOPWATCH';
 }
 
+abstract final class FocusNoteTag {
+  static const breakSession = '[BREAK]';
+
+  static bool isBreak(FocusSessionEntry session) =>
+      session.note?.trim() == breakSession;
+}
+
 class FocusDraft {
   const FocusDraft({
     required this.plannedMinutes,
@@ -80,15 +87,19 @@ class FocusRepository {
           .getSingleOrNull();
 
   Future<FocusSessionEntry> get(String id) async {
-    final row = await (_database.select(_database.focusSessions)
-          ..where((value) => value.id.equals(id)))
-        .getSingleOrNull();
+    final row = await find(id);
     if (row == null) throw StateError('Focus session not found.');
     return row;
   }
 
+  Future<FocusSessionEntry?> find(String id) =>
+      (_database.select(_database.focusSessions)
+            ..where((value) => value.id.equals(id)))
+          .getSingleOrNull();
+
   Future<FocusSessionEntry> pause(String id, {DateTime? now}) async {
     final current = await get(id);
+    if (current.status == FocusStatus.finished) return current;
     if (current.status != FocusStatus.running) {
       throw StateError('Only a running session can pause.');
     }
@@ -105,6 +116,7 @@ class FocusRepository {
 
   Future<FocusSessionEntry> resume(String id, {DateTime? now}) async {
     final current = await get(id);
+    if (current.status == FocusStatus.finished) return current;
     if (current.status != FocusStatus.paused || current.pausedAt == null) {
       throw StateError('Only a paused session can resume.');
     }
@@ -122,31 +134,24 @@ class FocusRepository {
   }
 
   Future<FocusSessionEntry> finish(String id, {DateTime? now}) async {
-    var current = await get(id);
+    final current = await get(id);
+    if (current.status == FocusStatus.finished) return current;
     final end = (now ?? DateTime.now()).toUtc();
-    if (current.status == FocusStatus.paused && current.pausedAt != null) {
-      final totalPaused =
-          current.pausedMillis + end.millisecondsSinceEpoch - current.pausedAt!;
-      await _write(
-        current,
-        FocusSessionsCompanion(
-          pausedAt: const Value(null),
-          pausedMillis: Value(totalPaused),
-        ),
-      );
-      current = await get(id);
-    }
     if (current.status != FocusStatus.running &&
         current.status != FocusStatus.paused) {
       throw StateError('Session is not active.');
     }
     final minutes = FocusClock.elapsed(current, end).inMinutes;
+    final pausedAt = current.pausedAt;
+    final totalPaused = current.pausedMillis +
+        (pausedAt == null ? 0 : end.millisecondsSinceEpoch - pausedAt);
     await _write(
       current,
       FocusSessionsCompanion(
         status: const Value(FocusStatus.finished),
         endedAt: Value(end.millisecondsSinceEpoch),
         pausedAt: const Value(null),
+        pausedMillis: Value(totalPaused),
         actualMinutes: Value(minutes),
       ),
     );
@@ -157,23 +162,23 @@ class FocusRepository {
     String id, {
     DateTime? now,
   }) async {
-    final current = await get(id);
+    final current = await find(id);
+    if (current == null || current.deletedAt != null) return null;
     if (current.status == FocusStatus.finished) return current;
     if (current.status != FocusStatus.running) return null;
     if (current.mode == FocusMode.stopwatch) return null;
-    final deadline = DateTime.fromMillisecondsSinceEpoch(
-      current.startedAt +
-          current.pausedMillis +
-          Duration(minutes: current.plannedMinutes).inMilliseconds,
-      isUtc: true,
-    );
+    final deadline = FocusClock.deadline(current);
     if ((now ?? DateTime.now()).toUtc().isBefore(deadline)) return null;
-    try {
-      return await finish(id, now: deadline);
-    } on StateError {
-      final latest = await get(id);
-      return latest.status == FocusStatus.finished ? latest : null;
-    }
+    await _write(
+      current,
+      FocusSessionsCompanion(
+        status: const Value(FocusStatus.finished),
+        endedAt: Value(deadline.millisecondsSinceEpoch),
+        actualMinutes: Value(current.plannedMinutes),
+      ),
+    );
+    final latest = await find(id);
+    return latest?.status == FocusStatus.finished ? latest : null;
   }
 
   Future<void> discard(String id) async {
@@ -198,15 +203,41 @@ class FocusRepository {
                 row.endedAt.isBiggerOrEqualValue(
                     start.toUtc().millisecondsSinceEpoch) &
                 row.endedAt
-                    .isSmallerThanValue(end.toUtc().millisecondsSinceEpoch)))
+                    .isSmallerThanValue(end.toUtc().millisecondsSinceEpoch))
+            ..orderBy([(row) => OrderingTerm.desc(row.endedAt)]))
           .get();
+
+  /// 返回今日有效专注统计（自动排除 `[BREAK]` 休息计时）以及今日最近的专注记录。
+  Future<({
+    int todayMinutes,
+    int todaySessions,
+    List<FocusSessionEntry> recentSessions,
+  })> todayStats({DateTime? now}) async {
+    final refNow = now ?? DateTime.now();
+    final startOfDay = DateTime(refNow.year, refNow.month, refNow.day);
+    final endOfDay = startOfDay.add(const Duration(days: 1));
+    final todayAll = await finishedBetween(startOfDay, endOfDay);
+    final effective = todayAll.where((s) => !FocusNoteTag.isBreak(s)).toList();
+    final minutes = effective.fold<int>(
+      0,
+      (sum, item) => sum + (item.actualMinutes ?? 0),
+    );
+    return (
+      todayMinutes: minutes,
+      todaySessions: effective.length,
+      recentSessions: effective.take(5).toList(),
+    );
+  }
 
   Future<void> _write(
     FocusSessionEntry current,
     FocusSessionsCompanion changes,
   ) async {
     await (_database.update(_database.focusSessions)
-          ..where((row) => row.id.equals(current.id)))
+          ..where((row) =>
+              row.id.equals(current.id) &
+              row.version.equals(current.version) &
+              row.deletedAt.isNull()))
         .write(changes.copyWith(
       updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
       version: Value(current.version + 1),

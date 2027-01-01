@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/library/data/saved_item_repository.dart';
+import 'package:lifehub/features/library/presentation/library_page.dart';
 import 'package:lifehub/features/library/presentation/note_edit_page.dart';
 
 void main() {
@@ -237,7 +238,7 @@ void main() {
   });
 
   group('NoteEditPage Widget tests', () {
-    testWidgets('renders toolbar above keyboard and AppBar undo/redo icons', (tester) async {
+    testWidgets('renders toolbar above keyboard without duplicated AppBar undo/redo icons', (tester) async {
       await tester.pumpWidget(
         const ProviderScope(
           child: MaterialApp(
@@ -247,10 +248,125 @@ void main() {
       );
 
       expect(find.byType(NoteEditPage), findsOneWidget);
-      expect(find.byIcon(Icons.undo_rounded), findsNWidgets(2));
-      expect(find.byIcon(Icons.redo_rounded), findsNWidgets(2));
+      expect(find.byIcon(Icons.undo_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.redo_rounded), findsOneWidget);
       expect(find.byIcon(Icons.format_bold), findsOneWidget);
       expect(find.byIcon(Icons.format_strikethrough), findsOneWidget);
+    });
+
+    testWidgets('todo button cycles normal -> unchecked -> checked -> normal and enter continues list', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: const MaterialApp(home: NoteEditPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final contentFinder = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller is NoteTextEditingController,
+      );
+      final controller =
+          tester.widget<TextField>(contentFinder).controller!
+              as NoteTextEditingController;
+
+      await tester.enterText(contentFinder, '买牛奶');
+      await tester.pumpAndSettle();
+
+      final todoBtn = find.byTooltip('待办清单');
+      await tester.ensureVisible(todoBtn);
+      await tester.tap(todoBtn);
+      await tester.pumpAndSettle();
+      expect(controller.text, '- [ ] 买牛奶');
+
+      // 在待办项末尾回车自动续行
+      controller.value = const TextEditingValue(
+        text: '- [ ] 买牛奶\n',
+        selection: TextSelection.collapsed(offset: 10),
+      );
+      expect(controller.text, '- [ ] 买牛奶\n- [ ] ');
+
+      // 在空待办行再回车自动退出列表
+      controller.value = TextEditingValue(
+        text: '${controller.text}\n',
+        selection: TextSelection.collapsed(offset: controller.text.length + 1),
+      );
+      expect(controller.text, '- [ ] 买牛奶\n');
+
+      // 回到第一行点击待办按钮切换为已完成，再点击还原普通行
+      controller.selection = const TextSelection.collapsed(offset: 8);
+      await tester.tap(todoBtn);
+      await tester.pumpAndSettle();
+      expect(controller.text, '- [x] 买牛奶\n');
+
+      await tester.tap(todoBtn);
+      await tester.pumpAndSettle();
+      expect(controller.text, '买牛奶\n');
+    });
+
+    testWidgets('add tag dialog suggests existing tags for one-tap reuse', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = SavedItemRepository(db);
+      final existing = await repo.create(
+        const SavedItemDraft(title: '历史便签', content: '内容'),
+      );
+      await repo.replaceTags(existing.id, ['灵感库', '旅行']);
+
+      final current = await repo.create(
+        const SavedItemDraft(title: '当前便签', content: '正文'),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(home: NoteEditPage(initialNote: current)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final addTag = find.byTooltip('添加标签');
+      await tester.ensureVisible(addTag);
+      await tester.tap(addTag);
+      await tester.pumpAndSettle();
+
+      expect(find.text('常用标签（点选即可添加）'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ActionChip, '# 灵感库'));
+      await tester.pumpAndSettle();
+
+      final tags = await repo.tagsFor(current.id);
+      expect(tags.map((t) => t.name), contains('灵感库'));
+    });
+
+    testWidgets('library card avoids overflow on long tags and shows single lock icon for private notes', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(340, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = SavedItemRepository(db);
+      final note = await repo.create(
+        const SavedItemDraft(
+          title: '私密便签卡片布局验证',
+          content: '包含超长标签测试',
+          sensitive: true,
+        ),
+      );
+      await repo.replaceTags(note.id, ['超长分类标签名称一', '超长分类标签名称二', '第三个超长标签']);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: const MaterialApp(home: LibraryPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // 私密卡片仅在标题右侧展示一把锁图标，不再于底部重复
+      expect(find.byIcon(Icons.lock), findsOneWidget);
     });
 
     testWidgets('exiting existing note without modification does not bump updatedAt', (tester) async {
@@ -281,6 +397,42 @@ void main() {
       expect(reloaded.updatedAt, initialUpdatedAt);
       expect(reloaded.version, created.version);
       await db.close();
+    });
+  });
+
+  group('continueListOnLineBreak tests', () {
+    test('continues todo and bullet items and exits on empty item', () {
+      final todoNext = continueListOnLineBreak(
+        oldText: '- [ ] 写文档',
+        newText: '- [ ] 写文档\n',
+        insertionStart: 9,
+        insertedLength: 1,
+      );
+      expect(todoNext?.text, '- [ ] 写文档\n- [ ] ');
+
+      final doneNext = continueListOnLineBreak(
+        oldText: '- [x] 已完成项',
+        newText: '- [x] 已完成项\n',
+        insertionStart: 10,
+        insertedLength: 1,
+      );
+      expect(doneNext?.text, '- [x] 已完成项\n- [ ] ');
+
+      final bulletNext = continueListOnLineBreak(
+        oldText: '• 要点一',
+        newText: '• 要点一\n',
+        insertionStart: 5,
+        insertedLength: 1,
+      );
+      expect(bulletNext?.text, '• 要点一\n• ');
+
+      final exitEmpty = continueListOnLineBreak(
+        oldText: '- [ ] 第一项\n- [ ] ',
+        newText: '- [ ] 第一项\n- [ ] \n',
+        insertionStart: 16,
+        insertedLength: 1,
+      );
+      expect(exitEmpty?.text, '- [ ] 第一项\n');
     });
   });
 }

@@ -80,6 +80,51 @@ class TripExpenseRepository {
         .getSingle();
   }
 
+  Future<TripExpenseEntry> update(String id, TripExpenseDraft draft) async {
+    final current = await (_database.select(_database.tripExpenses)
+          ..where((row) => row.id.equals(id) & row.deletedAt.isNull()))
+        .getSingleOrNull();
+    if (current == null) throw StateError('Trip expense not found: $id');
+    final trip = await (_database.select(_database.tripProfiles)
+          ..where(
+              (row) => row.id.equals(draft.tripId) & row.deletedAt.isNull()))
+        .getSingleOrNull();
+    if (trip == null) throw StateError('Trip not found: ${draft.tripId}');
+    final title = draft.title.trim();
+    if (title.isEmpty) throw ArgumentError.value(draft.title, 'title');
+    if (draft.amountCents <= 0) {
+      throw ArgumentError.value(draft.amountCents, 'amountCents');
+    }
+    final currency = draft.currency.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+      throw ArgumentError.value(draft.currency, 'currency');
+    }
+    if (!TripExpenseCategory.values.contains(draft.category)) {
+      throw ArgumentError.value(draft.category, 'category');
+    }
+    final date = DateKeys.toLocalDateKey(draft.expenseDate);
+    if (date < trip.startDate || date > trip.endDate) {
+      throw ArgumentError('Expense date is outside the trip date range.');
+    }
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await (_database.update(_database.tripExpenses)
+          ..where((row) => row.id.equals(id)))
+        .write(TripExpensesCompanion(
+      title: Value(title),
+      amountCents: Value(draft.amountCents),
+      currency: Value(currency),
+      expenseDate: Value(date),
+      category: Value(draft.category),
+      payer: Value(_optional(draft.payer)),
+      notes: Value(_optional(draft.notes)),
+      updatedAt: Value(now),
+      version: Value(current.version + 1),
+    ));
+    return (_database.select(_database.tripExpenses)
+          ..where((row) => row.id.equals(id)))
+        .getSingle();
+  }
+
   Future<List<TripExpenseEntry>> list(String tripId) =>
       (_database.select(_database.tripExpenses)
             ..where((row) => row.deletedAt.isNull() & row.tripId.equals(tripId))

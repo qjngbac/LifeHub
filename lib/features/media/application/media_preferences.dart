@@ -6,6 +6,7 @@ class MediaPreferences {
 
   static const categoryKey = 'media_last_category';
   static const entryTypeKey = 'media_last_entry_type';
+  static const sortModeKey = 'media_sort_mode';
 
   final SharedPreferences _preferences;
 
@@ -13,9 +14,16 @@ class MediaPreferences {
       _enumByValue(MediaCategory.values, _preferences.getString(categoryKey));
 
   MediaEntryType? loadEntryType() => _enumByValue(
-        MediaEntryType.values,
-        _preferences.getString(entryTypeKey),
-      );
+    MediaEntryType.values,
+    _preferences.getString(entryTypeKey),
+  );
+
+  MediaSortMode loadSortMode() =>
+      _enumByValue(MediaSortMode.values, _preferences.getString(sortModeKey)) ??
+      MediaSortMode.recent;
+
+  Future<void> saveSortMode(MediaSortMode mode) =>
+      _preferences.setString(sortModeKey, mode.dbValue);
 
   Future<void> saveSelection({
     required MediaCategory category,
@@ -34,6 +42,7 @@ T? _enumByValue<T>(Iterable<T> values, String? saved) {
     final dbValue = switch (value) {
       MediaCategory item => item.dbValue,
       MediaEntryType item => item.dbValue,
+      MediaSortMode item => item.dbValue,
       _ => null,
     };
     if (dbValue == saved) return value;

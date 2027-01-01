@@ -239,21 +239,35 @@ abstract final class MatchFileCodecs {
         timeStr = DateFormat('HH:mm').format(startLocal);
       }
       rows.add([
-        row.sportType,
-        row.competition,
-        row.season ?? '',
-        row.stageOrRound ?? '',
-        row.participantA,
-        row.participantB,
-        dateStr,
-        timeStr,
-        row.timezoneId ?? 'Asia/Shanghai',
-        row.venue ?? '',
-        row.broadcast ?? '',
-        row.notes ?? '',
+        _safeCsvCell(row.sportType),
+        _safeCsvCell(row.competition),
+        _safeCsvCell(row.season ?? ''),
+        _safeCsvCell(row.stageOrRound ?? ''),
+        _safeCsvCell(row.participantA),
+        _safeCsvCell(row.participantB),
+        _safeCsvCell(dateStr),
+        _safeCsvCell(timeStr),
+        _safeCsvCell(row.timezoneId ?? 'Asia/Shanghai'),
+        _safeCsvCell(row.venue ?? ''),
+        _safeCsvCell(row.broadcast ?? ''),
+        _safeCsvCell(row.notes ?? ''),
       ]);
     }
     return csv.encode(rows);
+  }
+
+  static String _safeCsvCell(String value) {
+    if (value.isEmpty) return value;
+    final first = value.codeUnitAt(0);
+    if (first == 0x3D || // =
+        first == 0x2B || // +
+        first == 0x2D || // -
+        first == 0x40 || // @
+        first == 0x09 || // \t
+        first == 0x0D) { // \r
+      return "'$value";
+    }
+    return value;
   }
 
   static String encodeIcs(List<MatchRecordEntry> records) {

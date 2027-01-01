@@ -36,6 +36,26 @@ class ModuleUsageTracker {
     await _write(values);
   }
 
+  List<String> recentModules(
+    Iterable<String> available, {
+    int limit = 4,
+  }) {
+    final values = _read();
+    final availableSet = available.toSet();
+    final entries = <MapEntry<String, _Usage>>[];
+    for (final entry in values.entries) {
+      if (availableSet.contains(entry.key) &&
+          entry.value.openCount > 0 &&
+          entry.value.lastOpenedAt != null) {
+        entries.add(entry);
+      }
+    }
+    entries.sort(
+      (a, b) => (b.value.lastOpenedAt ?? 0).compareTo(a.value.lastOpenedAt ?? 0),
+    );
+    return entries.take(limit).map((e) => e.key).toList();
+  }
+
   Set<String> lowFrequencySuggestions(
     Iterable<String> available, {
     Set<String> pinned = const <String>{},
@@ -72,7 +92,7 @@ class ModuleUsageTracker {
           if (entry.value is Map<String, dynamic>)
             entry.key: _Usage.fromJson(entry.value as Map<String, dynamic>),
       };
-    } on FormatException {
+    } catch (_) {
       return {};
     }
   }

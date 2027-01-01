@@ -15,6 +15,18 @@ class ProjectDraft {
   final String color;
 }
 
+class ProjectTaskStats {
+  const ProjectTaskStats({
+    required this.total,
+    required this.completed,
+    required this.progress,
+  });
+
+  final int total;
+  final int completed;
+  final double progress;
+}
+
 class ProjectRepository {
   ProjectRepository(this._database);
 
@@ -109,19 +121,80 @@ class ProjectRepository {
     return done / eligible.length;
   }
 
-  Future<({int total, int completed, double progress})> taskStats(String id) async {
+  Future<({int total, int completed, double progress})> taskStats(
+    String id,
+  ) async {
+    final project = await get(id);
     final tasks = await TaskRepository(_database).list(projectId: id);
     final eligible =
         tasks.where((task) => task.status != TaskStatus.canceled).toList();
-    if (eligible.isEmpty) {
-      return (total: 0, completed: 0, progress: 0.0);
-    }
     final done =
         eligible.where((task) => task.status == TaskStatus.done).length;
+    final ratio = project.progressMode == 'MANUAL'
+        ? (project.manualProgress ?? 0).clamp(0.0, 1.0)
+        : (eligible.isEmpty ? 0.0 : done / eligible.length);
     return (
       total: eligible.length,
       completed: done,
-      progress: done / eligible.length,
+      progress: ratio,
+    );
+  }
+
+  /// 一次批量加载所有活跃项目的任务统计与已归档项目数，避免列表页 N+1 查询与闪烁。
+  Future<({
+    List<ProjectEntry> activeProjects,
+    Map<String, ProjectTaskStats> statsByProject,
+    int totalCompletedTasks,
+    int totalActiveTasks,
+    int archivedCount,
+  })> loadOverview() async {
+    final allProjects = await list(includeArchived: true);
+    final activeProjects =
+        allProjects.where((p) => p.status != 'ARCHIVED').toList();
+    final archivedCount = allProjects.length - activeProjects.length;
+    final activeIds = activeProjects.map((p) => p.id).toSet();
+
+    final allTasks = await (_database.select(_database.tasks)
+          ..where(
+            (row) => row.deletedAt.isNull() & row.projectId.isNotNull(),
+          ))
+        .get();
+
+    final counts = <String, ({int total, int done})>{};
+    for (final task in allTasks) {
+      final pid = task.projectId;
+      if (pid == null || !activeIds.contains(pid)) continue;
+      if (task.status == TaskStatus.canceled) continue;
+      final cur = counts[pid] ?? (total: 0, done: 0);
+      counts[pid] = (
+        total: cur.total + 1,
+        done: cur.done + (task.status == TaskStatus.done ? 1 : 0),
+      );
+    }
+
+    var totalCompletedTasks = 0;
+    var totalActiveTasks = 0;
+    final statsByProject = <String, ProjectTaskStats>{};
+    for (final project in activeProjects) {
+      final c = counts[project.id] ?? (total: 0, done: 0);
+      totalCompletedTasks += c.done;
+      totalActiveTasks += c.total;
+      final ratio = project.progressMode == 'MANUAL'
+          ? (project.manualProgress ?? 0).clamp(0.0, 1.0)
+          : (c.total == 0 ? 0.0 : c.done / c.total);
+      statsByProject[project.id] = ProjectTaskStats(
+        total: c.total,
+        completed: c.done,
+        progress: ratio,
+      );
+    }
+
+    return (
+      activeProjects: activeProjects,
+      statsByProject: statsByProject,
+      totalCompletedTasks: totalCompletedTasks,
+      totalActiveTasks: totalActiveTasks,
+      archivedCount: archivedCount,
     );
   }
 

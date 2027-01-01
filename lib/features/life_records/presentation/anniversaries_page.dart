@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
-import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/life_records/data/anniversary_repository.dart';
 import 'package:lifehub/features/life_records/data/lunar_date_helper.dart';
 import 'package:lifehub/features/life_records/presentation/life_record_dialogs.dart';
+import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
@@ -59,6 +59,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = AnniversaryRepository(ref.read(databaseProvider));
     return Scaffold(
       appBar: AppBar(
@@ -70,7 +71,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
         label: Text(tr('添加')),
       ),
       body: FutureBuilder<List<AnniversaryEntry>>(
-        key: ValueKey(revision),
+        key: ValueKey('$revision-$globalRefresh'),
         future: repository.listAll(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -82,36 +83,12 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
 
           final rawList = snapshot.data!;
           if (rawList.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.celebration_outlined, size: 64),
-                    const SizedBox(height: 16),
-                    Text(
-                      tr('记录生日、考研、纪念日和重要节点'),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      tr('支持未来目标倒数与珍贵回忆累计'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: () => _edit(repository, null),
-                      icon: const Icon(Icons.add),
-                      label: Text(tr('添加第一个纪念日')),
-                    ),
-                  ],
-                ),
-              ),
+            return ActionableEmptyState(
+              icon: Icons.celebration_outlined,
+              title: tr('记录生日、考研、纪念日和重要节点'),
+              message: tr('支持未来目标倒数与珍贵回忆累计'),
+              actionLabel: tr('添加第一个纪念日'),
+              onAction: () => _edit(repository, null),
             );
           }
 
@@ -119,7 +96,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
 
           // 排序逻辑：
           // 1. 未来倒数（days >= 0）按天数从小到大（最近的在前）
-          // 2. 过去累计（days < 0）按天数从小到大（最近刚过的在前）
+          // 2. 过去累计（days < 0）按天数绝对值从小到大（最近刚过的在前）
           final countdowns = rawList
               .where((item) => repository.daysUntil(item, now) >= 0)
               .toList()
@@ -146,6 +123,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
               ? countdowns.first
               : (countups.isNotEmpty ? countups.first : rawList.first);
 
+          final heroTargetDate = repository.nextOccurrence(heroItem, now);
           final heroDays = repository.daysUntil(heroItem, now);
           final isHeroPinned = heroItem.id == _pinnedId;
 
@@ -154,41 +132,53 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
             children: [
               _HeroBannerCard(
                 item: heroItem,
+                targetDate: heroTargetDate,
                 days: heroDays,
                 isPinned: isHeroPinned,
                 onTap: () => _edit(repository, heroItem),
                 onTogglePin: () => _togglePin(heroItem!.id),
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Text(
-                    tr('全部事项 ({0})', [sortedList.length]),
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    tr('轻触编辑 · 长按设为置顶'),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      tr('全部事项 ({0})', [sortedList.length]),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                    ),
+                    Text(
+                      tr('轻触编辑 · 长按设为置顶'),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               ...sortedList.map((entry) {
+                final targetDate = repository.nextOccurrence(entry, now);
                 final days = repository.daysUntil(entry, now);
                 final isPinned = entry.id == _pinnedId;
                 return _AnniversaryListCard(
                   key: ValueKey(entry.id),
                   entry: entry,
+                  targetDate: targetDate,
                   days: days,
                   isPinned: isPinned,
                   onTap: () => _edit(repository, entry),
-                  onLongPress: () => _showActionsSheet(repository, entry, isPinned),
+                  onLongPress: () =>
+                      _showActionsSheet(repository, entry, isPinned),
                 );
               }),
             ],
@@ -203,6 +193,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
     AnniversaryEntry entry,
     bool isPinned,
   ) {
+    final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -217,7 +208,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.outlineVariant,
+                color: scheme.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -225,13 +216,15 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Row(
                 children: [
-                  Text(
-                    entry.title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Expanded(
+                    child: Text(
+                      entry.title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -240,7 +233,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
             ListTile(
               leading: Icon(
                 isPinned ? Icons.push_pin_outlined : Icons.push_pin,
-                color: isPinned ? null : Theme.of(context).colorScheme.primary,
+                color: isPinned ? null : scheme.primary,
               ),
               title: Text(isPinned ? tr('取消置顶看板') : tr('设为顶部看板置顶')),
               onTap: () {
@@ -257,8 +250,8 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: Text(tr('删除事件'), style: TextStyle(color: Colors.red)),
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text(tr('删除事件'), style: TextStyle(color: scheme.error)),
               onTap: () {
                 Navigator.pop(bottomSheetContext);
                 _delete(repository, entry);
@@ -281,13 +274,17 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
     } else {
       await repository.update(current.id, draft);
     }
-    if (mounted) setState(() => revision++);
+    if (mounted) {
+      ref.read(refreshProvider.notifier).state++;
+      setState(() => revision++);
+    }
   }
 
   Future<void> _delete(
     AnniversaryRepository repository,
     AnniversaryEntry value,
   ) async {
+    final scheme = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
@@ -300,7 +297,10 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
                 child: Text(tr('取消')),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.error,
+                  foregroundColor: scheme.onError,
+                ),
                 onPressed: () => Navigator.pop(context, true),
                 child: Text(tr('删除')),
               ),
@@ -313,7 +313,10 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
       await _togglePin(value.id);
     }
     await repository.delete(value.id);
-    if (mounted) setState(() => revision++);
+    if (mounted) {
+      ref.read(refreshProvider.notifier).state++;
+      setState(() => revision++);
+    }
   }
 }
 
@@ -321,6 +324,7 @@ class _AnniversariesPageState extends ConsumerState<AnniversariesPage> {
 class _HeroBannerCard extends StatelessWidget {
   const _HeroBannerCard({
     required this.item,
+    required this.targetDate,
     required this.days,
     required this.isPinned,
     required this.onTap,
@@ -328,6 +332,7 @@ class _HeroBannerCard extends StatelessWidget {
   });
 
   final AnniversaryEntry item;
+  final DateTime targetDate;
   final int days;
   final bool isPinned;
   final VoidCallback onTap;
@@ -336,7 +341,6 @@ class _HeroBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final targetDate = DateKeys.fromLocalDateKey(item.date);
     final weekdays = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
     final weekday = weekdays[targetDate.weekday - 1];
 
@@ -344,7 +348,7 @@ class _HeroBannerCard extends StatelessWidget {
     final isToday = days == 0;
     final displayDays = days >= 0 ? days : -days;
 
-    final categoryMeta = _resolveCategory(item);
+    final categoryMeta = _resolveCategory(item, theme.brightness);
     final lunarInfo = LunarInfo.fromMetadata(item.metadata);
 
     // 渐变色彩定义：根据事项分类动态呈现丰富色系；当天则使用庆典金色
@@ -367,69 +371,79 @@ class _HeroBannerCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: gradientColors.first.withValues(alpha: 0.35),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
+                color: gradientColors.first.withValues(alpha: 0.28),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  isPinned
-                                      ? Icons.push_pin
-                                      : isToday
-                                          ? Icons.celebration
-                                          : isFuture
-                                              ? Icons.timelapse
-                                              : Icons.favorite,
-                                  size: 13,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  isPinned
-                                      ? tr('置顶看板')
-                                      : isToday
-                                          ? tr('今日到来')
-                                          : isFuture
-                                              ? tr('焦点倒数')
-                                              : tr('珍贵累计'),
-                                  style: const TextStyle(
+                          InkWell(
+                            onTap: onTogglePin,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isPinned
+                                        ? Icons.push_pin
+                                        : isToday
+                                            ? Icons.celebration
+                                            : isFuture
+                                                ? Icons.timelapse
+                                                : Icons.favorite,
+                                    size: 13,
                                     color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isPinned
+                                        ? tr('置顶看板')
+                                        : isToday
+                                            ? tr('今日到来')
+                                            : isFuture
+                                                ? tr('焦点倒数')
+                                                : tr('珍贵累计'),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.15),
+                              color: Colors.black.withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -441,13 +455,14 @@ class _HeroBannerCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (lunarInfo.isLunar) ...[
-                            const SizedBox(width: 5),
+                          if (lunarInfo.isLunar)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.18),
+                                color: Colors.black.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -459,7 +474,6 @@ class _HeroBannerCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -468,16 +482,17 @@ class _HeroBannerCard extends StatelessWidget {
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
-                          fontSize: 20,
+                          fontSize: 19,
+                          height: 1.25,
                         ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 6),
                       Text(
                         lunarInfo.isLunar
                             ? tr('{0}\n对应公历 {1}年{2}月{3}日 星期{4}{5}', [lunarInfo.fullLunarString, targetDate.year, targetDate.month, targetDate.day, weekday, item.repeatYearly ? tr(' · 每年重复') : ''])
-                            : tr('{0}年{1}月{2}日 星期{3}{4}\n农历 {5}', [targetDate.year, targetDate.month, targetDate.day, weekday, item.repeatYearly ? tr(' · 每年') : '', LunarDateHelper.getLunarSummary(targetDate)]),
+                            : tr('{0}年{1}月{2}日 星期{3}{4}\n{5}', [targetDate.year, targetDate.month, targetDate.day, weekday, item.repeatYearly ? tr(' · 每年') : '', LunarDateHelper.getLunarSummary(targetDate)]),
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 12,
@@ -488,12 +503,14 @@ class _HeroBannerCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 // 右侧大数字色块核心区
                 Container(
-                  constraints: const BoxConstraints(minWidth: 84),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  constraints: const BoxConstraints(minWidth: 80, maxWidth: 104),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(14),
@@ -505,28 +522,35 @@ class _HeroBannerCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        isToday ? tr('今天') : '$displayDays',
-                        style: TextStyle(
-                          fontSize: isToday ? 26 : 38,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          height: 1.05,
-                          letterSpacing: -0.5,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isToday ? tr('今天') : '$displayDays',
+                          style: TextStyle(
+                            fontSize: isToday ? 24 : 36,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            height: 1.05,
+                            letterSpacing: -0.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        isToday
-                            ? '🎉 TODAY'
-                            : isFuture
-                                ? tr('DAYS 天后')
-                                : tr('DAYS 已过'),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white70,
-                          letterSpacing: 0.2,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isToday
+                              ? '🎉 TODAY'
+                              : isFuture
+                                  ? tr('DAYS 天后')
+                                  : tr('DAYS 已过'),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white70,
+                            letterSpacing: 0.2,
+                          ),
                         ),
                       ),
                     ],
@@ -541,11 +565,12 @@ class _HeroBannerCard extends StatelessWidget {
   }
 }
 
-/// 列表卡片：包含左侧优雅分类图标 + 完整信息，右侧现代双格大数字色块
+/// 列表卡片：包含左侧分类图标 + 完整信息，右侧现代双格大数字色块
 class _AnniversaryListCard extends StatelessWidget {
   const _AnniversaryListCard({
     super.key,
     required this.entry,
+    required this.targetDate,
     required this.days,
     required this.isPinned,
     required this.onTap,
@@ -553,6 +578,7 @@ class _AnniversaryListCard extends StatelessWidget {
   });
 
   final AnniversaryEntry entry;
+  final DateTime targetDate;
   final int days;
   final bool isPinned;
   final VoidCallback onTap;
@@ -561,7 +587,7 @@ class _AnniversaryListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final targetDate = DateKeys.fromLocalDateKey(entry.date);
+    final isDark = theme.brightness == Brightness.dark;
     final weekdays = [tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六'), tr('周日')];
     final weekday = weekdays[targetDate.weekday - 1];
 
@@ -569,7 +595,7 @@ class _AnniversaryListCard extends StatelessWidget {
     final isToday = days == 0;
     final displayDays = days >= 0 ? days : -days;
 
-    final categoryMeta = _resolveCategory(entry);
+    final categoryMeta = _resolveCategory(entry, theme.brightness);
     final lunarInfo = LunarInfo.fromMetadata(entry.metadata);
 
     // 右侧大数字色块配置：根据事项分类呈现专属高辨识度色彩，当天使用庆典金
@@ -577,13 +603,18 @@ class _AnniversaryListCard extends StatelessWidget {
         ? const Color(0xFFD97706)
         : categoryMeta.blockColor;
 
+    final todayTagBg =
+        isDark ? const Color(0xFF451A03) : const Color(0xFFFEF3C7);
+    final todayTagFg =
+        isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
+
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
           width: 0.8,
         ),
       ),
@@ -595,46 +626,75 @@ class _AnniversaryListCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // 左侧：分类图标圆徽章
               Container(
-                width: 44,
-                height: 44,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   color: categoryMeta.badgeBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   categoryMeta.icon,
-                  size: 24,
+                  size: 22,
                   color: categoryMeta.iconColor,
                 ),
               ),
               const SizedBox(width: 12),
-              // 中间：标题与完整日期（无单字折行风险）
+              // 中间：标题与完整日期（标题占满行宽，标签自动折行，杜绝窄屏截断）
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
+                    Text(
+                      entry.title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15.5,
+                        height: 1.25,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isToday ? todayTagBg : categoryMeta.tagBg,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                           child: Text(
-                            entry.title,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16,
+                            isToday
+                                ? tr('今天')
+                                : isFuture
+                                    ? tr('还有')
+                                    : tr('已经'),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: isToday
+                                  ? todayTagFg
+                                  : categoryMeta.tagTextColor,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (isPinned) ...[
-                          const SizedBox(width: 6),
+                        if (isPinned)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.primaryContainer,
                               borderRadius: BorderRadius.circular(4),
@@ -642,15 +702,15 @@ class _AnniversaryListCard extends StatelessWidget {
                             child: Icon(
                               Icons.push_pin,
                               size: 11,
-                              color: theme.colorScheme.primary,
+                              color: theme.colorScheme.onPrimaryContainer,
                             ),
                           ),
-                        ],
-                        if (lunarInfo.isLunar) ...[
-                          const SizedBox(width: 5),
+                        if (lunarInfo.isLunar)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1.5),
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.tertiaryContainer,
                               borderRadius: BorderRadius.circular(4),
@@ -664,35 +724,9 @@ class _AnniversaryListCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ],
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: isToday
-                                ? const Color(0xFFFEF3C7)
-                                : categoryMeta.tagBg,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            isToday
-                                ? tr('今天')
-                                : isFuture
-                                    ? tr('还有')
-                                    : tr('已经'),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: isToday
-                                  ? const Color(0xFFB45309)
-                                  : categoryMeta.tagTextColor,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       lunarInfo.isLunar
                           ? '${lunarInfo.fullLunarString} · ${entry.repeatYearly ? '每年重复' : '单次'}'
@@ -701,13 +735,14 @@ class _AnniversaryListCard extends StatelessWidget {
                         color: theme.colorScheme.onSurfaceVariant,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       lunarInfo.isLunar
                           ? tr('公历 {0}-{1}-{2} {3}', [targetDate.year, targetDate.month.toString().padLeft(2, '0'), targetDate.day.toString().padLeft(2, '0'), weekday])
-                          : tr('农历 {0}', [LunarDateHelper.getLunarSummary(targetDate)]),
+                          : LunarDateHelper.getLunarSummary(targetDate),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                         fontSize: 11,
@@ -717,16 +752,17 @@ class _AnniversaryListCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              // 右侧：经典双格大数字色块 (Number Block)
+              // 右侧：经典双格大数字色块 (自适应大字号防溢出)
               Container(
-                width: 90,
-                height: 48,
+                width: 86,
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 decoration: BoxDecoration(
                   color: blockColor,
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: blockColor.withValues(alpha: 0.3),
+                      color: blockColor.withValues(alpha: 0.25),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -738,40 +774,49 @@ class _AnniversaryListCard extends StatelessWidget {
                     Expanded(
                       flex: 6,
                       child: Center(
-                        child: Text(
-                          isToday ? tr('今天') : '$displayDays',
-                          style: TextStyle(
-                            fontSize: isToday
-                                ? 16
-                                : displayDays >= 10000
-                                    ? 14
-                                    : displayDays >= 1000
-                                        ? 16
-                                        : 20,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            isToday ? tr('今天') : '$displayDays',
+                            style: TextStyle(
+                              fontSize: isToday
+                                  ? 15
+                                  : displayDays >= 10000
+                                      ? 14
+                                      : displayDays >= 1000
+                                          ? 16
+                                          : 20,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: -0.5,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                            maxLines: 1,
                           ),
-                          maxLines: 1,
                         ),
                       ),
                     ),
                     // 中间细分割线
                     Container(
                       width: 1,
-                      height: 28,
+                      height: 26,
                       color: Colors.white.withValues(alpha: 0.3),
                     ),
                     // 右格：单位
                     Expanded(
                       flex: 4,
                       child: Center(
-                        child: Text(
-                          isToday ? '🎉' : tr('天'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            isToday ? '🎉' : tr('天'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -809,7 +854,30 @@ class _CategoryMeta {
   final List<Color> gradient;
 }
 
-_CategoryMeta _resolveCategory(AnniversaryEntry entry) {
+_CategoryMeta _buildAdaptiveMeta({
+  required String label,
+  required IconData icon,
+  required Color lightAccent,
+  required Color darkAccent,
+  required Color lightBg,
+  required Color lightTagFg,
+  required List<Color> gradient,
+  required Brightness brightness,
+}) {
+  final isDark = brightness == Brightness.dark;
+  return _CategoryMeta(
+    label: label,
+    icon: icon,
+    iconColor: isDark ? darkAccent : lightAccent,
+    badgeBg: isDark ? darkAccent.withValues(alpha: 0.18) : lightBg,
+    blockColor: lightAccent,
+    tagBg: isDark ? darkAccent.withValues(alpha: 0.18) : lightBg,
+    tagTextColor: isDark ? darkAccent : lightTagFg,
+    gradient: gradient,
+  );
+}
+
+_CategoryMeta _resolveCategory(AnniversaryEntry entry, Brightness brightness) {
   final cat = entry.category.toUpperCase().trim();
   final title = entry.title;
 
@@ -827,15 +895,15 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('约会') ||
       title.contains('情侣') ||
       title.contains('纪念')) {
-    return _CategoryMeta(
+    return _buildAdaptiveMeta(
       label: tr('恋爱'),
       icon: Icons.favorite_rounded,
-      iconColor: Color(0xFFE11D48),
-      badgeBg: Color(0xFFFFE4E6),
-      blockColor: Color(0xFFE11D48),
-      tagBg: Color(0xFFFFE4E6),
-      tagTextColor: Color(0xFFBE123C),
-      gradient: [Color(0xFFF43F5E), Color(0xFFE11D48)],
+      lightAccent: const Color(0xFFE11D48),
+      darkAccent: const Color(0xFFFB7185),
+      lightBg: const Color(0xFFFFE4E6),
+      lightTagFg: const Color(0xFFBE123C),
+      gradient: const [Color(0xFFF43F5E), Color(0xFFE11D48)],
+      brightness: brightness,
     );
   }
 
@@ -844,15 +912,15 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('生日') ||
       title.contains('诞') ||
       title.contains('岁')) {
-    return _CategoryMeta(
+    return _buildAdaptiveMeta(
       label: tr('生日'),
       icon: Icons.cake_rounded,
-      iconColor: Color(0xFFD97706),
-      badgeBg: Color(0xFFFEF3C7),
-      blockColor: Color(0xFFD97706),
-      tagBg: Color(0xFFFEF3C7),
-      tagTextColor: Color(0xFFB45309),
-      gradient: [Color(0xFFF59E0B), Color(0xFFD97706)],
+      lightAccent: const Color(0xFFD97706),
+      darkAccent: const Color(0xFFFBBF24),
+      lightBg: const Color(0xFFFEF3C7),
+      lightTagFg: const Color(0xFFB45309),
+      gradient: const [Color(0xFFF59E0B), Color(0xFFD97706)],
+      brightness: brightness,
     );
   }
 
@@ -863,15 +931,15 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('学位') ||
       title.contains('开学') ||
       title.contains('结业')) {
-    return _CategoryMeta(
+    return _buildAdaptiveMeta(
       label: tr('答辩'),
       icon: Icons.school_rounded,
-      iconColor: Color(0xFF7C3AED),
-      badgeBg: Color(0xFFF3E8FF),
-      blockColor: Color(0xFF7C3AED),
-      tagBg: Color(0xFFF3E8FF),
-      tagTextColor: Color(0xFF6D28D9),
-      gradient: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+      lightAccent: const Color(0xFF7C3AED),
+      darkAccent: const Color(0xFFA78BFA),
+      lightBg: const Color(0xFFF3E8FF),
+      lightTagFg: const Color(0xFF6D28D9),
+      gradient: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+      brightness: brightness,
     );
   }
 
@@ -885,15 +953,15 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('雅思') ||
       title.contains('托福') ||
       title.contains('软考')) {
-    return _CategoryMeta(
+    return _buildAdaptiveMeta(
       label: tr('学业'),
       icon: Icons.auto_stories_rounded,
-      iconColor: Color(0xFF4F46E5),
-      badgeBg: Color(0xFFEEF2FF),
-      blockColor: Color(0xFF4F46E5),
-      tagBg: Color(0xFFEEF2FF),
-      tagTextColor: Color(0xFF4338CA),
-      gradient: [Color(0xFF6366F1), Color(0xFF4338CA)],
+      lightAccent: const Color(0xFF4F46E5),
+      darkAccent: const Color(0xFF818CF8),
+      lightBg: const Color(0xFFEEF2FF),
+      lightTagFg: const Color(0xFF4338CA),
+      gradient: const [Color(0xFF6366F1), Color(0xFF4338CA)],
+      brightness: brightness,
     );
   }
 
@@ -909,15 +977,15 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('述职') ||
       title.contains('晋升') ||
       title.contains('面试')) {
-    return _CategoryMeta(
+    return _buildAdaptiveMeta(
       label: tr('工作'),
       icon: Icons.work_rounded,
-      iconColor: Color(0xFF0284C7),
-      badgeBg: Color(0xFFE0F2FE),
-      blockColor: Color(0xFF0284C7),
-      tagBg: Color(0xFFE0F2FE),
-      tagTextColor: Color(0xFF0369A1),
-      gradient: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+      lightAccent: const Color(0xFF0284C7),
+      darkAccent: const Color(0xFF38BDF8),
+      lightBg: const Color(0xFFE0F2FE),
+      lightTagFg: const Color(0xFF0369A1),
+      gradient: const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+      brightness: brightness,
     );
   }
 
@@ -930,15 +998,15 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('机票') ||
       title.contains('自驾') ||
       title.contains('露营')) {
-    return _CategoryMeta(
+    return _buildAdaptiveMeta(
       label: tr('旅行'),
       icon: Icons.flight_takeoff_rounded,
-      iconColor: Color(0xFF0D9488),
-      badgeBg: Color(0xFFCCFBF1),
-      blockColor: Color(0xFF0D9488),
-      tagBg: Color(0xFFCCFBF1),
-      tagTextColor: Color(0xFF0F766E),
-      gradient: [Color(0xFF14B8A6), Color(0xFF0D9488)],
+      lightAccent: const Color(0xFF0D9488),
+      darkAccent: const Color(0xFF2DD4BF),
+      lightBg: const Color(0xFFCCFBF1),
+      lightTagFg: const Color(0xFF0F766E),
+      gradient: const [Color(0xFF14B8A6), Color(0xFF0D9488)],
+      brightness: brightness,
     );
   }
 
@@ -952,27 +1020,27 @@ _CategoryMeta _resolveCategory(AnniversaryEntry entry) {
       title.contains('国庆') ||
       title.contains('元旦') ||
       title.contains('除夕')) {
-    return _CategoryMeta(
+    return _buildAdaptiveMeta(
       label: tr('节庆'),
       icon: Icons.celebration_rounded,
-      iconColor: Color(0xFFEA580C),
-      badgeBg: Color(0xFFFFEDD5),
-      blockColor: Color(0xFFEA580C),
-      tagBg: Color(0xFFFFEDD5),
-      tagTextColor: Color(0xFFC2410C),
-      gradient: [Color(0xFFF97316), Color(0xFFEA580C)],
+      lightAccent: const Color(0xFFEA580C),
+      darkAccent: const Color(0xFFFB923C),
+      lightBg: const Color(0xFFFFEDD5),
+      lightTagFg: const Color(0xFFC2410C),
+      gradient: const [Color(0xFFF97316), Color(0xFFEA580C)],
+      brightness: brightness,
     );
   }
 
   // 8. 默认生活日常（自然翡翠绿）
-  return _CategoryMeta(
+  return _buildAdaptiveMeta(
     label: tr('生活'),
     icon: Icons.event_note_rounded,
-    iconColor: Color(0xFF059669),
-    badgeBg: Color(0xFFD1FAE5),
-    blockColor: Color(0xFF059669),
-    tagBg: Color(0xFFD1FAE5),
-    tagTextColor: Color(0xFF047857),
-    gradient: [Color(0xFF10B981), Color(0xFF059669)],
+    lightAccent: const Color(0xFF059669),
+    darkAccent: const Color(0xFF34D399),
+    lightBg: const Color(0xFFD1FAE5),
+    lightTagFg: const Color(0xFF047857),
+    gradient: const [Color(0xFF10B981), Color(0xFF059669)],
+    brightness: brightness,
   );
 }

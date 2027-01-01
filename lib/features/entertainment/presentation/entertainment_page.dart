@@ -21,6 +21,15 @@ final Map<String, String> _groupHint = {
   'atmosphere': tr('睡前、治愈与悬疑短篇'),
 };
 
+Color _groupAccent(String group, bool isDark, ColorScheme scheme) =>
+    switch (group) {
+      'joke' => isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+      'story' => isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB),
+      'atmosphere' =>
+        isDark ? const Color(0xFFC4B5FD) : const Color(0xFF7C3AED),
+      _ => scheme.primary,
+    };
+
 /// 分类专属 emoji：32 个分类此前只用 3 套配色 ×3 个图标，
 /// 13 个笑话类卡片长得一模一样，只能靠文字辨认。
 const Map<String, String> _categoryEmoji = {
@@ -59,9 +68,7 @@ const Map<String, String> _categoryEmoji = {
 };
 
 String _emojiFor(EntertainmentCategory category) =>
-    _categoryEmoji[category.name] ??
-    _groupEmoji[category.group] ??
-    '🎈';
+    _categoryEmoji[category.name] ?? _groupEmoji[category.group] ?? '🎈';
 
 /// 长度标签：替换原来几乎恒为"约 8-9 秒"的无信息量徽章。
 String _lengthLabel(EntertainmentItem item) {
@@ -104,6 +111,10 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('笑话与故事')),
@@ -126,8 +137,26 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
               }
             },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'favorites', child: Text(tr('我的收藏'))),
-              PopupMenuItem(value: 'blocked', child: Text(tr('屏蔽管理'))),
+              PopupMenuItem(
+                value: 'favorites',
+                child: Row(
+                  children: [
+                    Icon(Icons.star_outline_rounded, size: 19),
+                    SizedBox(width: 8),
+                    Text(tr('我的收藏')),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'blocked',
+                child: Row(
+                  children: [
+                    Icon(Icons.block_rounded, size: 19),
+                    SizedBox(width: 8),
+                    Text(tr('屏蔽管理')),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
@@ -135,16 +164,36 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: SearchBar(
               controller: _query,
               hintText: tr('搜索标题、正文或分类'),
-              leading: const Icon(Icons.search),
+              elevation: const WidgetStatePropertyAll(0),
+              backgroundColor: WidgetStatePropertyAll(
+                colorScheme.surfaceContainerLow,
+              ),
+              side: WidgetStatePropertyAll(
+                BorderSide(
+                  color: colorScheme.outlineVariant.withValues(
+                    alpha: isDark ? 0.45 : 0.6,
+                  ),
+                ),
+              ),
+              constraints: const BoxConstraints(minHeight: 46),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 14),
+              ),
+              leading: Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: colorScheme.onSurfaceVariant,
+              ),
               trailing: [
                 if (_query.text.isNotEmpty)
                   IconButton(
                     tooltip: tr('清空'),
-                    icon: const Icon(Icons.clear),
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.clear, size: 18),
                     onPressed: () => setState(_query.clear),
                   ),
               ],
@@ -156,7 +205,23 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
               future: repository.load(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(child: Text(tr('内容库加载失败')));
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 40,
+                            color: colorScheme.error,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(tr('内容库加载失败')),
+                        ],
+                      ),
+                    ),
+                  );
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -184,6 +249,12 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
 
   Widget _buildSections(BuildContext context, EntertainmentLibrary library) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.35);
+    final cardHeight = 104.0 * textScale;
+
     final byGroup = <String, List<EntertainmentCategory>>{};
     for (final category in library.categories) {
       (byGroup[category.group] ??= []).add(category);
@@ -196,24 +267,40 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
 
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(child: _buildHero(context)),
+        SliverToBoxAdapter(
+          child: _buildHero(context, totalItems: library.items.length),
+        ),
         for (final group in _groupOrder)
           if ((byGroup[group] ?? const []).isNotEmpty) ...[
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      _groupEmoji[group] ?? '🎈',
-                      style: const TextStyle(fontSize: 18),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: _groupAccent(group, isDark, colorScheme)
+                            .withValues(alpha: isDark ? 0.18 : 0.14),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        _groupEmoji[group] ?? '🎈',
+                        style: const TextStyle(fontSize: 15),
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _groupLabel[group] ?? group,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _groupLabel[group] ?? group,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -221,10 +308,30 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
                       child: Text(
                         _groupHint[group] ?? '',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
+                          color: colorScheme.outline,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.65,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        tr('{0} 类', [byGroup[group]!.length]),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10.5,
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -232,14 +339,13 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverGrid.builder(
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: 0.95,
+                  mainAxisExtent: cardHeight,
                 ),
                 itemCount: byGroup[group]!.length,
                 itemBuilder: (context, index) {
@@ -248,6 +354,7 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
                     emoji: _emojiFor(category),
                     name: category.name,
                     count: countByCategory[category.id] ?? 0,
+                    accent: _groupAccent(group, isDark, colorScheme),
                     onTap: () async {
                       await Navigator.push(
                         context,
@@ -269,57 +376,103 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
     );
   }
 
-  /// 顶部入口卡。
-  ///
-  /// 原来有三个按钮：「来一条（全库随机）/ 逗我一下（笑话+脑筋急转弯）/
-  /// 听个故事（故事类）」。因为"笑话+脑筋急转弯"与"故事"正好把 793 条
-  /// 内容切成两半，「来一条」只是这两个的并集，属于冗余；
-  /// 三个按钮还会挤到第二行。现在只留两个语义互补的入口，一行排开。
-  Widget _buildHero(BuildContext context) {
+  /// 顶部入口卡：两个语义互补的快捷入口一行排开。
+  Widget _buildHero(BuildContext context, {required int totalItems}) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final start = isDark
-        ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
-        : const Color(0xFFF0E9FF);
+        ? colorScheme.primaryContainer.withValues(alpha: 0.42)
+        : const Color(0xFFF1EAFF);
     final end = isDark
-        ? theme.colorScheme.surfaceContainerHighest
-        : const Color(0xFFFFF1E4);
+        ? colorScheme.tertiaryContainer.withValues(alpha: 0.34)
+        : const Color(0xFFFFF0E2);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      margin: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [start, end]),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [start, end],
+        ),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: colorScheme.primary.withValues(alpha: isDark ? 0.28 : 0.16),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr('今天来点什么？'),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('今天来点什么？'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      tr('离线收录 {0} 篇段子与短篇，随时放松片刻', [totalItems]),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colorScheme.surface.withValues(
+                    alpha: isDark ? 0.35 : 0.72,
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                alignment: Alignment.center,
+                child: const Text('✨', style: TextStyle(fontSize: 20)),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
+                    backgroundColor: colorScheme.surface.withValues(
+                      alpha: isDark ? 0.42 : 0.85,
+                    ),
+                    foregroundColor: colorScheme.onSurface,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 14,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () =>
                       _random(contentTypes: const {'joke', 'riddle'}),
-                  icon: const Icon(Icons.sentiment_very_satisfied, size: 18),
-                  // 窄屏时优先缩小字号，避免折成两行
+                  icon: Icon(
+                    Icons.sentiment_very_satisfied_rounded,
+                    size: 18,
+                    color: _groupAccent('joke', isDark, colorScheme),
+                  ),
                   label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(tr('逗我一下')),
+                    child: Text(
+                      tr('逗我一下'),
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ),
@@ -327,17 +480,31 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
               Expanded(
                 child: FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
+                    backgroundColor: colorScheme.surface.withValues(
+                      alpha: isDark ? 0.42 : 0.85,
+                    ),
+                    foregroundColor: colorScheme.onSurface,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 14,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () => _random(contentTypes: const {'story'}),
-                  icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                  icon: Icon(
+                    Icons.auto_stories_outlined,
+                    size: 18,
+                    color: _groupAccent('story', isDark, colorScheme),
+                  ),
                   label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(tr('听个故事')),
+                    child: Text(
+                      tr('听个故事'),
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ),
@@ -386,61 +553,86 @@ class _EntertainmentPageState extends State<EntertainmentPage> {
   }
 }
 
-/// 分类小卡：emoji + 名称 + 条数。比 32 张同款大卡好扫得多。
+/// 分类小卡：柔色图标底槽 + 名称 + 条数。
 class _CategoryCard extends StatelessWidget {
   const _CategoryCard({
     required this.emoji,
     required this.name,
     required this.count,
+    required this.accent,
     required this.onTap,
   });
 
   final String emoji;
   final String name;
   final int count;
+  final Color accent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: isDark
-          ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45)
-          : Colors.white,
+          ? colorScheme.surfaceContainerLow
+          : colorScheme.surface.withValues(alpha: 0.94),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+          color: colorScheme.outlineVariant.withValues(
+            alpha: isDark ? 0.42 : 0.55,
+          ),
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 22)),
-              const Spacer(),
-              Text(
-                name,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: isDark ? 0.18 : 0.13),
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                alignment: Alignment.center,
+                child: Text(emoji, style: const TextStyle(fontSize: 18)),
               ),
-              const SizedBox(height: 2),
-              Text(
-                tr('{0} 条', [count]),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      height: 1.2,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr('{0} 条', [count]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.outline,
+                      fontSize: 11,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -461,20 +653,20 @@ class EntertainmentCategoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text('${_emojiFor(category)} ${category.name}'),
-    ),
-    body: FutureBuilder<List<EntertainmentItem>>(
-      future: repository.visibleItems(categoryId: category.id),
-      builder: (context, snapshot) => snapshot.hasData
-          ? EntertainmentItemList(
-              items: snapshot.data!,
-              repository: repository,
-              emptyHint: tr('这个分类暂时没有内容'),
-            )
-          : const Center(child: CircularProgressIndicator()),
-    ),
-  );
+        appBar: AppBar(
+          title: Text('${_emojiFor(category)} ${category.name}'),
+        ),
+        body: FutureBuilder<List<EntertainmentItem>>(
+          future: repository.visibleItems(categoryId: category.id),
+          builder: (context, snapshot) => snapshot.hasData
+              ? EntertainmentItemList(
+                  items: snapshot.data!,
+                  repository: repository,
+                  emptyHint: tr('这个分类暂时没有内容'),
+                )
+              : const Center(child: CircularProgressIndicator()),
+        ),
+      );
 }
 
 /// 内容列表：带正文摘要、长度标签、收藏与已读标记。
@@ -517,36 +709,73 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final starColor =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+
     if (widget.items.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
-          child: Text(
-            tr(widget.emptyHint),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer.withValues(
+                    alpha: isDark ? 0.35 : 0.55,
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.auto_stories_outlined,
+                  size: 30,
+                  color: colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                widget.emptyHint,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
       itemCount: widget.items.length,
       itemBuilder: (context, index) {
         final item = widget.items[index];
         final answer = _riddleAnswer(item);
         final isRead = _history.contains(item.id);
-        // 脑筋急转弯正文就是答案，列表里不能直接剧透
+        final isFav = _favorites.contains(item.id);
         final preview = answer != null
             ? tr('点击揭晓答案')
             : item.body.replaceAll('\n', ' ').trim();
 
         return Card(
-          margin: const EdgeInsets.symmetric(vertical: 4),
+          elevation: 0,
+          margin: const EdgeInsets.only(bottom: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: colorScheme.outlineVariant.withValues(
+                alpha: isDark ? 0.42 : 0.55,
+              ),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
             onTap: () async {
               await Navigator.push(
                 context,
@@ -559,7 +788,6 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
                   ),
                 ),
               );
-              // 回来后刷新"已读 / 收藏"标记
               if (mounted) await _load();
             },
             child: Padding(
@@ -572,12 +800,8 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
                       children: [
                         Row(
                           children: [
-                            if (_favorites.contains(item.id)) ...[
-                              Icon(
-                                Icons.star,
-                                size: 14,
-                                color: Colors.amber.shade700,
-                              ),
+                            if (isFav) ...[
+                              Icon(Icons.star_rounded, size: 15, color: starColor),
                               const SizedBox(width: 4),
                             ],
                             Flexible(
@@ -586,40 +810,43 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                   color: isRead
-                                      ? theme.colorScheme.onSurfaceVariant
-                                      : null,
+                                      ? colorScheme.onSurfaceVariant
+                                      : colorScheme.onSurface,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 5),
                         Text(
                           preview,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.9),
-                            height: 1.35,
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.9,
+                            ),
+                            height: 1.4,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Row(
                           children: [
                             _MiniTag(text: _lengthLabel(item)),
                             const SizedBox(width: 6),
-                            if (isRead) _MiniTag(text: tr('已读')),
-                            if (isRead) const SizedBox(width: 6),
+                            if (isRead) ...[
+                              _MiniTag(text: tr('已读'), subtle: true),
+                              const SizedBox(width: 6),
+                            ],
                             Flexible(
                               child: Text(
                                 item.category,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.outline,
+                                  color: colorScheme.outline,
                                 ),
                               ),
                             ),
@@ -628,9 +855,10 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 4),
                   Icon(
-                    Icons.chevron_right,
-                    color: theme.colorScheme.outlineVariant,
+                    Icons.chevron_right_rounded,
+                    color: colorScheme.outlineVariant,
                   ),
                 ],
               ),
@@ -643,23 +871,30 @@ class _EntertainmentItemListState extends State<EntertainmentItemList> {
 }
 
 class _MiniTag extends StatelessWidget {
-  const _MiniTag({required this.text});
+  const _MiniTag({required this.text, this.subtle = false});
   final String text;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.6),
+        color: subtle
+            ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.7)
+            : colorScheme.secondaryContainer.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         text,
         style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 10,
-          color: theme.colorScheme.onSecondaryContainer,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: subtle
+              ? colorScheme.onSurfaceVariant
+              : colorScheme.onSecondaryContainer,
         ),
       ),
     );
@@ -721,6 +956,11 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final starColor =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+    final accent = _groupAccent(item.group, isDark, colorScheme);
     final answer = _riddleAnswer(item);
 
     return Scaffold(
@@ -729,12 +969,26 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
         actions: [
           if (items.length > 1)
             Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 14),
               child: Center(
-                child: Text(
-                  '${index + 1}/${items.length}',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.outline,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.7,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${index + 1}/${items.length}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
@@ -742,7 +996,6 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
         ],
       ),
       body: GestureDetector(
-        // 左右滑切换上一条 / 下一条
         onHorizontalDragEnd: (details) {
           final velocity = details.primaryVelocity ?? 0;
           if (velocity < -120) {
@@ -753,9 +1006,19 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
         },
         behavior: HitTestBehavior.deferToChild,
         child: ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
           children: [
             Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(
+                    alpha: isDark ? 0.45 : 0.6,
+                  ),
+                ),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -763,46 +1026,97 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                   children: [
                     Row(
                       children: [
-                        _MiniTag(text: _lengthLabel(item)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(
+                              alpha: isDark ? 0.18 : 0.13,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            _lengthLabel(item),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                         const Spacer(),
                         if (favorite)
-                          Icon(
-                            Icons.star,
-                            size: 18,
-                            color: Colors.amber.shade700,
-                          ),
+                          Icon(Icons.star_rounded, size: 20, color: starColor),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Text(
                       item.title,
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
+                        height: 1.35,
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
+                    Divider(
+                      height: 1,
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+                    ),
+                    const SizedBox(height: 16),
                     if (answer == null)
                       SelectableText(
                         item.body,
-                        style: theme.textTheme.bodyLarge?.copyWith(height: 1.75),
+                        style: theme.textTheme.bodyLarge?.copyWith(height: 1.8),
                       )
                     else if (revealed)
-                      SelectableText(
-                        answer,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          height: 1.6,
-                          color: theme.colorScheme.primary,
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer.withValues(
+                            alpha: isDark ? 0.35 : 0.55,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: colorScheme.primary.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('揭晓答案'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SelectableText(
+                              answer,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                height: 1.5,
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ],
                         ),
                       )
                     else
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 28),
-                          child: FilledButton.tonalIcon(
-                            onPressed: () => setState(() => revealed = true),
-                            icon: const Icon(Icons.lightbulb_outline),
-                            label: Text(tr('点击揭晓答案')),
-                          ),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        alignment: Alignment.center,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () => setState(() => revealed = true),
+                          icon: const Icon(Icons.lightbulb_outline_rounded),
+                          label: Text(tr('点击揭晓答案')),
                         ),
                       ),
                   ],
@@ -814,8 +1128,13 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     onPressed: index == 0 ? null : _previous,
-                    icon: const Icon(Icons.arrow_back, size: 18),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text(tr('上一条')),
@@ -825,8 +1144,13 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     onPressed: _next,
-                    icon: const Icon(Icons.arrow_forward, size: 18),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                     label: Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text(tr('下一条')),
@@ -835,15 +1159,20 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Wrap(
               alignment: WrapAlignment.center,
               spacing: 8,
               runSpacing: 8,
               children: [
                 FilterChip(
+                  showCheckmark: false,
                   selected: favorite,
-                  avatar: const Icon(Icons.star_outline),
+                  avatar: Icon(
+                    favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                    size: 18,
+                    color: favorite ? starColor : null,
+                  ),
                   label: Text(tr('收藏')),
                   onSelected: (_) async {
                     final value =
@@ -852,8 +1181,9 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                   },
                 ),
                 FilterChip(
+                  showCheckmark: false,
                   selected: deferred,
-                  avatar: const Icon(Icons.vertical_align_bottom),
+                  avatar: const Icon(Icons.vertical_align_bottom, size: 18),
                   label: Text(tr('置为最后')),
                   onSelected: (_) async {
                     final value =
@@ -862,8 +1192,13 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                   },
                 ),
                 FilterChip(
+                  showCheckmark: false,
                   selected: blocked,
-                  avatar: const Icon(Icons.block),
+                  avatar: Icon(
+                    Icons.block_rounded,
+                    size: 18,
+                    color: blocked ? colorScheme.error : null,
+                  ),
                   label: Text(tr('屏蔽')),
                   onSelected: (_) async {
                     final value =
@@ -883,12 +1218,12 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Center(
               child: Text(
                 tr('左右滑动也可以切换上一条 / 下一条'),
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.outline,
+                  color: colorScheme.outline,
                 ),
               ),
             ),
@@ -904,7 +1239,10 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
           .showSnackBar(SnackBar(content: Text(tr('这已经是第一条了'))));
       return;
     }
-    setState(() => index--);
+    setState(() {
+      index--;
+      revealed = false;
+    });
     await widget.repository.recordViewed(item.id);
     await _loadState();
   }
@@ -915,7 +1253,10 @@ class _EntertainmentItemPageState extends State<EntertainmentItemPage> {
           .showSnackBar(SnackBar(content: Text(tr('这已经是最后一条了'))));
       return;
     }
-    setState(() => index++);
+    setState(() {
+      index++;
+      revealed = false;
+    });
     await widget.repository.recordViewed(item.id);
     await _loadState();
   }

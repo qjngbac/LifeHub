@@ -48,6 +48,26 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
   void _refresh() => setState(() => revision++);
 
+  Color _incomeColor(ThemeData theme) => theme.brightness == Brightness.dark
+      ? const Color(0xFF34D399)
+      : const Color(0xFF15803D);
+
+  Color _expenseColor(ThemeData theme) => theme.brightness == Brightness.dark
+      ? const Color(0xFFFB923C)
+      : const Color(0xFFEA580C);
+
+  Color _transferColor(ThemeData theme) => theme.brightness == Brightness.dark
+      ? const Color(0xFFA78BFA)
+      : const Color(0xFF7C3AED);
+
+  Color _needColor(ThemeData theme) => theme.brightness == Brightness.dark
+      ? const Color(0xFF60A5FA)
+      : const Color(0xFF2563EB);
+
+  Color _wantColor(ThemeData theme) => theme.brightness == Brightness.dark
+      ? const Color(0xFFFBBF24)
+      : const Color(0xFFD97706);
+
   void _resetAllFilters() {
     setState(() {
       _selectedDirectionFilter = null;
@@ -62,22 +82,6 @@ class _FinancePageState extends ConsumerState<FinancePage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _healData();
-    });
-  }
-
-  Future<void> _healData() async {
-    try {
-      final db = ref.read(databaseProvider);
-      final repo = FinanceRepository(db);
-      final c1 = await repo.healMisclassifiedTransfers();
-      final c2 = await repo.healCampusAndRepaymentEntries();
-      final c3 = await repo.healFoodSubcategories();
-      if ((c1 + c2 + c3) > 0 && mounted) {
-        _refresh();
-      }
-    } catch (_) {}
   }
 
   @override
@@ -90,8 +94,16 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(refreshProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final incomeColor = _incomeColor(theme);
+    final expenseColor = _expenseColor(theme);
+    final needColor = _needColor(theme);
+    final wantColor = _wantColor(theme);
+    final now = DateTime.now();
+    final isViewingCurrentMonth =
+        month.year == now.year && month.month == now.month;
     final database = ref.watch(databaseProvider);
     final repository = FinanceRepository(database);
     final accountRepo = AccountRepository(database);
@@ -331,96 +343,152 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               ],
 
               // 2. Month Selector Row
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => setState(
-                        () => month = DateTime(month.year, month.month - 1)),
-                    icon: const Icon(Icons.chevron_left),
+              Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.45),
                   ),
-                  Expanded(
-                    child: Text(
-                      tr('{0}年{1}月', [month.year, month.month]),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: tr('上个月'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(
+                        () => month = DateTime(month.year, month.month - 1),
+                      ),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            tr('{0}年{1}月', [month.year, month.month]),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          if (!isViewingCurrentMonth) ...[
+                            const SizedBox(width: 8),
+                            ActionChip(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              labelPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              label: Text(
+                                tr('回本月'),
+                                style: TextStyle(fontSize: 11),
+                              ),
+                              onPressed: () => setState(
+                                () => month = DateTime(now.year, now.month),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => setState(
-                        () => month = DateTime(month.year, month.month + 1)),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: tr('下个月'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(
+                        () => month = DateTime(month.year, month.month + 1),
+                      ),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
               // 3. Macro & Micro Monthly Summary Card
               Card(
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   side: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.55),
                   ),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      Align(alignment: Alignment.centerLeft,
-                        child: Text(tr('全账户 · 本月汇总'), style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.outline))),
-                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          tr('全账户 · 本月汇总'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.outline,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              setState(() {
-                                if (_selectedDirectionFilter == FinanceDirection.income) {
-                                  _selectedDirectionFilter = null;
-                                } else {
-                                  _selectedDirectionFilter = FinanceDirection.income;
-                                }
-                              });
-                            },
-                            child: _amount(
-                              tr('总收入'),
-                              summary.incomeMinor,
-                              Colors.green,
-                              isSelected: _selectedDirectionFilter == FinanceDirection.income,
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => setState(() {
+                                _selectedDirectionFilter =
+                                    _selectedDirectionFilter ==
+                                        FinanceDirection.income
+                                    ? null
+                                    : FinanceDirection.income;
+                              }),
+                              child: _amount(
+                                tr('总收入'),
+                                summary.incomeMinor,
+                                incomeColor,
+                                isSelected: _selectedDirectionFilter ==
+                                    FinanceDirection.income,
+                              ),
                             ),
                           ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              setState(() {
-                                if (_selectedDirectionFilter == FinanceDirection.expense) {
-                                  _selectedDirectionFilter = null;
-                                } else {
-                                  _selectedDirectionFilter = FinanceDirection.expense;
-                                }
-                              });
-                            },
-                            child: _amount(
-                              tr('净支出'),
-                              summary.expenseMinor,
-                              Colors.deepOrange,
-                              isSelected: _selectedDirectionFilter == FinanceDirection.expense,
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => setState(() {
+                                _selectedDirectionFilter =
+                                    _selectedDirectionFilter ==
+                                        FinanceDirection.expense
+                                    ? null
+                                    : FinanceDirection.expense;
+                              }),
+                              child: _amount(
+                                tr('净支出'),
+                                summary.expenseMinor,
+                                expenseColor,
+                                isSelected: _selectedDirectionFilter ==
+                                    FinanceDirection.expense,
+                              ),
                             ),
                           ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              _resetAllFilters();
-                            },
-                            child: _amount(
-                              tr('结余差额'),
-                              summary.netMinor,
-                              summary.netMinor >= 0 ? colorScheme.primary : colorScheme.error,
-                              isSelected: _selectedDirectionFilter == null && !isFiltered,
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: _resetAllFilters,
+                              child: _amount(
+                                tr('结余差额'),
+                                summary.netMinor,
+                                summary.netMinor >= 0
+                                    ? colorScheme.primary
+                                    : colorScheme.error,
+                                isSelected:
+                                    _selectedDirectionFilter == null &&
+                                    !isFiltered,
+                              ),
                             ),
                           ),
                         ],
@@ -497,36 +565,47 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                             children: [
                               Expanded(
                                 flex: (summary.needRatio * 1000).round(),
-                                child: Container(
-                                  height: 8,
-                                  color: Colors.blue[600],
-                                ),
+                                child: Container(height: 8, color: needColor),
                               ),
                               Expanded(
                                 flex: (summary.wantRatio * 1000).round(),
-                                child: Container(
-                                  height: 8,
-                                  color: Colors.orange[400],
-                                ),
+                                child: Container(height: 8, color: wantColor),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              tr('刚需生活必需: ¥{0}', [(summary.needMinor / 100).toStringAsFixed(2)]),
-                              style: TextStyle(
-                                  fontSize: 11, color: Colors.blue[700]),
-                            ),
-                            Text(
-                              tr('弹性改善可选: ¥{0}', [(summary.wantMinor / 100).toStringAsFixed(2)]),
-                              style: TextStyle(
-                                  fontSize: 11, color: Colors.orange[800]),
-                            ),
-                          ],
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                tr('刚需生活必需: ¥{0}', [(summary.needMinor / 100).toStringAsFixed(2)]),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: needColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                tr('弹性改善可选: ¥{0}', [(summary.wantMinor / 100).toStringAsFixed(2)]),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: wantColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
 
@@ -546,45 +625,51 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         const SizedBox(height: 8),
                         ...sortedCategories.take(4).map((entry) {
                           final ratio = entry.value / summary.expenseMinor;
-                          final catDef =
-                              FinanceCategoryCatalog.getExpense(entry.key);
+                          final catDef = FinanceCategoryCatalog.getExpense(
+                            entry.key,
+                          );
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Icon(catDef.icon,
-                                            size: 14, color: catDef.color),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${catDef.name} ${(ratio * 100).toStringAsFixed(1)}%',
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ],
+                                    Icon(
+                                      catDef.icon,
+                                      size: 14,
+                                      color: catDef.color,
                                     ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '${catDef.name} ${(ratio * 100).toStringAsFixed(1)}%',
+                                        style: const TextStyle(fontSize: 12),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
                                     Text(
                                       '¥${(entry.value / 100).toStringAsFixed(2)}',
                                       style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 3),
+                                const SizedBox(height: 4),
                                 ClipRRect(
-                                  borderRadius: BorderRadius.circular(2),
+                                  borderRadius: BorderRadius.circular(3),
                                   child: LinearProgressIndicator(
                                     value: ratio.clamp(0.0, 1.0),
-                                    minHeight: 5,
+                                    minHeight: 6,
                                     color: catDef.color,
-                                    backgroundColor: colorScheme
-                                        .surfaceContainerHighest,
+                                    backgroundColor:
+                                        colorScheme.surfaceContainerHighest,
                                   ),
                                 ),
                               ],
@@ -627,15 +712,32 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 Card(
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                     side: BorderSide(
                       color: colorScheme.outlineVariant.withValues(alpha: 0.5),
                     ),
                   ),
                   child: Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Center(
-                      child: Text(tr('本月暂无记录，轻触右下角「记一笔」添加')),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 28,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.receipt_long_outlined,
+                          size: 36,
+                          color: colorScheme.outline.withValues(alpha: 0.7),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          tr('本月暂无记录，轻触右下角「记一笔」添加'),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 )
@@ -703,6 +805,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         scrollDirection: Axis.horizontal,
         children: [
           FilterChip(
+            showCheckmark: false,
             selected: _selectedAccountId == null,
             label: Text(tr('全部账户')),
             onSelected: (_) => setState(() => _selectedAccountId = null),
@@ -712,6 +815,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             GestureDetector(
               onLongPress: () => _openAdjustBalanceDialog(accountRepo, acc),
               child: FilterChip(
+                showCheckmark: false,
                 tooltip: tr('轻触筛选该账户，长按快捷校准余额'),
                 selected: _selectedAccountId == acc.id,
                 avatar: CircleAvatar(
@@ -721,6 +825,9 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 ),
                 label: Text(
                   '${acc.name} ¥${(acc.balanceMinor / 100).toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
                 onSelected: (selected) {
                   setState(() {
@@ -1019,8 +1126,15 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         ? tr('活动奖励')
         : (item.subCategory?.isNotEmpty == true ? item.subCategory! : null);
 
-    final dateStr = DateFormat(tr('M月d日'))
-        .format(DateTime.fromMillisecondsSinceEpoch(item.occurredAt));
+    final occurredDateTime = DateTime.fromMillisecondsSinceEpoch(
+      item.occurredAt,
+    );
+    final dateStr = DateFormat(tr('M月d日')).format(occurredDateTime);
+    final timeStr = DateFormat('HH:mm').format(occurredDateTime);
+    final incomeColor = _incomeColor(theme);
+    final transferColor = _transferColor(theme);
+    final needColor = _needColor(theme);
+    final wantColor = _wantColor(theme);
 
     final cardWidget = Card(
       elevation: 0,
@@ -1048,10 +1162,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 height: 40,
                 decoration: BoxDecoration(
                   color: isTransfer
-                      ? Colors.purple.withValues(alpha: 0.12)
+                      ? transferColor.withValues(alpha: 0.14)
                       : (isIncome
-                          ? Colors.green.withValues(alpha: 0.12)
-                          : catDef.color.withValues(alpha: 0.12)),
+                          ? incomeColor.withValues(alpha: 0.14)
+                          : catDef.color.withValues(alpha: 0.14)),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -1063,8 +1177,8 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                               : catDef.icon)
                           : catDef.icon),
                   color: isTransfer
-                      ? Colors.purple
-                      : (isIncome ? Colors.green[700] : catDef.color),
+                      ? transferColor
+                      : (isIncome ? incomeColor : catDef.color),
                   size: 20,
                 ),
               ),
@@ -1112,11 +1226,14 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
                             decoration: BoxDecoration(
-                              color: item.expenseNature == ExpenseNature.want
-                                  ? Colors.orange.withValues(alpha: 0.15)
-                                  : Colors.blue.withValues(alpha: 0.15),
+                              color: (item.expenseNature == ExpenseNature.want
+                                      ? wantColor
+                                      : needColor)
+                                  .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -1124,11 +1241,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                                   ? tr('弹性')
                                   : tr('刚需'),
                               style: TextStyle(
-                                fontSize: 9,
+                                fontSize: 9.5,
                                 fontWeight: FontWeight.w600,
                                 color: item.expenseNature == ExpenseNature.want
-                                    ? Colors.orange[800]
-                                    : Colors.blue[800],
+                                    ? wantColor
+                                    : needColor,
                               ),
                             ),
                           ),
@@ -1198,7 +1315,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               ),
               const SizedBox(width: 10),
 
-              // 3. Right Column (Amount + 3-dots Menu)
+              // 3. Right Column (Amount + Time)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
@@ -1208,62 +1325,24 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         ? '¥${(item.amountMinor / 100).toStringAsFixed(2)}'
                         : '${isIncome ? '+' : '-'}¥${(item.amountMinor / 100).toStringAsFixed(2)}',
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: isTransfer
-                          ? Colors.purple
+                          ? transferColor
                           : (isIncome
-                              ? Colors.green[700]
+                              ? incomeColor
                               : (isReimbursablePending
-                                  ? Colors.grey
+                                  ? colorScheme.outline
                                   : colorScheme.onSurface)),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  SizedBox(
-                    height: 24,
-                    width: 24,
-                    child: PopupMenuButton<String>(
-                      padding: EdgeInsets.zero,
-                      icon: Icon(
-                        Icons.more_horiz,
-                        size: 18,
-                        color: colorScheme.outline,
-                      ),
-                      onSelected: (action) async {
-                        if (action == 'edit') {
-                          await _addOrEdit(
-                            repository,
-                            AccountRepository(ref.read(databaseProvider)),
-                            existing: item,
-                          );
-                        } else if (action == 'delete') {
-                          await _delete(repository, item);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Icon(Icons.edit_outlined, size: 18),
-                              SizedBox(width: 8),
-                              Text(tr('编辑')),
-                            ],
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(Icons.delete_outline,
-                                  size: 18, color: Colors.red),
-                              SizedBox(width: 8),
-                              Text(tr('删除'), style: TextStyle(color: Colors.red)),
-                            ],
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 4),
+                  Text(
+                    timeStr,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.outline,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -1281,18 +1360,22 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 20),
         decoration: BoxDecoration(
-          color: Colors.red[400],
+          color: colorScheme.error,
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.centerRight,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text(tr('删除'),
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
-            SizedBox(width: 4),
-            Icon(Icons.delete_outline, color: Colors.white, size: 20),
+            Text(
+              tr('删除'),
+              style: TextStyle(
+                color: colorScheme.onError,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.delete_outline, color: colorScheme.onError, size: 20),
           ],
         ),
       ),
@@ -1308,7 +1391,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   onPressed: () => Navigator.pop(ctx, false),
                   child: Text(tr('取消'))),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colorScheme.error,
+                  foregroundColor: colorScheme.onError,
+                ),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(tr('删除')),
               ),
@@ -1480,7 +1566,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 count: expenseCount,
                 isSelected: _selectedDirectionFilter == FinanceDirection.expense,
                 colorScheme: colorScheme,
-                color: Colors.deepOrange,
+                color: _expenseColor(theme),
                 icon: Icons.arrow_upward_rounded,
                 onTap: () => setState(() {
                   _selectedDirectionFilter =
@@ -1496,7 +1582,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 count: incomeCount,
                 isSelected: _selectedDirectionFilter == FinanceDirection.income,
                 colorScheme: colorScheme,
-                color: Colors.green,
+                color: _incomeColor(theme),
                 icon: Icons.arrow_downward_rounded,
                 onTap: () => setState(() {
                   _selectedDirectionFilter =
@@ -1512,7 +1598,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 count: transferCount,
                 isSelected: _selectedDirectionFilter == FinanceDirection.transfer,
                 colorScheme: colorScheme,
-                color: Colors.purple,
+                color: _transferColor(theme),
                 icon: Icons.swap_horiz_rounded,
                 onTap: () => setState(() {
                   _selectedDirectionFilter =
@@ -1535,6 +1621,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             children: [
               // Category Filter Chip
               FilterChip(
+                showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 selected: _selectedCategoryFilter != null,
                 avatar: Icon(
@@ -1566,6 +1653,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               if (_selectedDirectionFilter != FinanceDirection.income &&
                   _selectedDirectionFilter != FinanceDirection.transfer) ...[
                 FilterChip(
+                  showCheckmark: false,
                   visualDensity: VisualDensity.compact,
                   selected: _selectedNatureFilter != null,
                   avatar: Icon(
@@ -1576,9 +1664,9 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                             : Icons.tune),
                     size: 14,
                     color: _selectedNatureFilter == ExpenseNature.need
-                        ? Colors.blue[700]
+                        ? _needColor(theme)
                         : (_selectedNatureFilter == ExpenseNature.want
-                            ? Colors.orange[800]
+                            ? _wantColor(theme)
                             : colorScheme.outline),
                   ),
                   label: Text(
@@ -1831,13 +1919,17 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                 ],
               ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              '¥${(value / 100).toStringAsFixed(2)}',
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+            const SizedBox(height: 3),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '¥${(value / 100).toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ],
@@ -2023,10 +2115,14 @@ class _FinancePageState extends ConsumerState<FinancePage> {
             : (direction == FinanceDirection.income ? 'SALARY' : 'TRANSFER'));
 
     var subCategory = existing?.subCategory;
-    var accountId = existing?.accountId ??
-        (accounts.isNotEmpty ? accounts.first.id : null);
-    var targetAccountId = existing?.targetAccountId ??
-        (accounts.length > 1 ? accounts[1].id : null);
+    final editingTransfer = existing?.direction == FinanceDirection.transfer;
+    var accountId = editingTransfer
+        ? existing?.accountId
+        : existing?.accountId ?? accounts.firstOrNull?.id;
+    var targetAccountId = editingTransfer
+        ? existing?.targetAccountId
+        : (accounts.length > 1 ? accounts[1].id : null);
+    final availableAccountIds = accounts.map((account) => account.id).toSet();
     var expenseNature = existing?.expenseNature ?? ExpenseNature.need;
     var isReimbursable = existing?.isReimbursable ?? false;
 
@@ -2049,6 +2145,16 @@ class _FinancePageState extends ConsumerState<FinancePage> {
           : (existing.amountMinor / 100).toStringAsFixed(2),
     );
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    FinancePreferences? financePrefs;
+    var quickTemplates =
+        List<FinanceQuickTemplate>.of(FinanceQuickTemplate.defaults);
+    if (existing == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        financePrefs = FinancePreferences(prefs);
+        quickTemplates = financePrefs.getQuickTemplates();
+      } catch (_) {}
+    }
     if (!mounted) return;
 
     final entryRoute = DialogRoute<bool>(
@@ -2134,6 +2240,125 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (existing == null) ...[
+                  Row(
+                    children: [
+                      Text(
+                        tr('常用快记'),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                      const Spacer(),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () async {
+                          final raw = amountCtrl.text.trim();
+                          if (raw.isEmpty) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(tr('请先输入金额再存为模板')),
+                                ),
+                              );
+                            return;
+                          }
+                          int parsedMinor;
+                          try {
+                            parsedMinor = FinanceRepository.parseMinor(raw);
+                          } on ArgumentError {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(content: Text(tr('金额无效，无法保存模板'))),
+                              );
+                            return;
+                          }
+                          if (parsedMinor <= 0) return;
+                          final label = noteCtrl.text.trim().isNotEmpty
+                              ? noteCtrl.text.trim()
+                              : (subCategory ?? currentCatDef.name);
+                          final tpl = FinanceQuickTemplate(
+                            id: 'tpl_${DateTime.now().millisecondsSinceEpoch}',
+                            label: label,
+                            direction: direction,
+                            category: category,
+                            subCategory: subCategory,
+                            amountMinor: parsedMinor,
+                            note: noteCtrl.text.trim().isEmpty
+                                ? label
+                                : noteCtrl.text.trim(),
+                            expenseNature: expenseNature,
+                          );
+                          if (financePrefs != null) {
+                            final updated =
+                                await financePrefs.addQuickTemplate(tpl);
+                            setDialogState(() => quickTemplates = updated);
+                          } else {
+                            setDialogState(() {
+                              quickTemplates = [tpl, ...quickTemplates];
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 15),
+                        label: Text(tr('存为模板')),
+                      ),
+                    ],
+                  ),
+                  if (quickTemplates.isNotEmpty)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final tpl in quickTemplates) ...[
+                            InputChip(
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              label: Text(
+                                '${tpl.label} ¥${(tpl.amountMinor / 100).toStringAsFixed(tpl.amountMinor % 100 == 0 ? 0 : 1)}',
+                              ),
+                              deleteIcon: const Icon(Icons.close, size: 14),
+                              deleteButtonTooltipMessage: tr('删除模板 {0}', [tpl.label]),
+                              onPressed: () => setDialogState(() {
+                                direction = tpl.direction;
+                                category = tpl.category;
+                                subCategory = tpl.subCategory;
+                                if (tpl.expenseNature != null) {
+                                  expenseNature = tpl.expenseNature!;
+                                }
+                                amountCtrl.text =
+                                    (tpl.amountMinor / 100).toStringAsFixed(2);
+                                noteCtrl.text = tpl.note ?? tpl.label;
+                              }),
+                              onDeleted: () async {
+                                if (financePrefs != null) {
+                                  final updated = await financePrefs
+                                      .removeQuickTemplate(tpl.id);
+                                  setDialogState(
+                                      () => quickTemplates = updated);
+                                } else {
+                                  setDialogState(() {
+                                    quickTemplates = quickTemplates
+                                        .where((item) => item.id != tpl.id)
+                                        .toList();
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                ],
                 // Direction Segment: Expense, Income, Transfer (Clean text without icons or checkmarks)
                 Center(
                   child: SegmentedButton<String>(
@@ -2207,7 +2432,9 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           key: ValueKey('from_acc_$accountId'),
-                          initialValue: accountId,
+                          initialValue: availableAccountIds.contains(accountId)
+                              ? accountId
+                              : null,
                           decoration: InputDecoration(labelText: tr('转出账户')),
                           items: accounts
                               .map((a) => DropdownMenuItem(
@@ -2224,7 +2451,10 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           key: ValueKey('to_acc_$targetAccountId'),
-                          initialValue: targetAccountId,
+                          initialValue:
+                              availableAccountIds.contains(targetAccountId)
+                                  ? targetAccountId
+                                  : null,
                           decoration: InputDecoration(labelText: tr('转入账户')),
                           items: accounts
                               .map((a) => DropdownMenuItem(
@@ -2485,10 +2715,21 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         note: noteCtrl.text.trim().isNotEmpty ? noteCtrl.text.trim() : null,
       );
 
-      if (existing != null) {
-        await repository.update(existing.id, draft);
-      } else {
-        await repository.create(draft);
+      try {
+        if (existing != null) {
+          await repository.update(existing.id, draft);
+        } else {
+          await repository.create(draft);
+        }
+      } on ArgumentError catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error.message.toString())),
+          );
+        }
+        amountCtrl.dispose();
+        noteCtrl.dispose();
+        return;
       }
       final noteText = noteCtrl.text.trim();
       if (noteText.isNotEmpty && direction != FinanceDirection.transfer) {
@@ -2583,29 +2824,41 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   ),
                 ],
               ),
-              Row(
-                children: [
-                  if (dayExpense > 0)
-                    Text(
-                      tr('支 ¥{0}', [(dayExpense / 100).toStringAsFixed(2)]),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.deepOrange[700],
-                        fontWeight: FontWeight.w500,
+              Flexible(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 4,
+                  children: [
+                    if (dayExpense > 0)
+                      Text(
+                        tr('支 ¥{0}', [(dayExpense / 100).toStringAsFixed(2)]),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _expenseColor(theme),
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                    ),
-                  if (dayExpense > 0 && dayIncome > 0)
-                    Text(' · ', style: TextStyle(fontSize: 11, color: colorScheme.outline)),
-                  if (dayIncome > 0)
-                    Text(
-                      tr('收 ¥{0}', [(dayIncome / 100).toStringAsFixed(2)]),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.green[700],
-                        fontWeight: FontWeight.w500,
+                    if (dayExpense > 0 && dayIncome > 0)
+                      Text(
+                        '·',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colorScheme.outline,
+                        ),
                       ),
-                    ),
-                ],
+                    if (dayIncome > 0)
+                      Text(
+                        tr('收 ¥{0}', [(dayIncome / 100).toStringAsFixed(2)]),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _incomeColor(theme),
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -2641,24 +2894,24 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final dailyDisposable = remainingMinor > 0 ? (remainingMinor / remainingDays).round() : 0;
 
     final progressColor = isOverBudget
-        ? Colors.red
-        : (ratio >= 0.85 ? Colors.orange : colorScheme.primary);
+        ? colorScheme.error
+        : (ratio >= 0.85 ? _wantColor(theme) : colorScheme.primary);
 
     return Card(
       elevation: 0,
       color: isOverBudget
-          ? Colors.red.withValues(alpha: 0.08)
+          ? colorScheme.errorContainer.withValues(alpha: 0.35)
           : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(
           color: isOverBudget
-              ? Colors.red.withValues(alpha: 0.4)
-              : colorScheme.outlineVariant.withValues(alpha: 0.4),
+              ? colorScheme.error.withValues(alpha: 0.45)
+              : colorScheme.outlineVariant.withValues(alpha: 0.45),
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => _openBudgetDialog(budgetMinor),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -2707,7 +2960,11 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                   else if (isOverBudget)
                     Text(
                       tr('本月已超支，请注意节约开支'),
-                      style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                 ],
               ),

@@ -10,6 +10,11 @@ import 'package:lifehub/l10n/app_localizations.dart';
 class FinanceExportService {
   FinanceExportService(this._database);
   final AppDatabase _database;
+  static final _spreadsheetPrefix =
+      RegExp(r'^[\s\uFEFF]*[\x00-\x1f=+\-@＝＋－＠]');
+
+  static String _textCell(String value) =>
+      _spreadsheetPrefix.hasMatch(value) ? "'$value" : value;
 
   /// Generates CSV string with UTF-8 BOM.
   Future<Uint8List> exportToCsvBytes({DateTime? month}) async {
@@ -75,13 +80,13 @@ class FinanceExportService {
         dateStr,
         typeStr,
         amountStr,
-        e.category,
-        e.subCategory ?? '',
-        accountName,
+        _textCell(e.category),
+        _textCell(e.subCategory ?? ''),
+        _textCell(accountName),
         natureStr,
         reimburseStr,
-        tagsStr,
-        e.note ?? '',
+        _textCell(tagsStr),
+        _textCell(e.note ?? ''),
       ]);
     }
 

@@ -16,6 +16,140 @@ Future<ReadingDraft?> showReadingForm(
   );
 }
 
+/// 独立生命周期安全的阅读进度微调弹窗（列表页与详情页共用，避免控制器泄漏）。
+Future<int?> showReadingProgressDialog(
+  BuildContext context, {
+  required ReadingItemEntry item,
+  String? titlePrefix,
+}) {
+  return showDialog<int>(
+    context: context,
+    builder: (ctx) => _ReadingProgressDialog(
+      item: item,
+      titlePrefix: titlePrefix ?? tr('更新'),
+    ),
+  );
+}
+
+class _ReadingProgressDialog extends StatefulWidget {
+  const _ReadingProgressDialog({
+    required this.item,
+    required this.titlePrefix,
+  });
+
+  final ReadingItemEntry item;
+  final String titlePrefix;
+
+  @override
+  State<_ReadingProgressDialog> createState() => _ReadingProgressDialogState();
+}
+
+class _ReadingProgressDialogState extends State<_ReadingProgressDialog> {
+  late final TextEditingController _ctrl;
+  String? _errorText;
+
+  int? get _effectiveTotal => widget.item.progressUnit == 'PERCENT'
+      ? (widget.item.totalProgress ?? 100)
+      : widget.item.totalProgress;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: '${widget.item.currentProgress}');
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final unit = readingUnitLabel(widget.item.progressUnit);
+    final val = int.tryParse(_ctrl.text.trim());
+    if (val == null || val < 0) {
+      setState(() => _errorText = tr('请输入大于或等于 0 的有效数字'));
+      return;
+    }
+    final total = _effectiveTotal;
+    if (total != null && total > 0 && val > total) {
+      setState(
+        () => _errorText = tr('输入进度 ({0}) 不能超过全书总数 ({1} {2})', [val, total, unit]),
+      );
+      return;
+    }
+    Navigator.pop(context, val);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = readingUnitLabel(widget.item.progressUnit);
+    final total = _effectiveTotal;
+    return AlertDialog(
+      title: Text(tr('{0}《{1}》进度', [widget.titlePrefix, widget.item.title])),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (total != null && total > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                tr('全书共 {0} {1}', [total, unit]),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: tr('当前已读进度'),
+              border: const OutlineInputBorder(),
+              suffixText: unit,
+              errorText: _errorText,
+            ),
+            onSubmitted: (_) => _submit(),
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() => _errorText = null);
+              }
+            },
+          ),
+          if (total != null && total > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TextButton.icon(
+                icon: const Icon(Icons.check_circle_outline, size: 16),
+                label: Text(tr('设为已读完 ({0} {1})', [total, unit])),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                ),
+                onPressed: () {
+                  _ctrl.text = '$total';
+                  setState(() => _errorText = null);
+                },
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(tr('保存')),
+        ),
+      ],
+    );
+  }
+}
+
 class ReadingFormDialog extends StatefulWidget {
   const ReadingFormDialog({super.key, this.current});
 
@@ -89,14 +223,23 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
     super.dispose();
   }
 
+  void _selectUnit(ReadingUnit nextUnit) {
+    setState(() {
+      _unit = nextUnit;
+      if (nextUnit == ReadingUnit.percent &&
+          _totalProgress.text.trim().isEmpty) {
+        _totalProgress.text = '100';
+      }
+      _error = null;
+    });
+  }
+
   void _save() {
     final name = _title.text.trim();
     final currentText = _currentProgress.text.trim();
     final totalText = _totalProgress.text.trim();
-    final currentValue =
-        currentText.isEmpty ? 0 : int.tryParse(currentText);
-    final totalValue =
-        totalText.isEmpty ? null : int.tryParse(totalText);
+    final currentValue = currentText.isEmpty ? 0 : int.tryParse(currentText);
+    var totalValue = totalText.isEmpty ? null : int.tryParse(totalText);
 
     double? ratingValue;
     if (_ratingController.text.trim().isNotEmpty) {
@@ -115,8 +258,19 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
     } else if (totalText.isNotEmpty &&
         (totalValue == null || totalValue < 0)) {
       problem = tr('总进度必须是非负整数');
-    } else if (totalValue != null && currentValue > totalValue) {
-      problem = tr('当前进度不能超过总进度');
+    } else if (_unit == ReadingUnit.percent && currentValue > 100) {
+      problem = tr('百分比当前进度不能超过 100%');
+    } else if (_unit == ReadingUnit.percent &&
+        totalValue != null &&
+        totalValue > 100) {
+      problem = tr('百分比总进度不能超过 100%');
+    } else {
+      if (_unit == ReadingUnit.percent) {
+        totalValue ??= 100;
+      }
+      if (totalValue != null && currentValue > totalValue) {
+        problem = tr('当前进度不能超过总进度');
+      }
     }
 
     if (problem != null) {
@@ -246,7 +400,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                     theme,
                     tr('页'),
                     _unit == ReadingUnit.page,
-                    () => setState(() => _unit = ReadingUnit.page),
+                    () => _selectUnit(ReadingUnit.page),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -255,7 +409,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                     theme,
                     tr('章'),
                     _unit == ReadingUnit.chapter,
-                    () => setState(() => _unit = ReadingUnit.chapter),
+                    () => _selectUnit(ReadingUnit.chapter),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -264,7 +418,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                     theme,
                     '%',
                     _unit == ReadingUnit.percent,
-                    () => setState(() => _unit = ReadingUnit.percent),
+                    () => _selectUnit(ReadingUnit.percent),
                   ),
                 ),
               ],
@@ -290,7 +444,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: tr('全书总数'),
-                      hintText: tr('选填'),
+                      hintText: _unit == ReadingUnit.percent ? '100' : tr('选填'),
                       suffixText: readingUnitLabel(_unit.name.toUpperCase()),
                     ),
                   ),
@@ -408,6 +562,22 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
   }
 }
 
+Color readingTypeColor(ReadingType t, Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  return switch (t) {
+    ReadingType.book =>
+      isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+    ReadingType.novel =>
+      isDark ? const Color(0xFFC084FC) : const Color(0xFF7C3AED),
+    ReadingType.comic =>
+      isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C),
+    ReadingType.paper =>
+      isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0D9488),
+    ReadingType.other =>
+      isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+  };
+}
+
 String readingTypeLabel(ReadingType value) => switch (value) {
       ReadingType.book => tr('图书'),
       ReadingType.novel => tr('小说'),
@@ -447,6 +617,9 @@ Widget _buildTypeButton(
   VoidCallback onTap,
 ) {
   final colorScheme = theme.colorScheme;
+  final fg = isSelected
+      ? colorScheme.onPrimaryContainer
+      : colorScheme.onSurface;
   return Material(
     color: isSelected
         ? colorScheme.primaryContainer
@@ -456,12 +629,12 @@ Widget _buildTypeButton(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
-                ? colorScheme.primary.withValues(alpha: 0.6)
+                ? colorScheme.primary.withValues(alpha: 0.65)
                 : colorScheme.outlineVariant.withValues(alpha: 0.5),
             width: isSelected ? 1.2 : 0.8,
           ),
@@ -472,17 +645,19 @@ Widget _buildTypeButton(
             Icon(
               readingTypeIcon(t),
               size: 16,
-              color: isSelected
-                  ? colorScheme.primary
-                  : colorScheme.onSurfaceVariant,
+              color: isSelected ? fg : colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(width: 5),
-            Text(
-              readingTypeLabel(t),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                readingTypeLabel(t),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                  color: fg,
+                ),
               ),
             ),
           ],
@@ -499,6 +674,9 @@ Widget _buildSimpleButton(
   VoidCallback onTap,
 ) {
   final colorScheme = theme.colorScheme;
+  final fg = isSelected
+      ? colorScheme.onPrimaryContainer
+      : colorScheme.onSurface;
   return Material(
     color: isSelected
         ? colorScheme.primaryContainer
@@ -508,23 +686,25 @@ Widget _buildSimpleButton(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
-                ? colorScheme.primary.withValues(alpha: 0.6)
+                ? colorScheme.primary.withValues(alpha: 0.65)
                 : colorScheme.outlineVariant.withValues(alpha: 0.5),
             width: isSelected ? 1.2 : 0.8,
           ),
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 13,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+            color: fg,
           ),
         ),
       ),

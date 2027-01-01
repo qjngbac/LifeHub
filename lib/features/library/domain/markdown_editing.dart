@@ -486,3 +486,55 @@ MarkdownInsertionResult? splitMarkdownSpanOnLineBreak({
   }
   return null;
 }
+
+/// 处理在待办清单（`- [ ] ` / `- [x] `）或项目符号（`• `）行中按回车时的自动续行与退出。
+///
+/// - 有内容的列表行按回车 → 自动在下一行续加前缀（`- [x] ` 续行为未完成 `- [ ] `）；
+/// - 只有空前缀的列表行按回车 → 清除当前行空前缀，自然退出列表。
+MarkdownInsertionResult? continueListOnLineBreak({
+  required String oldText,
+  required String newText,
+  required int insertionStart,
+  required int insertedLength,
+}) {
+  if (insertedLength != 1) return null;
+  if (insertionStart < 0 || insertionStart >= newText.length) return null;
+  if (newText[insertionStart] != '\n') return null;
+
+  final prevNewline = insertionStart > 0
+      ? oldText.lastIndexOf('\n', insertionStart - 1)
+      : -1;
+  final lineStart = prevNewline == -1 ? 0 : prevNewline + 1;
+  final nextNewline = oldText.indexOf('\n', lineStart);
+  final lineEnd = nextNewline == -1 ? oldText.length : nextNewline;
+  final currentLine = oldText.substring(lineStart, lineEnd);
+
+  const prefixes = ['- [ ] ', '- [x] ', '- [X] ', '• '];
+  String? matched;
+  for (final prefix in prefixes) {
+    if (currentLine.startsWith(prefix)) {
+      matched = prefix;
+      break;
+    }
+  }
+  if (matched == null) return null;
+
+  // 光标在前缀中间或之前按回车，不自动续行
+  if (insertionStart < lineStart + matched.length) return null;
+
+  // 当前列表项为空（只有前缀或空白）→ 删除空前缀并退出列表
+  final contentAfterPrefix = currentLine.substring(matched.length);
+  if (contentAfterPrefix.trim().isEmpty && insertionStart == lineEnd) {
+    final removed = oldText.replaceRange(lineStart, lineEnd, '');
+    return MarkdownInsertionResult(removed, lineStart.clamp(0, removed.length));
+  }
+
+  final nextPrefix = matched.startsWith('- [') ? '- [ ] ' : matched;
+  final rebuilt = newText.replaceRange(
+    insertionStart + 1,
+    insertionStart + 1,
+    nextPrefix,
+  );
+  final cursor = insertionStart + 1 + nextPrefix.length;
+  return MarkdownInsertionResult(rebuilt, cursor.clamp(0, rebuilt.length));
+}

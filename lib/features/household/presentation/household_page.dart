@@ -59,7 +59,8 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
 
   @override
   Widget build(BuildContext context) {
-    final repository = HouseholdRepository(ref.read(databaseProvider));
+    ref.watch(refreshProvider);
+    final repository = HouseholdRepository(ref.watch(databaseProvider));
     final now = DateTime.now();
 
     return Scaffold(
@@ -85,6 +86,30 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
         key: ValueKey(revision),
         future: repository.list(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(tr('物品数据加载失败，请重试')),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => setState(() => revision++),
+                      child: Text(tr('重试')),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -110,11 +135,73 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
 
           return Column(
             children: [
+              if (rows.isNotEmpty) _buildOverviewStrip(context, counts),
               _buildFilters(counts),
               Expanded(child: _buildList(values, rows.isEmpty)),
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildOverviewStrip(BuildContext context, Map<String, int> counts) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final attentionCount =
+        (counts['EXPIRING'] ?? 0) + (counts['LOW_STOCK'] ?? 0);
+    final warnColor =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(
+              alpha: isDark ? 0.42 : 0.55,
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _OverviewMetric(
+                label: tr('物品总数'),
+                value: '${counts['ALL'] ?? 0}',
+                color: scheme.onSurface,
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 24,
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
+            ),
+            Expanded(
+              child: _OverviewMetric(
+                label: tr('保修中'),
+                value: '${counts['WARRANTY'] ?? 0}',
+                color: scheme.primary,
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 24,
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
+            ),
+            Expanded(
+              child: _OverviewMetric(
+                label: tr('需关注'),
+                value: '$attentionCount',
+                color: attentionCount > 0 ? warnColor : scheme.outline,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -127,7 +214,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
       ('LOW_STOCK', tr('需补货')),
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -135,6 +222,8 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
             for (final (value, label) in entries) ...[
               if (value != 'ALL') const SizedBox(width: 8),
               FilterChip(
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
                 label: Text('$label ${counts[value] ?? 0}'),
                 selected: filter == value,
                 onSelected: (_) => setState(() => filter = value),
@@ -177,11 +266,34 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
     final isConsumable = row.consumable != null;
     final badge = row.badge;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final warnColor =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+
+    final accentColor = switch (badge?.tone) {
+      2 => scheme.error,
+      1 => warnColor,
+      _ => scheme.primary,
+    };
 
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: badge?.tone == 2
+              ? scheme.error.withValues(alpha: 0.45)
+              : badge?.tone == 1
+                  ? warnColor.withValues(alpha: isDark ? 0.42 : 0.45)
+                  : scheme.outlineVariant.withValues(
+                      alpha: isDark ? 0.42 : 0.58,
+                    ),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: () async {
           await Navigator.push(
             context,
@@ -192,18 +304,24 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
           if (mounted) setState(() => revision++);
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           child: Row(
             children: [
-              Icon(
-                isConsumable
-                    ? Icons.shopping_basket_outlined
-                    : Icons.devices_other_outlined,
-                color: switch (badge?.tone) {
-                  2 => theme.colorScheme.error,
-                  1 => Colors.orange.shade700,
-                  _ => theme.colorScheme.primary,
-                },
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  isConsumable
+                      ? Icons.shopping_basket_outlined
+                      : Icons.devices_other_outlined,
+                  color: accentColor,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -218,7 +336,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -235,39 +353,40 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: scheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
                     if (row.dateSubtitle != null) ...[
                       const SizedBox(height: 3),
                       Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             isConsumable
                                 ? Icons.event_available_outlined
                                 : Icons.verified_user_outlined,
                             size: 13,
-                            color: switch (badge?.tone) {
-                              2 => theme.colorScheme.error,
-                              1 => Colors.orange.shade700,
-                              _ => theme.colorScheme.primary,
-                            },
+                            color: accentColor,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            row.dateSubtitle!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: switch (badge?.tone) {
-                                2 => theme.colorScheme.error,
-                                1 => Colors.orange.shade800,
-                                _ => theme.colorScheme.onSurfaceVariant,
-                              },
-                              fontWeight:
-                                  badge?.tone != null && badge!.tone > 0
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
+                          Flexible(
+                            child: Text(
+                              row.dateSubtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: badge?.tone != null && badge!.tone > 0
+                                    ? accentColor
+                                    : scheme.onSurfaceVariant,
+                                fontWeight:
+                                    badge?.tone != null && badge!.tone > 0
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -277,13 +396,14 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                       Text(
                         isConsumable ? tr('未设置单位与阈值') : tr('未填写品牌与型号'),
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
+                          color: scheme.outline,
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
               if (isConsumable)
                 _QuantityStepper(
                   quantity: value.quantity,
@@ -296,8 +416,8 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                 )
               else
                 Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.outlineVariant,
+                  Icons.chevron_right_rounded,
+                  color: scheme.outlineVariant,
                 ),
             ],
           ),
@@ -460,6 +580,45 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
+class _OverviewMetric extends StatelessWidget {
+  const _OverviewMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _QuantityStepper extends StatelessWidget {
   const _QuantityStepper({required this.quantity, required this.onChanged});
   final double quantity;
@@ -468,32 +627,47 @@ class _QuantityStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          icon: const Icon(Icons.remove_circle_outline, size: 22),
-          visualDensity: VisualDensity.compact,
-          tooltip: tr('减少 1'),
-          onPressed: () => onChanged(-1),
+    final scheme = theme.colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.45),
         ),
-        SizedBox(
-          width: 26,
-          child: Text(
-            _number(quantity),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.remove_rounded, size: 18),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            tooltip: tr('减少 1'),
+            onPressed: () => onChanged(-1),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 24),
+            child: Text(
+              _number(quantity),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.add_circle_outline, size: 22),
-          visualDensity: VisualDensity.compact,
-          tooltip: tr('增加 1'),
-          onPressed: () => onChanged(1),
-        ),
-      ],
+          IconButton(
+            icon: const Icon(Icons.add_rounded, size: 18),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            tooltip: tr('增加 1'),
+            onPressed: () => onChanged(1),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -516,21 +690,39 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: theme.colorScheme.outlineVariant),
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(
+                  alpha: isDark ? 0.35 : 0.6,
+                ),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 32, color: scheme.primary),
+            ),
             const SizedBox(height: 14),
-            Text(title, style: theme.textTheme.titleMedium),
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
+                color: scheme.onSurfaceVariant,
                 height: 1.5,
               ),
             ),
@@ -1015,9 +1207,18 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                                                   Navigator.pop(context, false),
                                               child: Text(tr('取消'))),
                                           FilledButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(context, true),
-                                              child: Text(tr('删除')))
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .error,
+                                              foregroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .onError,
+                                            ),
+                                            onPressed: () =>
+                                                Navigator.pop(context, true),
+                                            child: Text(tr('删除')),
+                                          ),
                                         ])) ??
                             false;
                         if (yes) {
@@ -1048,6 +1249,22 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
               ]),
               body: ListView(padding: const EdgeInsets.all(16), children: [
                 Card(
+                    elevation: 0,
+                    margin: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .outlineVariant
+                            .withValues(
+                              alpha: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? 0.42
+                                  : 0.58,
+                            ),
+                      ),
+                    ),
                     child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                   child: Column(
@@ -1055,22 +1272,51 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            item.itemKind == 'CONSUMABLE'
-                                ? Icons.shopping_basket_outlined
-                                : Icons.devices_other_outlined,
-                            color: Theme.of(context).colorScheme.primary,
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(
+                                    alpha: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? 0.18
+                                        : 0.12,
+                                  ),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              item.itemKind == 'CONSUMABLE'
+                                  ? Icons.shopping_basket_outlined
+                                  : Icons.devices_other_outlined,
+                              size: 19,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               item.itemKind == 'CONSUMABLE' ? tr('日用消耗品') : tr('家电数码'),
-                              style: Theme.of(context).textTheme.titleSmall,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
                           if (badge != null)
                             _StatusBadge(text: badge.text, tone: badge.tone),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      Divider(
+                        height: 1,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .outlineVariant
+                            .withValues(alpha: 0.45),
                       ),
                       const SizedBox(height: 8),
                       if (item.itemKind == 'CONSUMABLE')

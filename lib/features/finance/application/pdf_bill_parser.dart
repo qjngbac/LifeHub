@@ -363,11 +363,6 @@ class PdfBillParser {
     final cp = counterParty.trim();
     if (cp.isEmpty) return false;
 
-    // Direct match with 李小辉
-    if (cp == '李小辉' || cp.contains('李小辉')) {
-      return true;
-    }
-
     // Match with extracted owner name if available
     if (ownerName != null && ownerName.trim().isNotEmpty) {
       final name = ownerName.trim();

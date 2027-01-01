@@ -7,6 +7,7 @@ import 'package:lifehub/features/reading/data/reading_repository.dart';
 import 'package:lifehub/features/reading/domain/reading_models.dart';
 import 'package:lifehub/features/reading/presentation/reading_detail_page.dart';
 import 'package:lifehub/features/reading/presentation/reading_form.dart';
+import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 class ReadingPage extends ConsumerStatefulWidget {
@@ -17,15 +18,28 @@ class ReadingPage extends ConsumerStatefulWidget {
 }
 
 class _ReadingPageState extends ConsumerState<ReadingPage> {
+  final TextEditingController _searchController = TextEditingController();
   var query = '';
   ReadingType? selectedType;
   var statusFilter = 'ALL';
   var revision = 0;
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _notifyRefresh() {
+    ref.read(refreshProvider.notifier).state++;
+    if (mounted) setState(() => revision++);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    ref.watch(refreshProvider);
+    final globalRefresh = ref.watch(refreshProvider);
     final repository = ReadingRepository(ref.read(databaseProvider));
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -53,26 +67,64 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SearchBar(
+              controller: _searchController,
+              elevation: const WidgetStatePropertyAll(0),
+              backgroundColor: WidgetStatePropertyAll(
+                scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              ),
+              side: WidgetStatePropertyAll(
+                BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.55),
+                  width: 0.8,
+                ),
+              ),
               hintText: tr('搜索书名、作者或备注'),
               leading: const Icon(Icons.search),
+              trailing: [
+                if (query.isNotEmpty)
+                  IconButton(
+                    tooltip: tr('清空搜索'),
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => query = '');
+                    },
+                  ),
+              ],
               onChanged: (value) => setState(() => query = value),
             ),
           ),
           Expanded(
             child: query.trim().isNotEmpty
-                ? _buildSearchResults(repository)
-                : _buildHomeContent(repository),
+                ? _buildSearchResults(repository, globalRefresh)
+                : _buildHomeContent(repository, globalRefresh),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSearchResults(ReadingRepository repository) {
+  Widget _buildSearchResults(ReadingRepository repository, int globalRefresh) {
     return FutureBuilder<List<ReadingItemEntry>>(
-      key: ValueKey('$revision-$query'),
+      key: ValueKey('$revision-$globalRefresh-$query'),
       future: repository.search(query),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(tr('搜索失败，请重试')),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => revision++),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(tr('重试')),
+                ),
+              ],
+            ),
+          );
+        }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -108,46 +160,38 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
     );
   }
 
-  Widget _buildHomeContent(ReadingRepository repository) {
+  Widget _buildHomeContent(ReadingRepository repository, int globalRefresh) {
     return FutureBuilder<List<ReadingItemEntry>>(
-      key: ValueKey(revision),
+      key: ValueKey('$revision-$globalRefresh'),
       future: repository.list(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(tr('加载阅读记录失败')),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => revision++),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(tr('重试')),
+                ),
+              ],
+            ),
+          );
+        }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         final allRows = snapshot.data!;
         if (allRows.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.menu_book_rounded,
-                    size: 64,
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    tr('还没有阅读记录'),
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    tr('记录正在阅读的小说、图书或论文，\n随手打卡不再遗忘进度。'),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () => _add(repository),
-                    icon: const Icon(Icons.add),
-                    label: Text(tr('添加第一本读物')),
-                  ),
-                ],
-              ),
-            ),
+          return ActionableEmptyState(
+            icon: Icons.menu_book_rounded,
+            title: tr('还没有阅读记录'),
+            message: tr('记录正在阅读的小说、图书或论文，\n随手打卡不再遗忘进度。'),
+            actionLabel: tr('添加第一本读物'),
+            onAction: () => _add(repository),
           );
         }
 
@@ -164,10 +208,16 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
         }
         filteredRows.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final textScale =
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.6);
+        final categoryTileHeight = 94.0 + (textScale - 1.0) * 38.0;
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
           children: [
-            // 1. 读物分类网格（两行6个分类：全部 + 5个类型）
+            // 1. 读物分类网格（两行6个分类：全部 + 5个类型，按字体缩放自适应高度）
             _SectionTitle(
               tr('读物分类'),
               action: selectedType != null
@@ -177,55 +227,74 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                     )
                   : null,
             ),
-            GridView.count(
-              crossAxisCount: 3,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1.05,
+            GridView.builder(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                mainAxisExtent: categoryTileHeight,
+              ),
+              itemCount: 1 + ReadingType.values.length,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              children: [
-                _buildCategoryCard(null, allRows.length, selectedType == null),
-                ...ReadingType.values.map((t) {
-                  final count = allRows
-                      .where((r) => _parseType(r.readingType) == t)
-                      .length;
-                  return _buildCategoryCard(t, count, selectedType == t);
-                }),
-              ],
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return _buildCategoryCard(
+                    null,
+                    allRows.length,
+                    selectedType == null,
+                  );
+                }
+                final t = ReadingType.values[index - 1];
+                final count = allRows
+                    .where((r) => _parseType(r.readingType) == t)
+                    .length;
+                return _buildCategoryCard(t, count, selectedType == t);
+              },
             ),
             const SizedBox(height: 12),
 
-            // 2. 按状态查看胶囊栏（与当前选中读物分类联动统计）
+            // 2. 按状态查看胶囊栏（覆盖全部 5 种状态，与当前分类联动统计）
             _SectionTitle(tr('按状态查看')),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildStatusChip('ALL', tr('全部'), scopeRows.length, Colors.blue),
+                _buildStatusChip(
+                  'ALL',
+                  tr('全部'),
+                  scopeRows.length,
+                  theme.colorScheme.primary,
+                ),
                 _buildStatusChip(
                   'READING',
                   tr('在读'),
                   scopeRows.where((r) => r.status == 'READING').length,
-                  Colors.blueAccent,
+                  isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
                 ),
                 _buildStatusChip(
                   'PLANNED',
                   tr('想读'),
                   scopeRows.where((r) => r.status == 'PLANNED').length,
-                  Colors.orange,
+                  isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
                 ),
                 _buildStatusChip(
                   'COMPLETED',
                   tr('已读完'),
                   scopeRows.where((r) => r.status == 'COMPLETED').length,
-                  Colors.green,
+                  isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
                 ),
                 _buildStatusChip(
                   'PAUSED',
                   tr('搁置'),
                   scopeRows.where((r) => r.status == 'PAUSED').length,
-                  Colors.grey,
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+                _buildStatusChip(
+                  'DROPPED',
+                  tr('弃读'),
+                  scopeRows.where((r) => r.status == 'DROPPED').length,
+                  theme.colorScheme.error,
                 ),
               ],
             ),
@@ -244,7 +313,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                   child: Text(
                     tr('当前分类与状态下暂无读物'),
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
+                      color: theme.colorScheme.outline,
                     ),
                   ),
                 ),
@@ -261,13 +330,15 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
   Widget _buildCategoryCard(ReadingType? t, int count, bool isSelected) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final color = t == null ? colorScheme.primary : _categoryColor(t);
+    final color = t == null
+        ? colorScheme.primary
+        : readingTypeColor(t, theme.brightness);
     final icon = t == null ? Icons.auto_stories_rounded : readingTypeIcon(t);
     final label = t == null ? tr('全部') : readingTypeLabel(t);
 
     return Material(
       color: isSelected
-          ? color.withValues(alpha: 0.15)
+          ? color.withValues(alpha: 0.16)
           : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
@@ -275,32 +346,30 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           color: isSelected
               ? color
               : colorScheme.outlineVariant.withValues(alpha: 0.45),
-          width: isSelected ? 1.5 : 0.8,
+          width: isSelected ? 1.4 : 0.8,
         ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          setState(() {
-            selectedType = t;
-          });
-        },
+        onTap: () => setState(() => selectedType = t),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(7),
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: color.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 20, color: color),
+                child: Icon(icon, size: 19, color: color),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 4),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
@@ -310,9 +379,12 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
               const SizedBox(height: 1),
               Text(
                 tr('{0} 本', [count]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
                   color: isSelected ? color : colorScheme.outline,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -348,7 +420,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
       side: BorderSide(
         color: isSelected
             ? colorScheme.primary
-            : colorScheme.outlineVariant.withValues(alpha: 0.4),
+            : colorScheme.outlineVariant.withValues(alpha: 0.45),
         width: isSelected ? 1.2 : 0.8,
       ),
       labelStyle: TextStyle(
@@ -356,13 +428,11 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         color:
             isSelected ? colorScheme.onPrimaryContainer : colorScheme.onSurface,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      onPressed: () {
-        setState(() => statusFilter = statusKey);
-      },
+      onPressed: () => setState(() => statusFilter = statusKey),
     );
   }
-
 
   Widget _buildBookItemCard(
     ReadingRepository repository,
@@ -370,16 +440,26 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final hasTotal = row.totalProgress != null && row.totalProgress! > 0;
+    final isDark = theme.brightness == Brightness.dark;
+    final effectiveTotal = row.progressUnit == 'PERCENT'
+        ? (row.totalProgress ?? 100)
+        : row.totalProgress;
+    final hasTotal = effectiveTotal != null && effectiveTotal > 0;
     final fraction = hasTotal
-        ? (row.currentProgress / row.totalProgress!).clamp(0.0, 1.0)
+        ? (row.currentProgress / effectiveTotal).clamp(0.0, 1.0)
         : null;
     final percent =
         fraction != null ? (fraction * 100).toStringAsFixed(0) : null;
-    final unit = _unit(row.progressUnit);
+    final unit = readingUnitLabel(row.progressUnit);
     final isFinished = row.status == 'COMPLETED' ||
-        (hasTotal && row.currentProgress >= row.totalProgress!);
+        (hasTotal && row.currentProgress >= effectiveTotal);
     final typeEnum = _parseType(row.readingType);
+    final doneColor =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+    final ratingFg =
+        isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
+    final ratingBg =
+        isDark ? const Color(0xFF451A03) : const Color(0xFFFEF3C7);
 
     return Card(
       elevation: 0,
@@ -402,7 +482,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           );
           if (mounted) setState(() => revision++);
         },
-        onLongPress: () => _confirmDelete(repository, row),
+        onLongPress: () => _showBookActionsSheet(repository, row),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -450,17 +530,74 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                                 '${readingTypeLabel(typeEnum)} · $unit',
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  color: colorScheme.outline,
+                                  color: colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
+                            if (row.rating != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: ratingBg,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.star_rounded,
+                                      size: 11,
+                                      color: ratingFg,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      '${row.rating}',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: ratingFg,
+                                        fontWeight: FontWeight.bold,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (row.status == 'PAUSED' ||
+                                row.status == 'DROPPED')
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: row.status == 'DROPPED'
+                                      ? colorScheme.errorContainer
+                                      : colorScheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  readingStatusLabel(row.status),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: row.status == 'DROPPED'
+                                        ? colorScheme.onErrorContainer
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   if (isFinished)
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -468,7 +605,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.green.withValues(alpha: 0.15),
+                        color: doneColor.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -477,14 +614,14 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                           Icon(
                             Icons.check_circle_rounded,
                             size: 14,
-                            color: Colors.green,
+                            color: doneColor,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
                             tr('已读完'),
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.green,
+                              color: doneColor,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -497,11 +634,13 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                       children: [
                         IconButton(
                           tooltip: tr('修改进度'),
+                          visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.edit_note_rounded, size: 22),
                           onPressed: () => _editProgress(repository, row),
                         ),
                         IconButton.filledTonal(
                           tooltip: tr('进度+1'),
+                          visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.add_rounded, size: 20),
                           onPressed: () async {
                             HapticFeedback.lightImpact();
@@ -510,7 +649,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                                 row.id,
                                 row.currentProgress + 1,
                               );
-                              if (mounted) setState(() => revision++);
+                              _notifyRefresh();
                             } catch (e) {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -528,6 +667,17 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                     ),
                 ],
               ),
+              if (row.notes?.isNotEmpty == true) ...[
+                const SizedBox(height: 6),
+                Text(
+                  row.notes!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.outline,
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               if (fraction != null) ...[
                 ClipRRect(
@@ -544,21 +694,24 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(4),
-                    onTap: () => _editProgress(repository, row),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 2,
-                        horizontal: 4,
-                      ),
-                      child: Text(
-                        hasTotal
-                            ? tr('进度：{0} / {1} {2}', [row.currentProgress, row.totalProgress, unit])
-                            : tr('已读：{0} {1}', [row.currentProgress, unit]),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.primary,
-                          fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(4),
+                      onTap: () => _editProgress(repository, row),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 2,
+                          horizontal: 4,
+                        ),
+                        child: Text(
+                          hasTotal
+                              ? tr('进度：{0} / {1} {2}', [row.currentProgress, effectiveTotal, unit])
+                              : tr('已读：{0} {1}', [row.currentProgress, unit]),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ),
@@ -569,6 +722,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.outline,
                         fontWeight: FontWeight.bold,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                 ],
@@ -581,15 +735,18 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
   }
 
   Widget _buildBookCover(ReadingType typeEnum, {required Size size}) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final accent = readingTypeColor(typeEnum, theme.brightness);
     return Container(
       width: size.width,
       height: size.height,
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+        color: accent.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.18 : 0.12,
+        ),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+          color: accent.withValues(alpha: 0.3),
           width: 0.8,
         ),
       ),
@@ -602,7 +759,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
             width: 4,
             child: Container(
               decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.25),
+                color: accent.withValues(alpha: 0.45),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(8),
                   bottomLeft: Radius.circular(8),
@@ -613,7 +770,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
           Center(
             child: Icon(
               readingTypeIcon(typeEnum),
-              color: colorScheme.primary,
+              color: accent,
               size: size.width * 0.45,
             ),
           ),
@@ -622,100 +779,95 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
     );
   }
 
-  Future<void> _editProgress(
+  void _showBookActionsSheet(
     ReadingRepository repository,
     ReadingItemEntry row,
-  ) async {
-    final ctrl = TextEditingController(text: '${row.currentProgress}');
-    final unit = _unit(row.progressUnit);
-    String? errorText;
-
-    final next = await showDialog<int>(
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: Text(tr('更新《{0}》进度', [row.title])),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (row.totalProgress != null && row.totalProgress! > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    tr('全书共 {0} {1}', [row.totalProgress, unit]),
-                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                ),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: tr('当前已读进度'),
-                  border: const OutlineInputBorder(),
-                  suffixText: unit,
-                  errorText: errorText,
-                ),
-                onChanged: (_) {
-                  if (errorText != null) {
-                    setDlgState(() => errorText = null);
-                  }
-                },
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 10, bottom: 4),
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: scheme.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
               ),
-              if (row.totalProgress != null && row.totalProgress! > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.check_circle_outline, size: 16),
-                    label: Text(tr('设为已读完 ({0} {1})', [row.totalProgress, unit])),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                    ),
-                    onPressed: () {
-                      ctrl.text = '${row.totalProgress}';
-                      setDlgState(() => errorText = null);
-                    },
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, null),
-              child: Text(tr('取消')),
             ),
-            FilledButton(
-              onPressed: () {
-                final val = int.tryParse(ctrl.text.trim());
-                if (val == null || val < 0) {
-                  setDlgState(() => errorText = tr('请输入大于或等于 0 的有效数字'));
-                  return;
-                }
-                if (row.totalProgress != null &&
-                    row.totalProgress! > 0 &&
-                    val > row.totalProgress!) {
-                  setDlgState(() => errorText =
-                      tr('输入进度 ({0}) 不能超过全书总数 ({1} {2})', [val, row.totalProgress, unit]));
-                  return;
-                }
-                Navigator.pop(ctx, val);
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      row.title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.edit_note_rounded),
+              title: Text(tr('更新阅读进度')),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _editProgress(repository, row);
               },
-              child: Text(tr('保存')),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(tr('编辑读物信息')),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                final draft = await showReadingForm(context, current: row);
+                if (draft == null) return;
+                await repository.update(row.id, draft);
+                _notifyRefresh();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text(tr('删除读物'), style: TextStyle(color: scheme.error)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _confirmDelete(repository, row);
+              },
             ),
           ],
         ),
       ),
     );
+  }
 
+  Future<void> _editProgress(
+    ReadingRepository repository,
+    ReadingItemEntry row,
+  ) async {
+    final unit = readingUnitLabel(row.progressUnit);
+    final next = await showReadingProgressDialog(
+      context,
+      item: row,
+      titlePrefix: tr('更新'),
+    );
     if (next != null && mounted) {
       try {
         await repository.updateProgress(row.id, next);
+        _notifyRefresh();
         if (mounted) {
-          setState(() => revision++);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(tr('已更新《{0}》进度至 {1} {2}', [row.title, next, unit])),
@@ -742,6 +894,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
     ReadingRepository repository,
     ReadingItemEntry row,
   ) async {
+    final scheme = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -755,7 +908,10 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
             child: Text(tr('取消')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(tr('删除')),
           ),
@@ -764,8 +920,8 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
     );
     if (confirmed == true && mounted) {
       await repository.delete(row.id);
+      _notifyRefresh();
       if (mounted) {
-        setState(() => revision++);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('已删除《{0}》', [row.title]))),
         );
@@ -777,7 +933,7 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
     final draft = await showReadingForm(context);
     if (draft == null) return;
     await repository.create(draft);
-    if (mounted) setState(() => revision++);
+    _notifyRefresh();
   }
 
   ReadingType _parseType(String typeStr) {
@@ -786,14 +942,6 @@ class _ReadingPageState extends ConsumerState<ReadingPage> {
       orElse: () => ReadingType.novel,
     );
   }
-
-  Color _categoryColor(ReadingType t) => switch (t) {
-        ReadingType.book => Colors.indigo,
-        ReadingType.novel => Colors.deepPurple,
-        ReadingType.comic => Colors.deepOrange,
-        ReadingType.paper => Colors.teal,
-        ReadingType.other => Colors.blueGrey,
-      };
 
   String _statusName(String status) => switch (status) {
         'ALL' => tr('全部'),
@@ -818,12 +966,14 @@ class _SectionTitle extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.2,
-                ),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.2,
+                  ),
+            ),
           ),
           ?action,
         ],
@@ -831,10 +981,3 @@ class _SectionTitle extends StatelessWidget {
     );
   }
 }
-
-String _unit(String value) => switch (value) {
-      'PAGE' => tr('页'),
-      'CHAPTER' => tr('章'),
-      'PERCENT' => '%',
-      _ => value,
-    };

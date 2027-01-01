@@ -40,9 +40,11 @@ class AttachmentPanel extends ConsumerWidget {
           ]),
           if (sensitive)
             Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(tr('敏感内容：仅保存在本机应用目录'),
-                  style: TextStyle(color: Colors.deepOrange)),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                tr('敏感内容：仅保存在本机应用目录'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           FutureBuilder<List<AttachmentEntry>>(
             future: repository.forEntity(entityType, entityId),
@@ -157,7 +159,8 @@ class AttachmentPanel extends ConsumerWidget {
   Future<void> _pick(BuildContext context, WidgetRef ref,
       AttachmentRepository repository) async {
     final result = await FilePicker.platform.pickFiles();
-    final path = result?.files.single.path;
+    final path =
+        result != null && result.files.isNotEmpty ? result.files.first.path : null;
     if (path == null) return;
     try {
       final attachment =

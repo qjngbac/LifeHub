@@ -259,12 +259,12 @@ class MainActivity : FlutterActivity() {
     private fun openAttachment(path: String?): String {
         if (path.isNullOrBlank()) return "missing"
         val file = File(path)
-        if (!file.exists()) return "missing"
-        val uri = FileProvider.getUriForFile(
-            this,
-            "$packageName.fileprovider",
-            file,
-        )
+        if (!file.isFile) return "missing"
+        val uri = try {
+            FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        } catch (_: IllegalArgumentException) {
+            return "failed"
+        }
         val extension = file.extension.lowercase()
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "application/octet-stream"

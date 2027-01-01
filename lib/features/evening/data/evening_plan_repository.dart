@@ -41,12 +41,21 @@ class EveningPlanRepository {
     final start = day.millisecondsSinceEpoch;
     final end = day.add(const Duration(days: 1)).millisecondsSinceEpoch;
     final dateKey = DateKeys.toLocalDateKey(day);
+    final now = DateTime.now();
+    final tomorrowStart = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 1));
+    // 选“今天”时统计昨日及之前已逾期；选“明天”或“后天”时最多统计到今天结束，
+    // 避免把“明天尚未到期的任务”误判为今日未完待办。
+    final overdueCutoff = day.isAfter(tomorrowStart) ? tomorrowStart : day;
     final overdueTasks = await (_database.select(_database.tasks)
           ..where((row) =>
               row.deletedAt.isNull() &
               row.status.isIn(TaskStatus.actionable) &
               row.dueAt.isNotNull() &
-              row.dueAt.isSmallerThanValue(start))
+              row.dueAt.isSmallerThanValue(overdueCutoff.millisecondsSinceEpoch))
           ..orderBy([(row) => OrderingTerm(expression: row.dueAt)]))
         .get();
     final tasks = await (_database.select(_database.tasks)

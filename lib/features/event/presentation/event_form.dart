@@ -4,6 +4,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/event/data/event_repository.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/shared/ui/narrow_safe_date_picker.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<EventDraft?> showEventForm(
@@ -81,7 +82,7 @@ Future<EventDraft?> showEventForm(
       builder: (context, setDialogState) {
         Future<void> pickDate(bool start) async {
           final selected = start ? startDate : endDate;
-          final picked = await showDatePicker(
+          final picked = await showNarrowSafeDatePicker(
             context: context,
             initialDate: selected,
             firstDate: DateTime(selected.year < 2020 ? selected.year : 2020),

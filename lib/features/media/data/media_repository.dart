@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
+import 'package:lifehub/features/media/application/media_cover_storage.dart';
 import 'package:lifehub/features/media/domain/media_models.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
@@ -72,6 +74,11 @@ class MediaLocalSearchResult {
     required this.isSeries,
     required this.category,
     this.subtitle,
+    this.watchStatus,
+    this.progressText,
+    this.seriesTitle,
+    this.coverPath,
+    this.rating,
   });
 
   final String id;
@@ -79,6 +86,36 @@ class MediaLocalSearchResult {
   final bool isSeries;
   final MediaCategory category;
   final String? subtitle;
+  final MediaWatchStatus? watchStatus;
+  final String? progressText;
+  final String? seriesTitle;
+  final String? coverPath;
+  final double? rating;
+}
+
+class MediaContinueItem {
+  const MediaContinueItem({
+    required this.title,
+    required this.entry,
+    required this.activityAt,
+    this.seriesId,
+    this.coverPath,
+    this.totalEntries = 1,
+    this.completedEntries = 0,
+  });
+
+  /// 系列名；独立作品时为作品名。
+  final String title;
+
+  /// 当前最值得继续/开始的作品条目。
+  final MediaEntry entry;
+  final String? seriesId;
+  final String? coverPath;
+  final int activityAt;
+  final int totalEntries;
+  final int completedEntries;
+
+  bool get isSeries => seriesId != null;
 }
 
 class MediaSeriesSummary {
@@ -87,12 +124,152 @@ class MediaSeriesSummary {
     required this.completedEntries,
     required this.current,
     required this.next,
+    this.seasonCount = 0,
+    this.completedSeasons = 0,
+    this.movieCount = 0,
+    this.completedMovies = 0,
+    this.specialCount = 0,
+    this.completedSpecials = 0,
+    this.totalEpisodes = 0,
+    this.completedEpisodes = 0,
+    this.unknownEpisodeTotals = 0,
   });
+
+  factory MediaSeriesSummary.fromEntries(List<MediaEntry> entries) {
+    var seasons = 0;
+    var completedSeasons = 0;
+    var movies = 0;
+    var completedMovies = 0;
+    var specials = 0;
+    var completedSpecials = 0;
+    var totalEpisodes = 0;
+    var completedEpisodes = 0;
+    var unknownEpisodeTotals = 0;
+    var completedEntries = 0;
+
+    for (final entry in entries) {
+      final type = MediaEntryType.fromDb(entry.entryType);
+      final completed = entry.watchStatus == MediaWatchStatus.completed.dbValue;
+      if (completed) completedEntries++;
+      if (type == MediaEntryType.season) {
+        seasons++;
+        if (completed) completedSeasons++;
+      } else if (type == MediaEntryType.movie ||
+          type == MediaEntryType.documentary) {
+        movies++;
+        if (completed) completedMovies++;
+      } else {
+        specials++;
+        if (completed) completedSpecials++;
+      }
+
+      if (type.usesEpisodeProgress) {
+        final total = entry.totalEpisodes;
+        if (total != null && total > 0) {
+          totalEpisodes += total;
+          completedEpisodes += entry.completedEpisodes.clamp(0, total);
+        } else {
+          unknownEpisodeTotals++;
+          final watched = entry.completedEpisodes < 0
+              ? 0
+              : entry.completedEpisodes;
+          totalEpisodes += watched;
+          completedEpisodes += watched;
+        }
+      }
+    }
+
+    final current = _pickSeriesCurrent(entries);
+    return MediaSeriesSummary(
+      totalEntries: entries.length,
+      completedEntries: completedEntries,
+      current: current,
+      next: current == null ? null : _pickNextUnfinished(entries, current.id),
+      seasonCount: seasons,
+      completedSeasons: completedSeasons,
+      movieCount: movies,
+      completedMovies: completedMovies,
+      specialCount: specials,
+      completedSpecials: completedSpecials,
+      totalEpisodes: totalEpisodes,
+      completedEpisodes: completedEpisodes,
+      unknownEpisodeTotals: unknownEpisodeTotals,
+    );
+  }
 
   final int totalEntries;
   final int completedEntries;
   final MediaEntry? current;
   final MediaEntry? next;
+  final int seasonCount;
+  final int completedSeasons;
+  final int movieCount;
+  final int completedMovies;
+  final int specialCount;
+  final int completedSpecials;
+  final int totalEpisodes;
+  final int completedEpisodes;
+  final int unknownEpisodeTotals;
+
+  bool get hasEpisodeProgress => totalEpisodes > 0;
+  bool get allCompleted => totalEntries > 0 && completedEntries == totalEntries;
+
+  int get remainingEntries => totalEntries - completedEntries;
+}
+
+MediaEntry? _pickSeriesCurrent(List<MediaEntry> ordered) {
+  final unfinished = ordered
+      .where(
+        (entry) =>
+            entry.watchStatus != MediaWatchStatus.completed.dbValue &&
+            entry.watchStatus != MediaWatchStatus.dropped.dbValue,
+      )
+      .toList();
+  if (unfinished.isEmpty) return null;
+  final active =
+      unfinished
+          .where(
+            (entry) =>
+                entry.watchStatus == MediaWatchStatus.watching.dbValue ||
+                entry.watchStatus == MediaWatchStatus.paused.dbValue,
+          )
+          .toList()
+        ..sort((a, b) => _entryActivityAt(b).compareTo(_entryActivityAt(a)));
+  if (active.isNotEmpty) return active.first;
+  return unfinished.first;
+}
+
+MediaEntry? _pickNextUnfinished(List<MediaEntry> ordered, String currentId) {
+  final index = ordered.indexWhere((entry) => entry.id == currentId);
+  if (index < 0) return null;
+  for (final entry in ordered.skip(index + 1)) {
+    if (entry.watchStatus != MediaWatchStatus.completed.dbValue) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+int _entryActivityAt(MediaEntry entry) =>
+    entry.lastWatchedAt ?? entry.updatedAt;
+
+MediaEntry? _pickSeriesContinueEntry(List<MediaEntry> ordered) {
+  if (ordered.isEmpty) return null;
+  final allCompleted = ordered.every(
+    (entry) => entry.watchStatus == MediaWatchStatus.completed.dbValue,
+  );
+  if (allCompleted) return null;
+  final hasStarted = ordered.any(
+    (entry) =>
+        entry.watchStatus == MediaWatchStatus.watching.dbValue ||
+        entry.watchStatus == MediaWatchStatus.paused.dbValue ||
+        entry.watchStatus == MediaWatchStatus.completed.dbValue ||
+        entry.completedEpisodes > 0 ||
+        entry.playbackPositionSeconds > 0 ||
+        entry.lastWatchedAt != null,
+  );
+  if (!hasStarted) return null;
+  return _pickSeriesCurrent(ordered);
 }
 
 class MediaRepository {
@@ -175,7 +352,7 @@ class MediaRepository {
 
   Future<List<MediaEntry>> createEntries(List<MediaEntryDraft> drafts) async {
     if (drafts.isEmpty) {
-      throw ArgumentError(tr('至少添加一季影视作品。'));
+      throw ArgumentError(tr('至少添加一个作品。'));
     }
     for (final draft in drafts) {
       await _validateEntry(draft);
@@ -191,7 +368,14 @@ class MediaRepository {
 
   Future<MediaEntry> _insertEntry(MediaEntryDraft draft) async {
     final progress = _normalizeProgress(draft);
+    final usesEpisodes = draft.entryType.usesEpisodeProgress;
     final sortKey = draft.sortKey ?? await _nextSortKey(draft.seriesId);
+    final seasonNumber = draft.entryType == MediaEntryType.season
+        ? draft.seasonNumber ??
+              (draft.seriesId == null
+                  ? null
+                  : await nextSeasonNumber(draft.seriesId))
+        : null;
     final watchedAt =
         draft.lastWatchedAt ??
         (progress.status == MediaWatchStatus.completed ? DateTime.now() : null);
@@ -205,15 +389,19 @@ class MediaRepository {
             title: draft.title.trim(),
             subtitle: Value(_optional(draft.subtitle)),
             sortKey: Value(sortKey),
-            seasonNumber: Value(draft.seasonNumber),
+            seasonNumber: Value(seasonNumber),
             releaseYear: Value(draft.releaseYear),
             coverPath: Value(_optional(draft.coverPath)),
             description: Value(_optional(draft.description)),
             watchStatus: Value(progress.status.dbValue),
-            totalEpisodes: Value(draft.totalEpisodes),
-            completedEpisodes: Value(progress.completedEpisodes),
-            durationSeconds: Value(draft.durationSeconds),
-            playbackPositionSeconds: Value(progress.playbackPositionSeconds),
+            totalEpisodes: Value(usesEpisodes ? draft.totalEpisodes : null),
+            completedEpisodes: Value(
+              usesEpisodes ? progress.completedEpisodes : 0,
+            ),
+            durationSeconds: Value(usesEpisodes ? null : draft.durationSeconds),
+            playbackPositionSeconds: Value(
+              usesEpisodes ? 0 : progress.playbackPositionSeconds,
+            ),
             lastWatchedAt: Value(watchedAt?.millisecondsSinceEpoch),
             completedAt: Value(
               progress.status == MediaWatchStatus.completed
@@ -230,6 +418,14 @@ class MediaRepository {
     await _validateEntry(draft);
     final existing = await _requireEntry(id);
     final progress = _normalizeProgress(draft);
+    final usesEpisodes = draft.entryType.usesEpisodeProgress;
+    final seasonNumber = draft.entryType == MediaEntryType.season
+        ? draft.seasonNumber ??
+              existing.seasonNumber ??
+              (draft.seriesId == null
+                  ? null
+                  : await nextSeasonNumber(draft.seriesId))
+        : null;
     final completedAt = progress.status == MediaWatchStatus.completed
         ? existing.completedAt ?? _now()
         : null;
@@ -246,15 +442,17 @@ class MediaRepository {
         title: Value(draft.title.trim()),
         subtitle: Value(_optional(draft.subtitle)),
         sortKey: Value(draft.sortKey ?? existing.sortKey),
-        seasonNumber: Value(draft.seasonNumber),
+        seasonNumber: Value(seasonNumber),
         releaseYear: Value(draft.releaseYear),
         coverPath: Value(_optional(draft.coverPath)),
         description: Value(_optional(draft.description)),
         watchStatus: Value(progress.status.dbValue),
-        totalEpisodes: Value(draft.totalEpisodes),
-        completedEpisodes: Value(progress.completedEpisodes),
-        durationSeconds: Value(draft.durationSeconds),
-        playbackPositionSeconds: Value(progress.playbackPositionSeconds),
+        totalEpisodes: Value(usesEpisodes ? draft.totalEpisodes : null),
+        completedEpisodes: Value(usesEpisodes ? progress.completedEpisodes : 0),
+        durationSeconds: Value(usesEpisodes ? null : draft.durationSeconds),
+        playbackPositionSeconds: Value(
+          usesEpisodes ? 0 : progress.playbackPositionSeconds,
+        ),
         lastWatchedAt: Value(watchedAt),
         completedAt: Value(completedAt),
         rating: Value(draft.rating),
@@ -314,6 +512,77 @@ class MediaRepository {
     return query.get();
   }
 
+  /// 系列级“继续观看”：一个系列只返回一条，优先最近观看的未完成条目。
+  ///
+  /// 如果某一季刚看完而下一季仍是“想看”，系列仍会留在继续观看中；
+  /// 全部看完或从未开始（全是“想看”）的系列不会出现。
+  Future<List<MediaContinueItem>> continueWatchingSeries({int? limit}) async {
+    final series = await listSeries();
+    final entries = await listEntries();
+    final bySeries = <String, List<MediaEntry>>{};
+    final standalone = <MediaEntry>[];
+    for (final entry in entries) {
+      final seriesId = entry.seriesId;
+      if (seriesId == null) {
+        standalone.add(entry);
+      } else {
+        (bySeries[seriesId] ??= <MediaEntry>[]).add(entry);
+      }
+    }
+
+    final items = <MediaContinueItem>[];
+    for (final item in series) {
+      final group = bySeries[item.id];
+      if (group == null || group.isEmpty) continue;
+      final current = _pickSeriesContinueEntry(group);
+      if (current == null) continue;
+      var activityAt = 0;
+      for (final entry in group) {
+        final value = _entryActivityAt(entry);
+        if (value > activityAt) activityAt = value;
+      }
+      items.add(
+        MediaContinueItem(
+          title: item.title,
+          entry: current,
+          seriesId: item.id,
+          coverPath: current.coverPath ?? item.coverPath,
+          activityAt: activityAt,
+          totalEntries: group.length,
+          completedEntries: group
+              .where(
+                (entry) =>
+                    entry.watchStatus == MediaWatchStatus.completed.dbValue,
+              )
+              .length,
+        ),
+      );
+    }
+    for (final entry in standalone) {
+      if (entry.watchStatus != MediaWatchStatus.watching.dbValue) continue;
+      items.add(
+        MediaContinueItem(
+          title: entry.title,
+          entry: entry,
+          coverPath: entry.coverPath,
+          activityAt: _entryActivityAt(entry),
+          totalEntries: 1,
+          completedEntries:
+              entry.watchStatus == MediaWatchStatus.completed.dbValue ? 1 : 0,
+        ),
+      );
+    }
+    items.sort((a, b) {
+      final byActivity = b.activityAt.compareTo(a.activityAt);
+      if (byActivity != 0) return byActivity;
+      return a.entry.sortKey.compareTo(b.entry.sortKey);
+    });
+    if (limit != null && items.length > limit) {
+      return items.take(limit).toList();
+    }
+    return items;
+  }
+
   Future<List<MediaLocalSearchResult>> search(String query) async {
     final term = query.trim();
     if (term.isEmpty) return const [];
@@ -342,27 +611,106 @@ class MediaRepository {
               )
               ..limit(100))
             .get();
+    final allSeries = await listSeries();
+    final seriesById = {for (final item in allSeries) item.id: item};
+    final seriesIds = series.map((item) => item.id).toSet();
+    final entriesBySeries = <String, List<MediaEntry>>{};
+    if (seriesIds.isNotEmpty) {
+      final matchedSeriesEntries =
+          await (_database.select(_database.mediaEntries)
+                ..where(
+                  (row) => row.deletedAt.isNull() & row.seriesId.isIn(seriesIds),
+                ))
+              .get();
+      for (final item in matchedSeriesEntries) {
+        final sid = item.seriesId;
+        if (sid != null) {
+          (entriesBySeries[sid] ??= <MediaEntry>[]).add(item);
+        }
+      }
+    }
     return [
-      ...series.map(
-        (item) => MediaLocalSearchResult(
+      ...series.map((item) {
+        final group = entriesBySeries[item.id] ?? const <MediaEntry>[];
+        final summary = MediaSeriesSummary.fromEntries(group);
+        final progressText = group.isEmpty
+            ? tr('暂无作品')
+            : summary.hasEpisodeProgress
+            ? tr('已看 {0}/{1} 集', [summary.completedEpisodes, summary.totalEpisodes])
+            : tr('{0}/{1} 部完成', [summary.completedEntries, summary.totalEntries]);
+        return MediaLocalSearchResult(
           id: item.id,
           title: item.title,
           isSeries: true,
           category: MediaCategory.fromDb(item.category),
-          subtitle: tr('系列'),
-        ),
-      ),
-      ...entries.map(
-        (item) => MediaLocalSearchResult(
+          subtitle: tr('系列 · 共 {0} 项', [group.length]),
+          progressText: progressText,
+          coverPath: item.coverPath,
+          rating: item.rating,
+        );
+      }),
+      ...entries.map((item) {
+        final parent = item.seriesId == null ? null : seriesById[item.seriesId!];
+        final status = MediaWatchStatus.fromDb(item.watchStatus);
+        return MediaLocalSearchResult(
           id: item.id,
           title: item.title,
           isSeries: false,
           category: MediaCategory.fromDb(item.category),
           subtitle: item.subtitle,
-        ),
-      ),
+          watchStatus: status,
+          progressText: _searchEntryProgress(item),
+          seriesTitle: parent?.title,
+          coverPath: item.coverPath ?? parent?.coverPath,
+          rating: item.rating,
+        );
+      }),
     ];
   }
+
+  static String _searchEntryProgress(MediaEntry entry) {
+    if (MediaEntryType.fromDb(entry.entryType).usesEpisodeProgress) {
+      return entry.totalEpisodes == null
+          ? tr('已看 {0} 集', [entry.completedEpisodes])
+          : tr('{0}/{1} 集', [entry.completedEpisodes, entry.totalEpisodes]);
+    }
+    final posMinutes = entry.playbackPositionSeconds ~/ 60;
+    final durMinutes = entry.durationSeconds == null
+        ? null
+        : entry.durationSeconds! ~/ 60;
+    if (durMinutes == null) return tr('已看 {0} 分钟', [posMinutes]);
+    return tr('{0} / {1} 分钟', [posMinutes, durMinutes]);
+  }
+
+  Future<MediaEntry> stepEpisodeProgress(
+    String id, {
+    int delta = 1,
+    DateTime? now,
+  }) =>
+      _database.transaction(() async {
+        final entry = await _requireEntry(id);
+        final update = MediaProgressRules.updateEpisodes(
+          current: entry.completedEpisodes,
+          delta: delta,
+          total: entry.totalEpisodes,
+          status: MediaWatchStatus.fromDb(entry.watchStatus),
+          now: now ?? DateTime.now(),
+        );
+        await (_database.update(
+          _database.mediaEntries,
+        )..where((row) => row.id.equals(id) & row.deletedAt.isNull())).write(
+          MediaEntriesCompanion(
+            completedEpisodes: Value(update.value),
+            watchStatus: Value(update.status.dbValue),
+            lastWatchedAt: delta > 0
+                ? Value(update.lastWatchedAt.millisecondsSinceEpoch)
+                : const Value.absent(),
+            completedAt: Value(update.completedAt?.millisecondsSinceEpoch),
+            updatedAt: Value(_now()),
+          ),
+        );
+        return _requireEntry(id);
+      });
 
   Future<MediaEntry> updateEpisodeProgress(
     String id,
@@ -506,38 +854,51 @@ class MediaRepository {
 
   Future<MediaSeriesSummary> seriesSummary(String seriesId) async {
     final entries = await listEntries(seriesId: seriesId);
-    final completed = entries
-        .where(
-          (entry) => entry.watchStatus == MediaWatchStatus.completed.dbValue,
-        )
-        .length;
-    MediaEntry? current;
-    for (final entry in entries) {
-      if (entry.watchStatus == MediaWatchStatus.watching.dbValue) {
-        current = entry;
-        break;
-      }
-    }
-    if (current == null) {
-      for (final entry in entries) {
-        if (entry.watchStatus != MediaWatchStatus.completed.dbValue) {
-          current = entry;
-          break;
-        }
-      }
-    }
-    final next = current == null ? null : await nextEntry(current.id);
-    return MediaSeriesSummary(
-      totalEntries: entries.length,
-      completedEntries: completed,
-      current: current,
-      next: next,
-    );
+    return MediaSeriesSummary.fromEntries(entries);
   }
 
-  Future<void> deleteSeries(String id, {bool deleteEntries = false}) async {
+  /// 同系列下一季自动编号；旧数据没有 seasonNumber 时按已有季数量顺延。
+  Future<int> nextSeasonNumber(String? seriesId) async {
+    if (seriesId == null) return 1;
+    final entries = await listEntries(seriesId: seriesId);
+    var seasonCount = 0;
+    var highest = 0;
+    for (final entry in entries) {
+      if (entry.entryType != MediaEntryType.season.dbValue) continue;
+      seasonCount++;
+      final value = entry.seasonNumber;
+      if (value != null && value > highest) highest = value;
+    }
+    final base = highest > seasonCount ? highest : seasonCount;
+    return base + 1;
+  }
+
+  Future<void> deleteSeries(
+    String id, {
+    bool deleteEntries = false,
+    Directory? coverStorageRoot,
+  }) async {
     final now = _now();
+    final coversToDelete = <String>[];
     await _database.transaction(() async {
+      final candidateCovers = <String>{};
+      final seriesRow = await (_database.select(_database.mediaSeries)
+            ..where((row) => row.id.equals(id)))
+          .getSingleOrNull();
+      if (seriesRow?.coverPath case final path? when path.trim().isNotEmpty) {
+        candidateCovers.add(path);
+      }
+      if (deleteEntries) {
+        final entries = await (_database.select(_database.mediaEntries)
+              ..where((row) => row.seriesId.equals(id) & row.deletedAt.isNull()))
+            .get();
+        for (final entry in entries) {
+          if (entry.coverPath case final path? when path.trim().isNotEmpty) {
+            candidateCovers.add(path);
+          }
+        }
+      }
+
       await (_database.update(
         _database.mediaSeries,
       )..where((row) => row.id.equals(id))).write(
@@ -554,7 +915,37 @@ class MediaRepository {
               updatedAt: Value(now),
             ),
           );
+
+      for (final path in candidateCovers) {
+        final usedBySeries = await (_database.select(_database.mediaSeries)
+              ..where(
+                (row) => row.deletedAt.isNull() & row.coverPath.equals(path),
+              )
+              ..limit(1))
+            .get();
+        if (usedBySeries.isNotEmpty) continue;
+        final usedByEntry = await (_database.select(_database.mediaEntries)
+              ..where(
+                (row) => row.deletedAt.isNull() & row.coverPath.equals(path),
+              )
+              ..limit(1))
+            .get();
+        if (usedByEntry.isEmpty) {
+          coversToDelete.add(path);
+        }
+      }
     });
+
+    for (final path in coversToDelete) {
+      try {
+        await MediaCoverStorage.deleteIfManaged(
+          path,
+          storageRoot: coverStorageRoot,
+        );
+      } catch (_) {
+        // Ignore best-effort cover cleanup failures after DB commit.
+      }
+    }
   }
 
   Future<void> deleteEntry(String id) async {
@@ -601,7 +992,17 @@ class MediaRepository {
     if (draft.title.trim().isEmpty) {
       throw ArgumentError.value(draft.title, 'title');
     }
+    if (draft.category == MediaCategory.movie &&
+        draft.entryType != MediaEntryType.movie &&
+        draft.entryType != MediaEntryType.documentary) {
+      throw ArgumentError.value(draft.entryType, 'entryType', tr('电影分类只支持电影或纪录片。'));
+    }
     _validateRating(draft.rating);
+    if (draft.entryType == MediaEntryType.season &&
+        draft.seasonNumber != null &&
+        draft.seasonNumber! < 1) {
+      throw RangeError(tr('季序号必须大于等于 1。'));
+    }
     if (draft.totalEpisodes != null && draft.totalEpisodes! < 0 ||
         draft.completedEpisodes < 0 ||
         draft.totalEpisodes != null &&

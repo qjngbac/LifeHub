@@ -117,6 +117,18 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 future: _loadAllTags(repository, notes),
                 builder: (context, tagSnapshot) {
                   final tags = tagSnapshot.data ?? [];
+                  final filterInvalid =
+                      noteSnapshot.connectionState == ConnectionState.done &&
+                      tagSnapshot.connectionState == ConnectionState.done &&
+                      ((_selectedFilter == 'PINNED' && !hasPinned) ||
+                          (isTag && !tags.any((t) => t.name == _selectedFilter)));
+                  if (filterInvalid) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && _selectedFilter != 'ALL') {
+                        setState(() => _selectedFilter = 'ALL');
+                      }
+                    });
+                  }
 
                   return SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -469,40 +481,55 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
               const SizedBox(height: 8),
 
-              // 底部时间与标签
+              // 底部时间与标签（安全截断与自动换行，杜绝长标签/大字号横向溢出）
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
                     _formatRelativeTime(note.updatedAt),
+                    maxLines: 1,
+                    softWrap: false,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.outline.withValues(alpha: 0.85),
                       fontSize: 11,
                     ),
                   ),
-                  if (note.sensitive) ...[
-                    const SizedBox(width: 6),
-                    Icon(Icons.lock, size: 12, color: theme.colorScheme.outline),
-                  ],
-                  const Spacer(),
-                  for (final tag in (masked ? const <TagEntry>[] : tags).take(3)) ...[
-                    Container(
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.secondaryContainer
-                            .withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '#${tag.name}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10,
-                          color: theme.colorScheme.onSecondaryContainer,
-                        ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final tag in (masked ? const <TagEntry>[] : tags)
+                              .take(3))
+                            Container(
+                              constraints: const BoxConstraints(maxWidth: 96),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.secondaryContainer
+                                    .withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '#${tag.name}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 10,
+                                  color: theme.colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ],
@@ -547,7 +574,35 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 title: Text(tr('复制便签全文')),
                 onTap: () {
                   Navigator.pop(ctx);
-                  final full = [note.title, if (note.content != null) note.content!].join('\n\n');
+                  final rawTitle = note.title.trim();
+                  final rawContent = note.content?.trim() ?? '';
+                  final cleanContent = stripMarkdownDecorators(rawContent);
+                  final firstLine = rawContent.isEmpty
+                      ? ''
+                      : rawContent
+                            .split('\n')
+                            .first
+                            .trim()
+                            .replaceFirst(
+                              RegExp(r'^(#+\s*|[-*•]\s*|\[[\sxX]\]\s*)'),
+                              '',
+                            )
+                            .trim();
+                  final autoTitle = firstLine.length > 50
+                      ? '${firstLine.substring(0, 50)}...'
+                      : firstLine;
+                  final isAutoTitle =
+                      rawTitle.isEmpty ||
+                      rawTitle == '无标题便签' ||
+                      rawTitle == firstLine ||
+                      (firstLine.length > 50 && rawTitle == autoTitle);
+                  final cleanTitle = isAutoTitle
+                      ? ''
+                      : stripMarkdownDecorators(rawTitle);
+                  final full = [
+                    if (cleanTitle.isNotEmpty) cleanTitle,
+                    if (cleanContent.isNotEmpty) cleanContent,
+                  ].join('\n\n');
                   Clipboard.setData(ClipboardData(text: full));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(tr('已复制便签全文到剪贴板'))),

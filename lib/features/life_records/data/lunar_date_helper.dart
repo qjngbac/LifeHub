@@ -187,21 +187,25 @@ class LunarDateHelper {
       );
     }
 
-    var candidate = lunarToSolar(
-      year: today.year,
-      month: month,
-      day: day,
-      isLeapMonth: isLeapMonth,
-    );
-    if (candidate.isBefore(today)) {
-      candidate = lunarToSolar(
-        year: today.year + 1,
+    // 公历 1–2 月仍可能处于上一农历年的腊月，需从 today.year - 1 起试算，
+    // 避免把跨年腊月纪念日直接跳到下一年。
+    for (var lunarYear = today.year - 1; lunarYear <= today.year + 2; lunarYear++) {
+      final candidate = lunarToSolar(
+        year: lunarYear,
         month: month,
         day: day,
         isLeapMonth: isLeapMonth,
       );
+      if (!candidate.isBefore(today)) {
+        return candidate;
+      }
     }
-    return candidate;
+    return lunarToSolar(
+      year: today.year + 1,
+      month: month,
+      day: day,
+      isLeapMonth: isLeapMonth,
+    );
   }
 
   /// 获取公历日期对应的农历简述（如“农历八月廿八”或“农历八月十五 · 中秋节”）

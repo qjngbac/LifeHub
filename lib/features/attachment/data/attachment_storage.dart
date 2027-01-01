@@ -40,8 +40,29 @@ abstract final class AttachmentStorage {
           !await source.exists()) {
         continue;
       }
-      final target = File(p.join(targetRoot.path, p.basename(source.path)));
-      if (!await target.exists()) await source.copy(target.path);
+      final baseName = p.basename(source.path);
+      var target = File(p.join(targetRoot.path, baseName));
+      if (await target.exists() &&
+          !p.equals(source.absolute.path, target.absolute.path)) {
+        var attempt = 0;
+        do {
+          final prefix = attempt == 0
+              ? attachment.id
+              : '${attachment.id}_$attempt';
+          target = File(p.join(targetRoot.path, '${prefix}_$baseName'));
+          attempt++;
+        } while (await target.exists());
+      }
+      if (!p.equals(source.absolute.path, target.absolute.path)) {
+        final expectedBytes = await source.length();
+        await source.copy(target.path);
+        if (!await target.exists() || await target.length() != expectedBytes) {
+          throw FileSystemException(
+            'Attachment copy verification failed',
+            target.path,
+          );
+        }
+      }
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
       await (database.update(database.attachments)
             ..where((row) => row.id.equals(attachment.id)))
