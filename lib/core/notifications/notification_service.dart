@@ -25,6 +25,7 @@ import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 @pragma('vm:entry-point')
 void notificationTapBackground(NotificationResponse response) async {
@@ -128,13 +129,13 @@ class NotificationService implements ReminderNotificationBridge {
     await initialize();
     await _plugin.show(
       id: _focusNotificationId,
-      title: paused ? '专注已暂停' : 'LifeHub 专注中',
-      body: '计划 $plannedMinutes 分钟 · 点击返回应用',
-      notificationDetails: const NotificationDetails(
+      title: paused ? tr('专注已暂停') : tr('LifeHub 专注中'),
+      body: tr('计划 {0} 分钟 · 点击返回应用', [plannedMinutes]),
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'lifehub_focus',
-          '专注计时',
-          channelDescription: '显示正在进行的专注记录',
+          tr('专注计时'),
+          channelDescription: tr('显示正在进行的专注记录'),
           importance: Importance.low,
           priority: Priority.low,
           ongoing: true,
@@ -160,13 +161,13 @@ class NotificationService implements ReminderNotificationBridge {
     if (!deadline.isAfter(DateTime.now())) return;
     await _scheduleWithPrecision(exactAllowed, (mode) => _plugin.zonedSchedule(
           id: _focusNotificationId,
-          title: '专注完成',
-          body: '已完成 $plannedMinutes 分钟专注，休息一下吧',
+          title: tr('专注完成'),
+          body: tr('已完成 {0} 分钟专注，休息一下吧', [plannedMinutes]),
           scheduledDate: tz.TZDateTime.from(deadline, tz.UTC),
-          notificationDetails: const NotificationDetails(
+          notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
               'lifehub_focus_completion',
-              '专注完成提醒',
+              tr('专注完成提醒'),
               importance: Importance.high,
               priority: Priority.high,
             ),
@@ -180,13 +181,13 @@ class NotificationService implements ReminderNotificationBridge {
     await initialize();
     await _plugin.show(
       id: _focusNotificationId,
-      title: '专注完成',
-      body: '已完成 $plannedMinutes 分钟专注，休息一下吧',
-      notificationDetails: const NotificationDetails(
+      title: tr('专注完成'),
+      body: tr('已完成 {0} 分钟专注，休息一下吧', [plannedMinutes]),
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'lifehub_focus_completion',
-          '专注完成提醒',
-          channelDescription: '专注结束时的完成提醒',
+          tr('专注完成提醒'),
+          channelDescription: tr('专注结束时的完成提醒'),
           importance: Importance.high,
           priority: Priority.high,
         ),
@@ -218,7 +219,7 @@ class NotificationService implements ReminderNotificationBridge {
       type: reminder.entityType,
       entityId: reminder.entityId,
       title: title,
-      body: '稍后提醒',
+      body: tr('稍后提醒'),
       trigger: trigger,
       fixed: reminder.entityType == 'MATCH',
       precise: _requiresExact(reminder) && await _canScheduleExact(),
@@ -259,18 +260,18 @@ class NotificationService implements ReminderNotificationBridge {
       _requiresExact(reminder) && await _canScheduleExact(),
       (mode) => _plugin.zonedSchedule(
         id: reminder.notificationId,
-        title: 'LifeHub 稍后提醒',
-        body: '你刚才选择了稍后 10 分钟',
+        title: tr('LifeHub 稍后提醒'),
+        body: tr('你刚才选择了稍后 10 分钟'),
         scheduledDate: tz.TZDateTime.from(trigger, tz.local),
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'lifehub_reminders',
-            'LifeHub 提醒',
-            channelDescription: '任务、日程与课程提醒',
+            tr('LifeHub 提醒'),
+            channelDescription: tr('任务、日程与课程提醒'),
             importance: Importance.high,
             priority: Priority.high,
             actions: [
-              AndroidNotificationAction('SNOOZE_10', '再稍后 10 分钟'),
+              AndroidNotificationAction('SNOOZE_10', tr('再稍后 10 分钟')),
             ],
           ),
         ),
@@ -311,7 +312,7 @@ class NotificationService implements ReminderNotificationBridge {
           'TASK',
           task.id,
           task.title,
-          '任务到期',
+          tr('任务到期'),
           due,
           previousByNotificationId,
           inheritDisabledByKey: true,
@@ -335,7 +336,7 @@ class NotificationService implements ReminderNotificationBridge {
           'EVENT',
           occurrence.event.id,
           occurrence.event.title,
-          trigger == rawTrigger ? '10 分钟后开始' : '日程即将开始',
+          trigger == rawTrigger ? tr('10 分钟后开始') : tr('日程即将开始'),
           trigger,
           previousByNotificationId,
           inheritDisabledByKey: occurrence.event.repeatRule == null,
@@ -354,7 +355,7 @@ class NotificationService implements ReminderNotificationBridge {
             'EVENT',
             occurrence.event.id,
             occurrence.event.title,
-            '现在应出发',
+            tr('现在应出发'),
             departure,
             previousByNotificationId,
             kind: 'DEPARTURE',
@@ -374,7 +375,7 @@ class NotificationService implements ReminderNotificationBridge {
           'COURSE',
           course.courseId,
           course.title,
-          '$reminderMinutes 分钟后上课',
+          tr('{0} 分钟后上课', [reminderMinutes]),
           trigger,
           previousByNotificationId,
         );
@@ -423,7 +424,7 @@ class NotificationService implements ReminderNotificationBridge {
             'HABIT',
             habit.id,
             habit.name,
-            '该完成今天的习惯了',
+            tr('该完成今天的习惯了'),
             trigger,
             previousByNotificationId,
           );
@@ -484,7 +485,7 @@ class NotificationService implements ReminderNotificationBridge {
               'MEDICATION',
               plan.id,
               plan.name,
-              '这是你设置的记录提醒，请按自己的说明或专业医嘱处理',
+              tr('这是你设置的记录提醒，请按自己的说明或专业医嘱处理'),
               trigger,
               previousByNotificationId,
             );
@@ -524,7 +525,7 @@ class NotificationService implements ReminderNotificationBridge {
           'SUBSCRIPTION',
           subscription.id,
           subscription.name,
-          '订阅即将续费，请确认是否继续',
+          tr('订阅即将续费，请确认是否继续'),
           trigger,
           previousByNotificationId,
           kind: 'RENEWAL_$index',
@@ -542,7 +543,7 @@ class NotificationService implements ReminderNotificationBridge {
           'SUBSCRIPTION',
           subscription.id,
           subscription.name,
-          '订阅即将续费，请确认是否继续',
+          tr('订阅即将续费，请确认是否继续'),
           now.add(const Duration(minutes: 1)),
           previousByNotificationId,
           kind: 'RENEWAL_FALLBACK',
@@ -574,7 +575,7 @@ class NotificationService implements ReminderNotificationBridge {
         'HOUSEHOLD',
         item.id,
         item.name,
-        '消耗品将在 7 天内到期',
+        tr('消耗品将在 7 天内到期'),
         trigger,
         previousByNotificationId,
         kind: 'EXPIRY',
@@ -608,7 +609,7 @@ class NotificationService implements ReminderNotificationBridge {
         'CREDENTIAL',
         credential.id,
         credential.name,
-        '证件将在 ${credential.reminderDays} 天后到期',
+        tr('证件将在 {0} 天后到期', [credential.reminderDays]),
         trigger,
         previousByNotificationId,
         kind: 'EXPIRY',
@@ -636,7 +637,7 @@ class NotificationService implements ReminderNotificationBridge {
         'MAINTENANCE',
         plan.id,
         plan.title,
-        '家庭物品维护即将到期',
+        tr('家庭物品维护即将到期'),
         trigger,
         previousByNotificationId,
         kind: 'DUE',
@@ -713,9 +714,9 @@ class NotificationService implements ReminderNotificationBridge {
       }
       final title = '${match.sportType} · ${match.competition}：'
           '${match.participantA} vs ${match.participantB}';
-      final body = '${localStart.month}月${localStart.day}日 '
+      final body = tr('{0}月{1}日 ', [localStart.month, localStart.day]) +
           '${localStart.hour.toString().padLeft(2, '0')}:'
-          '${localStart.minute.toString().padLeft(2, '0')} 开赛';
+          + tr('{0} 开赛', [localStart.minute.toString().padLeft(2, '0')]);
       for (final trigger in MatchRules.computeReminderTriggers(start, now)) {
         await _schedule(
           replacements,
@@ -754,7 +755,7 @@ class NotificationService implements ReminderNotificationBridge {
         continue;
       }
       replacements.add(_ReminderPlan(
-          _existingReminderCompanion(reminder), 'LifeHub 稍后提醒', '你稍后的提醒已保留'));
+          _existingReminderCompanion(reminder), tr('LifeHub 稍后提醒'), tr('你稍后的提醒已保留')));
     }
     final removedIds = await _commitPlans(database, previous, replacements);
     final plannedIds = replacements.map((plan) => plan.row.notificationId.value).toSet();
@@ -818,7 +819,7 @@ class NotificationService implements ReminderNotificationBridge {
               await _entityStillExists(
                   database, current.entityType, current.entityId)) {
             plans.add(_ReminderPlan(_existingReminderCompanion(current),
-                'LifeHub 提醒', '打开 LifeHub 查看详情',
+                tr('LifeHub 提醒'), tr('打开 LifeHub 查看详情'),
                 fixed: current.entityType == 'MATCH'));
             plannedIds.add(current.notificationId);
           }
@@ -851,8 +852,8 @@ class NotificationService implements ReminderNotificationBridge {
             id: id,
             type: current.entityType,
             entityId: current.entityId,
-            title: plan?.title ?? 'LifeHub 提醒',
-            body: plan?.body ?? '打开 LifeHub 查看详情',
+            title: plan?.title ?? tr('LifeHub 提醒'),
+            body: plan?.body ?? tr('打开 LifeHub 查看详情'),
             trigger: DateTime.fromMillisecondsSinceEpoch(current.triggerAt,
                 isUtc: true),
             fixed: plan?.fixed ?? current.entityType == 'MATCH',
@@ -1144,33 +1145,33 @@ class NotificationService implements ReminderNotificationBridge {
     bool precise = false,
   }) async {
     final primaryActions = switch (type) {
-      'TASK' => const [
-          AndroidNotificationAction('TASK_DONE', '完成'),
+      'TASK' => [
+          AndroidNotificationAction('TASK_DONE', tr('完成')),
         ],
-      'HABIT' => const [
-          AndroidNotificationAction('HABIT_DONE', '打卡'),
+      'HABIT' => [
+          AndroidNotificationAction('HABIT_DONE', tr('打卡')),
         ],
       _ => const <AndroidNotificationAction>[],
     };
     await _scheduleWithPrecision(precise, (mode) => _plugin.zonedSchedule(
       id: id,
-      title: _privacyMode ? 'LifeHub 提醒' : title,
-      body: _privacyMode ? '打开 LifeHub 查看详情' : body,
+      title: _privacyMode ? tr('LifeHub 提醒') : title,
+      body: _privacyMode ? tr('打开 LifeHub 查看详情') : body,
       scheduledDate: tz.TZDateTime.from(trigger, tz.local),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'lifehub_reminders',
-          'LifeHub 提醒',
-          channelDescription: '任务、日程与课程提醒',
+          tr('LifeHub 提醒'),
+          channelDescription: tr('任务、日程与课程提醒'),
           importance: Importance.high,
           priority: Priority.high,
           actions: fixed
               ? primaryActions
               : [
                   ...primaryActions,
-                  const AndroidNotificationAction(
+                  AndroidNotificationAction(
                     'SNOOZE_10',
-                    '稍后 10 分钟',
+                    tr('稍后 10 分钟'),
                   ),
                 ],
         ),

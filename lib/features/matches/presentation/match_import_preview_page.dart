@@ -8,6 +8,7 @@ import 'package:lifehub/features/matches/application/match_import_service.dart';
 import 'package:lifehub/features/matches/data/match_repository.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/presentation/match_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MatchImportPreviewPage extends ConsumerStatefulWidget {
   const MatchImportPreviewPage({required this.preview, super.key});
@@ -45,11 +46,11 @@ class _MatchImportPreviewPageState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('导入预览'),
+        title: Text(tr('导入预览')),
         actions: [
           TextButton(
             onPressed: selected == 0 || hasSelectedErrors ? null : _save,
-            child: Text('保存 $selected 条'),
+            child: Text(tr('保存 {0} 条', [selected])),
           ),
         ],
       ),
@@ -95,7 +96,7 @@ class _MatchImportPreviewPageState
               child: Row(
                 children: [
                   Text(
-                    '共识别 ${rows.length} 场 · 已选 $selected 场',
+                    tr('共识别 {0} 场 · 已选 {1} 场', [rows.length, selected]),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -117,7 +118,7 @@ class _MatchImportPreviewPageState
                         ];
                       });
                     },
-                    child: Text(allSelectableSelected ? '取消全选' : '全选可用'),
+                    child: Text(allSelectableSelected ? tr('取消全选') : tr('全选可用')),
                   ),
                 ],
               ),
@@ -130,9 +131,9 @@ class _MatchImportPreviewPageState
               onRemove: () => setState(() => rows.removeAt(index)),
             ),
           if (rows.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(40),
-              child: Center(child: Text('没有识别到可预览的比赛')),
+              child: Center(child: Text(tr('没有识别到可预览的比赛'))),
             ),
         ],
       ),
@@ -226,13 +227,13 @@ class _PreviewCard extends StatelessWidget {
         : '${draft.participantA ?? '待填写'} vs ${draft.participantB ?? '待填写'}';
 
     final metaParts = <String>[
-      draft.sportType ?? '未填写运动',
+      draft.sportType ?? tr('未填写运动'),
       if (draft.competition != null && draft.competition!.trim().isNotEmpty)
         draft.stageOrRound != null && draft.stageOrRound!.trim().isNotEmpty
             ? '${draft.competition} · ${draft.stageOrRound}'
             : draft.competition!
       else
-        '未填写赛事',
+        tr('未填写赛事'),
       if (start != null)
         '${DateFormat('yyyy-MM-dd HH:mm').format(start)} ($timezoneId)'
       else if (draft.matchDate != null)
@@ -240,7 +241,7 @@ class _PreviewCard extends StatelessWidget {
       if (row.issues.isNotEmpty)
         row.issues.map((issue) => issue.message).join(' '),
       if (row.possibleDuplicate)
-        row.selected ? '保存后更新已有比赛' : '可能已存在，默认跳过',
+        row.selected ? tr('保存后更新已有比赛') : tr('可能已存在，默认跳过'),
     ];
 
     return Card(
@@ -278,8 +279,8 @@ class _PreviewCard extends StatelessWidget {
               ),
             ),
             secondary: row.possibleDuplicate
-                ? const Chip(
-                    label: Text('可能已存在', style: TextStyle(fontSize: 11)),
+                ? Chip(
+                    label: Text(tr('可能已存在'), style: TextStyle(fontSize: 11)),
                     visualDensity: VisualDensity.compact,
                   )
                 : isFinished
@@ -296,7 +297,7 @@ class _PreviewCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '已完赛',
+                      tr('已完赛'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -316,12 +317,12 @@ class _PreviewCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 17),
-                  label: const Text('编辑'),
+                  label: Text(tr('编辑')),
                 ),
                 TextButton.icon(
                   onPressed: onRemove,
                   icon: const Icon(Icons.remove_circle_outline, size: 17),
-                  label: const Text('移除'),
+                  label: Text(tr('移除')),
                 ),
               ],
             ),

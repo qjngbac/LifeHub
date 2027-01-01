@@ -6,6 +6,7 @@ import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:lifehub/features/relations/data/relation_repository.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class RelationCenterPage extends ConsumerStatefulWidget {
   const RelationCenterPage({super.key, this.initialEntity});
@@ -65,11 +66,11 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(selected != null ? '实体关联网络' : '统一关联中心'),
+          title: Text(selected != null ? tr('实体关联网络') : tr('统一关联中心')),
           leading: selected != null
               ? IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  tooltip: '返回关联总览',
+                  tooltip: tr('返回关联总览'),
                   onPressed: () => setState(() => selected = null),
                 )
               : null,
@@ -78,7 +79,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
               TextButton.icon(
                 onPressed: () => setState(() => selected = null),
                 icon: const Icon(Icons.clear_all),
-                label: const Text('返回总览'),
+                label: Text(tr('返回总览')),
               ),
           ],
         ),
@@ -107,12 +108,12 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
                 backgroundColor: WidgetStatePropertyAll(
                   scheme.surfaceContainerHighest.withValues(alpha: 0.48),
                 ),
-                hintText: '搜索任务、目标、项目、地点、旅行、证件等',
+                hintText: tr('搜索任务、目标、项目、地点、旅行、证件等'),
                 leading: const Icon(Icons.search),
                 trailing: query.isNotEmpty
                     ? [
                         IconButton(
-                          tooltip: '清空搜索',
+                          tooltip: tr('清空搜索'),
                           icon: const Icon(Icons.clear, size: 18),
                           onPressed: () {
                             _searchController.clear();
@@ -177,7 +178,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '未找到匹配的实体',
+                              tr('未找到匹配的实体'),
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -195,7 +196,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
                             vertical: 4,
                           ),
                           child: Text(
-                            '匹配实体 (${candidates.length})，点击聚焦关联：',
+                            tr('匹配实体 ({0})，点击聚焦关联：', [candidates.length]),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.outline,
                               fontFeatures: const [
@@ -284,7 +285,7 @@ class _RelationCenterPageState extends ConsumerState<RelationCenterPage> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '探索近期实体',
+                        tr('探索近期实体'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -412,8 +413,8 @@ class _FocusedEntityHeader extends StatelessWidget {
       builder: (context, snapshot) {
         final title = snapshot.data?.title ??
             (snapshot.connectionState == ConnectionState.waiting
-                ? '加载中…'
-                : '$typeStr（已删除或不可用）');
+                ? tr('加载中…')
+                : tr('{0}（已删除或不可用）', [typeStr]));
         return Card(
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -470,7 +471,7 @@ class _FocusedEntityHeader extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '当前聚焦实体',
+                            tr('当前聚焦实体'),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.outline,
                             ),
@@ -490,7 +491,7 @@ class _FocusedEntityHeader extends StatelessWidget {
                   ),
                 ),
                 IconButton.filledTonal(
-                  tooltip: '返回总览',
+                  tooltip: tr('返回总览'),
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: onClear,
                 ),
@@ -565,7 +566,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '全局网状网络概览',
+                          tr('全局网状网络概览'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -597,7 +598,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                '关联链接总数',
+                                tr('关联链接总数'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: scheme.outline,
                                   fontSize: 11,
@@ -629,7 +630,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                '已连接实体数',
+                                tr('已连接实体数'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: scheme.outline,
                                   fontSize: 11,
@@ -660,7 +661,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '暂无网络关联。先点击下方实体，即可建立双向关联。',
+                              tr('暂无网络关联。先点击下方实体，即可建立双向关联。'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.outline,
                               ),
@@ -671,7 +672,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                     )
                   else ...[
                     Text(
-                      'TOP 核心生活枢纽',
+                      tr('TOP 核心生活枢纽'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -707,7 +708,7 @@ class _GlobalOverviewCard extends StatelessWidget {
                               ),
                             ),
                             subtitle: Text(
-                              '${typeName(hub.entity.reference.type)} · ${hub.count} 个双向关联',
+                              tr('{0} · {1} 个双向关联', [typeName(hub.entity.reference.type), hub.count]),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: scheme.outline,

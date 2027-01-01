@@ -15,6 +15,7 @@ import 'package:lifehub/features/today/presentation/today_page.dart';
 import 'package:lifehub/features/finance/application/bill_csv_parser.dart';
 import 'package:lifehub/features/finance/presentation/bill_import_preview_page.dart';
 import 'package:lifehub/shared/ui/create_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -83,10 +84,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('检测到账单文件（共 ${billItems.length} 笔流水）'),
+              content: Text(tr('检测到账单文件（共 {0} 笔流水）', [billItems.length])),
               duration: const Duration(seconds: 10),
               action: SnackBarAction(
-                label: '立即导入',
+                label: tr('立即导入'),
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -113,10 +114,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('检测到账单数据（共 ${items.length} 笔）'),
+            content: Text(tr('检测到账单数据（共 {0} 笔）', [items.length])),
             duration: const Duration(seconds: 10),
             action: SnackBarAction(
-              label: '立即导入',
+              label: tr('立即导入'),
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -140,7 +141,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已保存到 LifeHub 灵感库')),
+      SnackBar(content: Text(tr('已保存到 LifeHub 灵感库'))),
     );
   }
 
@@ -182,7 +183,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        '再按一次退出 LifeHub',
+                        tr('再按一次退出 LifeHub'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -230,15 +231,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               }
             },
             destinations: [
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Icons.today_outlined),
                 selectedIcon: Icon(Icons.today),
-                label: '今天',
+                label: tr('今天'),
               ),
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Icons.calendar_month_outlined),
                 selectedIcon: Icon(Icons.calendar_month),
-                label: '日程',
+                label: tr('日程'),
               ),
               NavigationDestination(
                 icon: Container(
@@ -262,15 +263,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 label: '＋',
               ),
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Icons.storage_outlined),
                 selectedIcon: Icon(Icons.storage),
-                label: '数据',
+                label: tr('数据'),
               ),
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Icons.person_outline),
                 selectedIcon: Icon(Icons.person),
-                label: '我的',
+                label: tr('我的'),
               ),
             ],
           ),

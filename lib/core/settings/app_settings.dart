@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/providers.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum LifeMode { student, work, daily, outdoor }
 
@@ -12,11 +13,11 @@ enum CornerStyle { rounded, compact, pill }
 
 extension ThemeAccentMeta on ThemeAccent {
   String get label => switch (this) {
-        ThemeAccent.lavender => '薰衣草紫',
-        ThemeAccent.sage => '青瓷绿',
-        ThemeAccent.ocean => '海盐蓝',
-        ThemeAccent.amber => '暖琥珀',
-        ThemeAccent.rose => '玫瑰豆沙',
+        ThemeAccent.lavender => tr('薰衣草紫'),
+        ThemeAccent.sage => tr('青瓷绿'),
+        ThemeAccent.ocean => tr('海盐蓝'),
+        ThemeAccent.amber => tr('暖琥珀'),
+        ThemeAccent.rose => tr('玫瑰豆沙'),
       };
 
   Color get seedColor => switch (this) {
@@ -30,23 +31,23 @@ extension ThemeAccentMeta on ThemeAccent {
 
 extension CardStyleMeta on CardStyle {
   String get label => switch (this) {
-        CardStyle.glass => '柔光玻璃',
-        CardStyle.outlined => '简约描边',
-        CardStyle.elevated => '立体浮雕',
+        CardStyle.glass => tr('柔光玻璃'),
+        CardStyle.outlined => tr('简约描边'),
+        CardStyle.elevated => tr('立体浮雕'),
       };
 
   String get description => switch (this) {
-        CardStyle.glass => '半透明柔光卡片与细描边，通透轻盈',
-        CardStyle.outlined => '纯色卡片配清晰轮廓线，视觉更干练',
-        CardStyle.elevated => '柔和投影突出层级，信息区分更鲜明',
+        CardStyle.glass => tr('半透明柔光卡片与细描边，通透轻盈'),
+        CardStyle.outlined => tr('纯色卡片配清晰轮廓线，视觉更干练'),
+        CardStyle.elevated => tr('柔和投影突出层级，信息区分更鲜明'),
       };
 }
 
 extension CornerStyleMeta on CornerStyle {
   String get label => switch (this) {
-        CornerStyle.rounded => '柔和圆角',
-        CornerStyle.compact => '利落微圆',
-        CornerStyle.pill => '饱满圆润',
+        CornerStyle.rounded => tr('柔和圆角'),
+        CornerStyle.compact => tr('利落微圆'),
+        CornerStyle.pill => tr('饱满圆润'),
       };
 
   double get cardRadius => switch (this) {
@@ -70,10 +71,10 @@ extension CornerStyleMeta on CornerStyle {
 
 extension LifeModeLabel on LifeMode {
   String get label => switch (this) {
-        LifeMode.student => '学生',
-        LifeMode.work => '工作',
-        LifeMode.daily => '日常',
-        LifeMode.outdoor => '户外',
+        LifeMode.student => tr('学生'),
+        LifeMode.work => tr('工作'),
+        LifeMode.daily => tr('日常'),
+        LifeMode.outdoor => tr('户外'),
       };
 }
 
@@ -83,6 +84,7 @@ class AppSettings {
   static const cardStyleKey = 'card_style';
   static const cornerStyleKey = 'corner_style';
   static const hapticFeedbackKey = 'haptic_feedback';
+  static const localeKey = 'app_locale';
 
   const AppSettings({
     this.themeMode = ThemeMode.system,
@@ -92,6 +94,7 @@ class AppSettings {
     this.hapticFeedback = true,
     this.modes = const {LifeMode.daily},
     this.privacyMode = false,
+    this.locale = const Locale('zh', 'CN'),
   });
 
   final ThemeMode themeMode;
@@ -101,6 +104,7 @@ class AppSettings {
   final bool hapticFeedback;
   final Set<LifeMode> modes;
   final bool privacyMode;
+  final Locale locale;
 
   AppSettings copyWith({
     ThemeMode? themeMode,
@@ -110,6 +114,7 @@ class AppSettings {
     bool? hapticFeedback,
     Set<LifeMode>? modes,
     bool? privacyMode,
+    Locale? locale,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -119,6 +124,7 @@ class AppSettings {
         hapticFeedback: hapticFeedback ?? this.hapticFeedback,
         modes: modes ?? this.modes,
         privacyMode: privacyMode ?? this.privacyMode,
+        locale: locale ?? this.locale,
       );
 }
 
@@ -149,6 +155,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
             LifeMode.values.where((value) => value.name == name).firstOrNull)
         .whereType<LifeMode>()
         .toSet();
+    final savedLocale = preferences?.getString(AppSettings.localeKey);
     return AppSettings(
       themeMode: theme ?? ThemeMode.system,
       accent: accent ?? ThemeAccent.lavender,
@@ -158,7 +165,16 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
           preferences?.getBool(AppSettings.hapticFeedbackKey) ?? true,
       modes: modes == null || modes.isEmpty ? {LifeMode.daily} : modes,
       privacyMode: preferences?.getBool(AppSettings.privacyModeKey) ?? false,
+      locale: savedLocale == 'pt_BR'
+          ? const Locale('pt', 'BR')
+          : const Locale('zh', 'CN'),
     );
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    state = state.copyWith(locale: locale);
+    await ref.read(sharedPreferencesProvider)?.setString(
+        AppSettings.localeKey, '${locale.languageCode}_${locale.countryCode}');
   }
 
   Future<void> setTheme(ThemeMode mode) async {

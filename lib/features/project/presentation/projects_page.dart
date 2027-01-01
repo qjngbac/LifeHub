@@ -17,6 +17,7 @@ import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:lifehub/features/task/presentation/tasks_page.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/create_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ProjectsPage extends ConsumerWidget {
   const ProjectsPage({super.key});
@@ -30,10 +31,10 @@ class ProjectsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('项目'),
+        title: Text(tr('项目')),
         actions: [
           IconButton(
-            tooltip: '已归档项目',
+            tooltip: tr('已归档项目'),
             icon: const Icon(Icons.inventory_2_outlined),
             onPressed: () => _showArchivedProjects(context, repository, ref),
           ),
@@ -43,7 +44,7 @@ class ProjectsPage extends ConsumerWidget {
         heroTag: 'project_add',
         onPressed: () => createProjectDialog(context, ref),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('新建项目'),
+        label: Text(tr('新建项目')),
       ),
       body: FutureBuilder<
           ({
@@ -61,12 +62,12 @@ class ProjectsPage extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('项目加载失败'),
+                  Text(tr('项目加载失败')),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => ref.read(refreshProvider.notifier).state++,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -80,9 +81,9 @@ class ProjectsPage extends ConsumerWidget {
           if (projects.isEmpty) {
             return ActionableEmptyState(
               icon: Icons.account_tree_outlined,
-              title: '还没有项目',
-              message: '创建一个目标，将复杂的计划分解为任务、清单与日程。',
-              actionLabel: '立即创建项目',
+              title: tr('还没有项目'),
+              message: tr('创建一个目标，将复杂的计划分解为任务、清单与日程。'),
+              actionLabel: tr('立即创建项目'),
               onAction: () => createProjectDialog(context, ref),
             );
           }
@@ -190,7 +191,7 @@ class ProjectsPage extends ConsumerWidget {
                                   ),
                                 ),
                                 PopupMenuButton<String>(
-                                  tooltip: '项目操作',
+                                  tooltip: tr('项目操作'),
                                   icon: const Icon(
                                     Icons.more_vert_rounded,
                                     size: 20,
@@ -203,17 +204,17 @@ class ProjectsPage extends ConsumerWidget {
                                     action,
                                   ),
                                   itemBuilder: (context) => [
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'edit',
                                       child: Row(
                                         children: [
                                           Icon(Icons.edit_outlined, size: 18),
                                           SizedBox(width: 8),
-                                          Text('编辑项目'),
+                                          Text(tr('编辑项目')),
                                         ],
                                       ),
                                     ),
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'archive',
                                       child: Row(
                                         children: [
@@ -222,7 +223,7 @@ class ProjectsPage extends ConsumerWidget {
                                             size: 18,
                                           ),
                                           SizedBox(width: 8),
-                                          Text('归档项目'),
+                                          Text(tr('归档项目')),
                                         ],
                                       ),
                                     ),
@@ -238,7 +239,7 @@ class ProjectsPage extends ConsumerWidget {
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
-                                            '删除项目',
+                                            tr('删除项目'),
                                             style: TextStyle(
                                               color: colorScheme.error,
                                             ),
@@ -254,7 +255,7 @@ class ProjectsPage extends ConsumerWidget {
                             if (stats.total == 0 &&
                                 project.progressMode != 'MANUAL')
                               Text(
-                                '暂无关联任务',
+                                tr('暂无关联任务'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.outline,
                                 ),
@@ -282,8 +283,8 @@ class ProjectsPage extends ConsumerWidget {
                                       Flexible(
                                         child: Text(
                                           stats.total > 0
-                                              ? '任务：${stats.completed} / ${stats.total} 完成'
-                                              : '手动进度模式',
+                                              ? tr('任务：{0} / {1} 完成', [stats.completed, stats.total])
+                                              : tr('手动进度模式'),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                             color: colorScheme.onSurfaceVariant,
@@ -344,16 +345,16 @@ class ProjectsPage extends ConsumerWidget {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('归档项目？'),
-              content: const Text('项目将从普通列表隐藏，关联任务、日程和清单都会保留。'),
+              title: Text(tr('归档项目？')),
+              content: Text(tr('项目将从普通列表隐藏，关联任务、日程和清单都会保留。')),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('归档'),
+                  child: Text(tr('归档')),
                 ),
               ],
             ),
@@ -370,14 +371,14 @@ class ProjectsPage extends ConsumerWidget {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('删除项目？'),
+            title: Text(tr('删除项目？')),
             content: Text(
-              '确定删除项目《${project.name}》吗？项目删除后不会出现在搜索或归档中，关联内容仍会保留。',
+              tr('确定删除项目《{0}》吗？项目删除后不会出现在搜索或归档中，关联内容仍会保留。', [project.name]),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -385,7 +386,7 @@ class ProjectsPage extends ConsumerWidget {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -420,7 +421,7 @@ class ProjectsPage extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: Text(
-                      '已归档项目 (${onlyArchived.length})',
+                      tr('已归档项目 ({0})', [onlyArchived.length]),
                       style: Theme.of(sheetContext)
                           .textTheme
                           .titleMedium
@@ -433,9 +434,9 @@ class ProjectsPage extends ConsumerWidget {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (onlyArchived.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(24),
-                      child: Center(child: Text('暂无已归档的项目')),
+                      child: Center(child: Text(tr('暂无已归档的项目'))),
                     )
                   else
                     Flexible(
@@ -452,7 +453,7 @@ class ProjectsPage extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: FilledButton.tonal(
-                              child: const Text('恢复'),
+                              child: Text(tr('恢复')),
                               onPressed: () async {
                                 await repository.unarchive(item.id);
                                 ref.read(refreshProvider.notifier).state++;
@@ -507,7 +508,7 @@ class _ProjectsOverviewBanner extends StatelessWidget {
         children: [
           Expanded(
             child: _StatColumn(
-              label: '进行中项目',
+              label: tr('进行中项目'),
               value: '$activeProjectCount',
               color: colorScheme.primary,
             ),
@@ -519,7 +520,7 @@ class _ProjectsOverviewBanner extends StatelessWidget {
           ),
           Expanded(
             child: _StatColumn(
-              label: '关联任务',
+              label: tr('关联任务'),
               value: '$completedTaskCount/$totalTaskCount',
               color: colorScheme.secondary,
             ),
@@ -534,7 +535,7 @@ class _ProjectsOverviewBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               onTap: onTapArchived,
               child: _StatColumn(
-                label: '已归档',
+                label: tr('已归档'),
                 value: '$archivedCount',
                 color: colorScheme.tertiary,
               ),
@@ -654,19 +655,19 @@ class ProjectDetailPage extends ConsumerWidget {
                 (snapshot.data == null ||
                     snapshot.data!.liveProject.deletedAt != null))) {
           return Scaffold(
-            appBar: AppBar(title: const Text('项目详情')),
+            appBar: AppBar(title: Text(tr('项目详情'))),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    snapshot.hasError ? '项目加载失败或已删除' : '项目不存在或已删除',
+                    snapshot.hasError ? tr('项目加载失败或已删除') : tr('项目不存在或已删除'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => ref.read(refreshProvider.notifier).state++,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -702,7 +703,7 @@ class ProjectDetailPage extends ConsumerWidget {
             title: Text(liveProject.name),
             actions: [
               IconButton(
-                tooltip: '编辑项目',
+                tooltip: tr('编辑项目'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () async {
                   final draft =
@@ -714,7 +715,7 @@ class ProjectDetailPage extends ConsumerWidget {
                 },
               ),
               PopupMenuButton<String>(
-                tooltip: '更多操作',
+                tooltip: tr('更多操作'),
                 onSelected: (action) =>
                     _handleDetailAction(context, ref, repository, liveProject, action),
                 itemBuilder: (_) => [
@@ -732,7 +733,7 @@ class ProjectDetailPage extends ConsumerWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          liveProject.status == 'ARCHIVED' ? '恢复项目' : '归档项目',
+                          liveProject.status == 'ARCHIVED' ? tr('恢复项目') : tr('归档项目'),
                         ),
                       ],
                     ),
@@ -749,7 +750,7 @@ class ProjectDetailPage extends ConsumerWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          '删除项目',
+                          tr('删除项目'),
                           style: TextStyle(color: colorScheme.error),
                         ),
                       ],
@@ -833,7 +834,7 @@ class ProjectDetailPage extends ConsumerWidget {
                       if (stats.total == 0 &&
                           liveProject.progressMode != 'MANUAL')
                         Text(
-                          '暂未添加关联任务',
+                          tr('暂未添加关联任务'),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.outline,
                           ),
@@ -846,7 +847,7 @@ class ProjectDetailPage extends ConsumerWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  '任务整体完成度',
+                                  tr('任务整体完成度'),
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -904,14 +905,14 @@ class ProjectDetailPage extends ConsumerWidget {
                           Icons.check_circle_outline_rounded,
                           color: color,
                         ),
-                        title: const Text('项目任务'),
-                        subtitle: const Text('查看全部关联任务与完成度'),
+                        title: Text(tr('项目任务')),
+                        subtitle: Text(tr('查看全部关联任务与完成度')),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
                               icon: const Icon(Icons.add_rounded),
-                              tooltip: '新建任务',
+                              tooltip: tr('新建任务'),
                               onPressed: () async {
                                 await createTaskDialog(
                                   context,
@@ -937,7 +938,7 @@ class ProjectDetailPage extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                           child: Text(
-                            '暂无待办任务，所有任务均已完成或尚未添加',
+                            tr('暂无待办任务，所有任务均已完成或尚未添加'),
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.outline,
@@ -975,7 +976,7 @@ class ProjectDetailPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            child: Text('还有 $remainingPending 项待办，查看全部'),
+                            child: Text(tr('还有 {0} 项待办，查看全部', [remainingPending])),
                           ),
                       ],
                     ],
@@ -985,7 +986,7 @@ class ProjectDetailPage extends ConsumerWidget {
               const SizedBox(height: 12),
 
               _ProjectSection(
-                title: '关联日程',
+                title: tr('关联日程'),
                 icon: Icons.event_outlined,
                 onAdd: () =>
                     createEventDialog(context, ref, projectId: liveProject.id),
@@ -995,7 +996,7 @@ class ProjectDetailPage extends ConsumerWidget {
                     isUtc: true,
                   ).toLocal();
                   final timeLabel = event.allDay
-                      ? DateFormat('yyyy-MM-dd · 全天').format(start)
+                      ? DateFormat(tr('yyyy-MM-dd · 全天')).format(start)
                       : DateFormat('yyyy-MM-dd HH:mm').format(start);
                   return ListTile(
                     leading: const Icon(Icons.event_note_rounded),
@@ -1025,7 +1026,7 @@ class ProjectDetailPage extends ConsumerWidget {
               const SizedBox(height: 12),
 
               _ProjectSection(
-                title: '关联清单',
+                title: tr('关联清单'),
                 icon: Icons.checklist_rounded,
                 onAdd: () =>
                     createListDialog(context, ref, projectId: liveProject.id),
@@ -1069,16 +1070,16 @@ class ProjectDetailPage extends ConsumerWidget {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('归档项目？'),
-              content: const Text('项目将从普通列表隐藏，关联任务、日程和清单都会保留。'),
+              title: Text(tr('归档项目？')),
+              content: Text(tr('项目将从普通列表隐藏，关联任务、日程和清单都会保留。')),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('归档'),
+                  child: Text(tr('归档')),
                 ),
               ],
             ),
@@ -1100,14 +1101,14 @@ class ProjectDetailPage extends ConsumerWidget {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('删除项目？'),
+            title: Text(tr('删除项目？')),
             content: Text(
-              '确定删除项目《${liveProject.name}》吗？项目删除后不会出现在搜索或归档中，关联内容仍会保留。',
+              tr('确定删除项目《{0}》吗？项目删除后不会出现在搜索或归档中，关联内容仍会保留。', [liveProject.name]),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -1115,7 +1116,7 @@ class ProjectDetailPage extends ConsumerWidget {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -1163,7 +1164,7 @@ class _ProjectSection extends StatelessWidget {
               leading: Icon(icon, color: colorScheme.primary),
               title: Text(title, style: theme.textTheme.titleMedium),
               trailing: IconButton(
-                tooltip: '添加',
+                tooltip: tr('添加'),
                 onPressed: onAdd,
                 icon: const Icon(Icons.add_rounded),
               ),
@@ -1172,7 +1173,7 @@ class _ProjectSection extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  '暂无关联内容',
+                  tr('暂无关联内容'),
                   style: TextStyle(fontSize: 13, color: colorScheme.outline),
                 ),
               )

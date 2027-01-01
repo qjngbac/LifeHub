@@ -7,6 +7,7 @@ import 'package:lifehub/features/media/domain/media_models.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum _MediaAddAction { single, series }
 
@@ -33,14 +34,14 @@ Future<MediaSeriesEntry?> showMediaAddFlow(
           children: [
             ListTile(
               leading: const Icon(Icons.video_library_outlined),
-              title: const Text('新建系列 / 合集'),
-              subtitle: const Text('多季番、剧场版、电视剧合集聚合到一个系列'),
+              title: Text(tr('新建系列 / 合集')),
+              subtitle: Text(tr('多季番、剧场版、电视剧合集聚合到一个系列')),
               onTap: () => Navigator.pop(sheetContext, _MediaAddAction.series),
             ),
             ListTile(
               leading: const Icon(Icons.movie_outlined),
-              title: const Text('添加单部作品'),
-              subtitle: const Text('电影、单季剧或独立观看记录'),
+              title: Text(tr('添加单部作品')),
+              subtitle: Text(tr('电影、单季剧或独立观看记录')),
               onTap: () => Navigator.pop(sheetContext, _MediaAddAction.single),
             ),
           ],
@@ -163,7 +164,7 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('导入封面失败：$error')));
+        ).showSnackBar(SnackBar(content: Text(tr('导入封面失败：{0}', [error]))));
       }
     } finally {
       if (mounted) setState(() => _pickingCover = false);
@@ -203,7 +204,7 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
   Widget build(BuildContext context) {
     final existing = widget.existing;
     return KeyboardSafeFormDialog(
-      title: Text(existing == null ? '添加系列' : '修改系列'),
+      title: Text(existing == null ? tr('添加系列') : tr('修改系列')),
       body: Form(
         key: _formKey,
         child: Column(
@@ -211,13 +212,13 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
             TextFormField(
               controller: _title,
               autofocus: true,
-              decoration: const InputDecoration(labelText: '系列名称 *'),
+              decoration: InputDecoration(labelText: tr('系列名称 *')),
               validator: (value) =>
-                  value == null || value.trim().isEmpty ? '请填写系列名称' : null,
+                  value == null || value.trim().isEmpty ? tr('请填写系列名称') : null,
             ),
             DropdownButtonFormField<MediaCategory>(
               initialValue: _category,
-              decoration: const InputDecoration(labelText: '分类'),
+              decoration: InputDecoration(labelText: tr('分类')),
               items: MediaCategory.values
                   .map(
                     (value) => DropdownMenuItem(
@@ -249,12 +250,12 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
                       existing.releaseYear != null ||
                       existing.rating != null ||
                       existing.note != null),
-              title: const Text('更多信息'),
+              title: Text(tr('更多信息')),
               children: [
                 TextFormField(
                   controller: _description,
                   maxLines: 2,
-                  decoration: const InputDecoration(labelText: '简介（可选）'),
+                  decoration: InputDecoration(labelText: tr('简介（可选）')),
                 ),
                 Row(
                   children: [
@@ -262,7 +263,7 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
                       child: TextFormField(
                         controller: _year,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: '年份'),
+                        decoration: InputDecoration(labelText: tr('年份')),
                         validator: _optionalIntegerValidator,
                       ),
                     ),
@@ -273,8 +274,8 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: '评分 0～10',
+                        decoration: InputDecoration(
+                          labelText: tr('评分 0～10'),
                         ),
                         validator: _ratingValidator,
                       ),
@@ -284,7 +285,7 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
                 TextFormField(
                   controller: _note,
                   maxLines: 3,
-                  decoration: const InputDecoration(labelText: '备注（可选）'),
+                  decoration: InputDecoration(labelText: tr('备注（可选）')),
                 ),
               ],
             ),
@@ -292,8 +293,8 @@ class _MediaSeriesFormDialogState extends State<_MediaSeriesFormDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _cancel, child: const Text('取消')),
-        FilledButton(onPressed: _save, child: const Text('保存')),
+        TextButton(onPressed: _cancel, child: Text(tr('取消'))),
+        FilledButton(onPressed: _save, child: Text(tr('保存'))),
       ],
     );
   }
@@ -420,7 +421,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
           existing?.title ??
           (widget.initialSeasonNumber == null
               ? null
-              : '第${widget.initialSeasonNumber}季'),
+              : tr('第{0}季', [widget.initialSeasonNumber])),
     );
     _subtitle = TextEditingController(text: existing?.subtitle);
     _total = TextEditingController(text: existing?.totalEpisodes?.toString());
@@ -475,7 +476,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
         if (next != null &&
             (currentTitle.isEmpty ||
                 RegExp(r'^第\s*\d+\s*季$').hasMatch(currentTitle))) {
-          _title.text = '第$next季';
+          _title.text = tr('第{0}季', [next]);
         }
       });
       return;
@@ -496,7 +497,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('导入封面失败：$error')));
+        ).showSnackBar(SnackBar(content: Text(tr('导入封面失败：{0}', [error]))));
       }
     } finally {
       if (mounted) setState(() => _pickingCover = false);
@@ -608,11 +609,11 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            tooltip: '返回',
+            tooltip: tr('返回'),
             icon: const Icon(Icons.close),
             onPressed: _cancel,
           ),
-          title: Text(existing == null ? '添加作品' : '修改作品'),
+          title: Text(existing == null ? tr('添加作品') : tr('修改作品')),
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(
@@ -622,7 +623,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: _saving ? null : _cancel,
-                    child: const Text('取消'),
+                    child: Text(tr('取消')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -630,7 +631,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                   flex: 2,
                   child: FilledButton(
                     onPressed: _saving ? null : _save,
-                    child: const Text('保存'),
+                    child: Text(tr('保存')),
                   ),
                 ),
               ],
@@ -643,7 +644,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               _FormSectionCard(
-                title: '基本信息',
+                title: tr('基本信息'),
                 children: [
                   _CoverPickerRow(
                     category: _category,
@@ -657,16 +658,16 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                     key: const ValueKey('media-entry-title-field'),
                     controller: _title,
                     autofocus: existing == null,
-                    decoration: const InputDecoration(labelText: '作品名称 *'),
+                    decoration: InputDecoration(labelText: tr('作品名称 *')),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? '请填写作品名称'
+                        ? tr('请填写作品名称')
                         : null,
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<MediaCategory>(
                     key: ValueKey('category-${_category.dbValue}'),
                     initialValue: _category,
-                    decoration: const InputDecoration(labelText: '分类'),
+                    decoration: InputDecoration(labelText: tr('分类')),
                     items: MediaCategory.values
                         .map(
                           (value) => DropdownMenuItem(
@@ -704,13 +705,13 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                           ),
                           isExpanded: true,
                           initialValue: _seriesId,
-                          decoration: const InputDecoration(
-                            labelText: '所属系列（可选）',
+                          decoration: InputDecoration(
+                            labelText: tr('所属系列（可选）'),
                           ),
                           selectedItemBuilder: (context) => [
-                            const Align(
+                            Align(
                               alignment: Alignment.centerLeft,
-                              child: MediaMarqueeText('独立作品'),
+                              child: MediaMarqueeText(tr('独立作品')),
                             ),
                             ...series.map(
                               (item) => Align(
@@ -720,9 +721,9 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                             ),
                           ],
                           items: [
-                            const DropdownMenuItem<String?>(
+                            DropdownMenuItem<String?>(
                               value: null,
-                              child: Text('独立作品'),
+                              child: Text(tr('独立作品')),
                             ),
                             ...series.map(
                               (item) => DropdownMenuItem<String?>(
@@ -735,7 +736,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                         ),
                       ),
                       IconButton(
-                        tooltip: '新建系列',
+                        tooltip: tr('新建系列'),
                         onPressed: () async {
                           final created = await showMediaSeriesEditor(
                             context,
@@ -758,7 +759,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                       'type-${_category.dbValue}-${_entryType.dbValue}',
                     ),
                     initialValue: _entryType,
-                    decoration: const InputDecoration(labelText: '作品类型'),
+                    decoration: InputDecoration(labelText: tr('作品类型')),
                     items: availableTypes
                         .map(
                           (value) => DropdownMenuItem(
@@ -790,11 +791,11 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
               ),
               const SizedBox(height: 12),
               _FormSectionCard(
-                title: '观看状态与进度',
+                title: tr('观看状态与进度'),
                 children: [
                   DropdownButtonFormField<MediaWatchStatus>(
                     initialValue: _status,
-                    decoration: const InputDecoration(labelText: '观看状态'),
+                    decoration: InputDecoration(labelText: tr('观看状态')),
                     items: MediaWatchStatus.values
                         .map(
                           (value) => DropdownMenuItem(
@@ -817,8 +818,8 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                             key: const ValueKey('media-entry-total-field'),
                             controller: _total,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: '总集数（可空）',
+                            decoration: InputDecoration(
+                              labelText: tr('总集数（可空）'),
                             ),
                             validator: _optionalNonNegativeValidator,
                           ),
@@ -829,8 +830,8 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                             key: const ValueKey('media-entry-completed-field'),
                             controller: _completed,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: '已看集数',
+                            decoration: InputDecoration(
+                              labelText: tr('已看集数'),
                             ),
                             validator: (value) {
                               final base = _requiredNonNegativeValidator(value);
@@ -842,7 +843,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                               if (parsedTotal != null &&
                                   parsedTotal >= 0 &&
                                   parsedCompleted > parsedTotal) {
-                                return '不能超过总集数';
+                                return tr('不能超过总集数');
                               }
                               return null;
                             },
@@ -859,8 +860,8 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                             key: const ValueKey('media-entry-duration-field'),
                             controller: _durationMinutes,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: '总时长（分钟）',
+                            decoration: InputDecoration(
+                              labelText: tr('总时长（分钟）'),
                             ),
                             validator: _optionalNonNegativeValidator,
                           ),
@@ -871,8 +872,8 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                             key: const ValueKey('media-entry-position-field'),
                             controller: _positionMinutes,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: '已看位置（分钟）',
+                            decoration: InputDecoration(
+                              labelText: tr('已看位置（分钟）'),
                             ),
                             validator: (value) {
                               final base = _requiredNonNegativeValidator(value);
@@ -884,7 +885,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                               if (parsedDuration != null &&
                                   parsedDuration >= 0 &&
                                   parsedPos > parsedDuration) {
-                                return '不能超过总时长';
+                                return tr('不能超过总时长');
                               }
                               return null;
                             },
@@ -896,14 +897,14 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
               ),
               const SizedBox(height: 12),
               _FormSectionCard(
-                title: '更多信息（可选）',
+                title: tr('更多信息（可选）'),
                 children: [
                   if (_entryType == MediaEntryType.season) ...[
                     TextFormField(
                       controller: _seasonNumber,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: '季序号（同系列内自动编号）',
+                      decoration: InputDecoration(
+                        labelText: tr('季序号（同系列内自动编号）'),
                       ),
                       validator: _optionalPositiveIntegerValidator,
                     ),
@@ -911,7 +912,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                   ],
                   TextFormField(
                     controller: _subtitle,
-                    decoration: const InputDecoration(labelText: '副标题（可选）'),
+                    decoration: InputDecoration(labelText: tr('副标题（可选）')),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -921,7 +922,7 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                         child: TextFormField(
                           controller: _year,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: '年份'),
+                          decoration: InputDecoration(labelText: tr('年份')),
                           validator: _optionalIntegerValidator,
                         ),
                       ),
@@ -932,8 +933,8 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          decoration: const InputDecoration(
-                            labelText: '评分 0～10',
+                          decoration: InputDecoration(
+                            labelText: tr('评分 0～10'),
                           ),
                           validator: _ratingValidator,
                         ),
@@ -944,13 +945,13 @@ class _MediaEntryFormPageState extends State<MediaEntryFormPage> {
                   TextFormField(
                     controller: _description,
                     maxLines: 2,
-                    decoration: const InputDecoration(labelText: '简介（可选）'),
+                    decoration: InputDecoration(labelText: tr('简介（可选）')),
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: _note,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: '备注（可选）'),
+                    decoration: InputDecoration(labelText: tr('备注（可选）')),
                   ),
                 ],
               ),
@@ -1038,13 +1039,13 @@ class _CoverPickerRow extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: picking ? null : onPick,
                 icon: const Icon(Icons.photo_library_outlined, size: 18),
-                label: Text(hasCover ? '更换封面' : '选择本地封面'),
+                label: Text(hasCover ? tr('更换封面') : tr('选择本地封面')),
               ),
               if (hasCover)
                 TextButton.icon(
                   onPressed: picking ? null : onClear,
                   icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('移除封面'),
+                  label: Text(tr('移除封面')),
                 ),
             ],
           ),
@@ -1119,7 +1120,7 @@ class _SeasonBatchDialogState extends State<_SeasonBatchDialog> {
     final season = type == MediaEntryType.season ? _nextSeasonNumber++ : null;
     return _SeriesBatchRow(
       type: type,
-      title: season == null ? '' : '第$season季',
+      title: season == null ? '' : tr('第{0}季', [season]),
       seasonNumber: season,
     );
   }
@@ -1138,16 +1139,16 @@ class _SeasonBatchDialogState extends State<_SeasonBatchDialog> {
     final isMovie = category == MediaCategory.movie;
     final types = _entryTypesFor(category);
     return KeyboardSafeFormDialog(
-      title: Text(isMovie ? '批量添加影片' : '批量添加作品'),
+      title: Text(isMovie ? tr('批量添加影片') : tr('批量添加作品')),
       body: Form(
         key: formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('系列：${widget.series.title}'),
-            Text('分类：${category.label}'),
+            Text(tr('系列：{0}', [widget.series.title])),
+            Text(tr('分类：{0}', [category.label])),
             const SizedBox(height: 8),
-            Text(isMovie ? '每部影片独立记录时长与观看进度。' : '每一季、剧场版或番外独立记录集数/时长与进度。'),
+            Text(isMovie ? tr('每部影片独立记录时长与观看进度。') : tr('每一季、剧场版或番外独立记录集数/时长与进度。')),
             if (_errorMessage != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -1179,7 +1180,7 @@ class _SeasonBatchDialogState extends State<_SeasonBatchDialog> {
                         row.seasonNumber == null) {
                       row.seasonNumber = _nextSeasonNumber++;
                       if (row.title.text.trim().isEmpty) {
-                        row.title.text = '第${row.seasonNumber}季';
+                        row.title.text = tr('第{0}季', [row.seasonNumber]);
                       }
                     }
                   });
@@ -1203,7 +1204,7 @@ class _SeasonBatchDialogState extends State<_SeasonBatchDialog> {
                 rows.add(_createRow());
               }),
               icon: const Icon(Icons.add),
-              label: Text(isMovie ? '添加影片' : '添加作品'),
+              label: Text(isMovie ? tr('添加影片') : tr('添加作品')),
             ),
           ],
         ),
@@ -1211,9 +1212,9 @@ class _SeasonBatchDialogState extends State<_SeasonBatchDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
-        FilledButton(onPressed: _save, child: const Text('保存')),
+        FilledButton(onPressed: _save, child: Text(tr('保存'))),
       ],
     );
   }
@@ -1222,7 +1223,7 @@ class _SeasonBatchDialogState extends State<_SeasonBatchDialog> {
     if (!formKey.currentState!.validate()) return;
     final result = _seasonBatchDrafts(rows, widget.series);
     if (result == null) {
-      setState(() => _errorMessage = '名称或编号重复，或进度超过总集数/时长。');
+      setState(() => _errorMessage = tr('名称或编号重复，或进度超过总集数/时长。'));
       return;
     }
     Navigator.pop(context, result);
@@ -1253,14 +1254,14 @@ Widget _buildSeasonBatchRow(
             children: [
               Expanded(
                 child: Text(
-                  '第 ${index + 1} 项'
+                  tr('第 {0} 项', [index + 1]) +
                   '${row.type == MediaEntryType.season && row.seasonNumber != null ? ' · 第${row.seasonNumber}季' : ''}',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
               if (rowCount > 1)
                 IconButton(
-                  tooltip: '删除第 ${index + 1} 项',
+                  tooltip: tr('删除第 {0} 项', [index + 1]),
                   onPressed: onRemove,
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
@@ -1269,7 +1270,7 @@ Widget _buildSeasonBatchRow(
           DropdownButtonFormField<MediaEntryType>(
             key: ValueKey('season-batch-type-$index-${row.type.dbValue}'),
             initialValue: row.type,
-            decoration: const InputDecoration(labelText: '类型'),
+            decoration: InputDecoration(labelText: tr('类型')),
             items: types
                 .map(
                   (value) =>
@@ -1283,9 +1284,9 @@ Widget _buildSeasonBatchRow(
           TextFormField(
             key: ValueKey('season-batch-title-$index'),
             controller: row.title,
-            decoration: const InputDecoration(labelText: '名称 *'),
+            decoration: InputDecoration(labelText: tr('名称 *')),
             validator: (value) =>
-                value == null || value.trim().isEmpty ? '请填写名称' : null,
+                value == null || value.trim().isEmpty ? tr('请填写名称') : null,
           ),
           if (usesEpisodes)
             Row(
@@ -1295,7 +1296,7 @@ Widget _buildSeasonBatchRow(
                     key: ValueKey('season-batch-total-$index'),
                     controller: row.total,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '总集数（可空）'),
+                    decoration: InputDecoration(labelText: tr('总集数（可空）')),
                     validator: _optionalNonNegativeValidator,
                     onChanged: (value) {
                       if (row.markedCompleted && value.trim().isNotEmpty) {
@@ -1310,7 +1311,7 @@ Widget _buildSeasonBatchRow(
                     key: ValueKey('season-batch-completed-$index'),
                     controller: row.completed,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '已看集数'),
+                    decoration: InputDecoration(labelText: tr('已看集数')),
                     validator: (value) {
                       final base = _requiredNonNegativeValidator(value);
                       if (base != null) return base;
@@ -1319,7 +1320,7 @@ Widget _buildSeasonBatchRow(
                       if (parsedTotal != null &&
                           parsedTotal >= 0 &&
                           parsedCompleted > parsedTotal) {
-                        return '超过总集数';
+                        return tr('超过总集数');
                       }
                       return null;
                     },
@@ -1335,7 +1336,7 @@ Widget _buildSeasonBatchRow(
                     key: ValueKey('season-batch-duration-$index'),
                     controller: row.duration,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '总时长（分钟，可空）'),
+                    decoration: InputDecoration(labelText: tr('总时长（分钟，可空）')),
                     validator: _optionalNonNegativeValidator,
                     onChanged: (value) {
                       if (row.markedCompleted && value.trim().isNotEmpty) {
@@ -1350,7 +1351,7 @@ Widget _buildSeasonBatchRow(
                     key: ValueKey('season-batch-position-$index'),
                     controller: row.position,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '已看位置（分钟）'),
+                    decoration: InputDecoration(labelText: tr('已看位置（分钟）')),
                     validator: (value) {
                       final base = _requiredNonNegativeValidator(value);
                       if (base != null) return base;
@@ -1359,7 +1360,7 @@ Widget _buildSeasonBatchRow(
                       if (parsedDur != null &&
                           parsedDur >= 0 &&
                           parsedPos > parsedDur) {
-                        return '超过总时长';
+                        return tr('超过总时长');
                       }
                       return null;
                     },
@@ -1371,7 +1372,7 @@ Widget _buildSeasonBatchRow(
             contentPadding: EdgeInsets.zero,
             dense: true,
             value: row.markedCompleted,
-            title: const Text('本项已看完'),
+            title: Text(tr('本项已看完')),
             onChanged: (value) => setDialogState(() {
               row.markedCompleted = value ?? false;
               if (!row.markedCompleted) return;
@@ -1498,37 +1499,37 @@ MediaEntryType _defaultEntryType(MediaCategory category) =>
     : MediaEntryType.season;
 
 String _mediaEditorError(Object error) {
-  if (error is RangeError) return '请检查集数或时长进度。';
-  if (error is ArgumentError) return '请检查填写的内容与类型。';
-  return '保存失败，请稍后重试。';
+  if (error is RangeError) return tr('请检查集数或时长进度。');
+  if (error is ArgumentError) return tr('请检查填写的内容与类型。');
+  return tr('保存失败，请稍后重试。');
 }
 
 String? _optionalIntegerValidator(String? value) {
   if (value == null || value.trim().isEmpty) return null;
-  return int.tryParse(value.trim()) == null ? '请输入整数' : null;
+  return int.tryParse(value.trim()) == null ? tr('请输入整数') : null;
 }
 
 String? _optionalPositiveIntegerValidator(String? value) {
   if (value == null || value.trim().isEmpty) return null;
   final parsed = int.tryParse(value.trim());
-  return parsed == null || parsed < 1 ? '请输入不小于 1 的整数' : null;
+  return parsed == null || parsed < 1 ? tr('请输入不小于 1 的整数') : null;
 }
 
 String? _optionalNonNegativeValidator(String? value) {
   if (value == null || value.trim().isEmpty) return null;
   final parsed = int.tryParse(value.trim());
-  return parsed == null || parsed < 0 ? '请输入不小于 0 的整数' : null;
+  return parsed == null || parsed < 0 ? tr('请输入不小于 0 的整数') : null;
 }
 
 String? _requiredNonNegativeValidator(String? value) {
-  if (value == null || value.trim().isEmpty) return '请填写进度';
+  if (value == null || value.trim().isEmpty) return tr('请填写进度');
   return _optionalNonNegativeValidator(value);
 }
 
 String? _ratingValidator(String? value) {
   if (value == null || value.trim().isEmpty) return null;
   final parsed = double.tryParse(value.trim());
-  return parsed == null || parsed < 0 || parsed > 10 ? '评分为 0～10' : null;
+  return parsed == null || parsed < 0 || parsed > 10 ? tr('评分为 0～10') : null;
 }
 
 int? _optionalInt(String value) =>

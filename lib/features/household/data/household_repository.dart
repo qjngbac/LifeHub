@@ -3,6 +3,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/household/domain/consumable_rules.dart';
 import 'package:lifehub/features/list/data/list_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 enum HouseholdItemKind {
   durable('DURABLE'),
@@ -156,7 +157,7 @@ class HouseholdRepository {
       );
 
   Future<HouseholdItemEntry> updateQuantity(String id, double quantity) async {
-    if (quantity < 0) throw RangeError('库存数量不能为负数');
+    if (quantity < 0) throw RangeError(tr('库存数量不能为负数'));
     final current = await (_database.select(_database.householdItems)
           ..where((row) => row.id.equals(id)))
         .getSingle();
@@ -196,7 +197,7 @@ class HouseholdRepository {
           ..limit(1))
         .get();
     final list = activeShoppingLists.isEmpty
-        ? await lists.createList('购物')
+        ? await lists.createList(tr('购物'))
         : activeShoppingLists.single;
     final existing = await (_database.select(_database.listItems)
           ..where((row) =>

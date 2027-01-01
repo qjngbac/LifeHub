@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 const String taskRepeatDaily = 'FREQ=DAILY;INTERVAL=1';
 const String taskRepeatWeekly = 'FREQ=WEEKLY;INTERVAL=1';
@@ -16,10 +17,10 @@ String? normalizeTaskRepeatRule(String? rule) {
 
 String taskRepeatLabel(String? rule) {
   final normalized = normalizeTaskRepeatRule(rule);
-  if (normalized == null) return '不重复';
-  if (normalized == taskRepeatDaily) return '每天';
-  if (normalized == taskRepeatWeekly) return '每周';
-  return '重复';
+  if (normalized == null) return tr('不重复');
+  if (normalized == taskRepeatDaily) return tr('每天');
+  if (normalized == taskRepeatWeekly) return tr('每周');
+  return tr('重复');
 }
 
 Widget taskChoiceGroup(BuildContext context, List<Widget> choices) {
@@ -91,21 +92,21 @@ Future<TaskDraft?> showTaskFormDialog(
       ? repeatRule
       : null;
 
-  const categoryChips = [
-    (TaskCategory.life, '生活', Icons.eco_outlined),
-    (TaskCategory.study, '学习', Icons.school_outlined),
-    (TaskCategory.work, '工作', Icons.work_outline),
-    (TaskCategory.outdoor, '户外', Icons.landscape_outlined),
+  final categoryChips = [
+    (TaskCategory.life, tr('生活'), Icons.eco_outlined),
+    (TaskCategory.study, tr('学习'), Icons.school_outlined),
+    (TaskCategory.work, tr('工作'), Icons.work_outline),
+    (TaskCategory.outdoor, tr('户外'), Icons.landscape_outlined),
   ];
 
-  const priorityChips = [
-    (1, 'P1 紧急', Color(0xFFDC2626)),
-    (2, 'P2 重要', Color(0xFFEA580C)),
-    (3, 'P3 普通', Color(0xFF2563EB)),
-    (0, 'P4 低优', Color(0xFF64748B)),
+  final priorityChips = [
+    (1, tr('P1 紧急'), Color(0xFFDC2626)),
+    (2, tr('P2 重要'), Color(0xFFEA580C)),
+    (3, tr('P3 普通'), Color(0xFF2563EB)),
+    (0, tr('P4 低优'), Color(0xFF64748B)),
   ];
 
-  const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+  final weekdays = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
 
   final route = DialogRoute<TaskDraft>(
     context: context,
@@ -116,14 +117,14 @@ Future<TaskDraft?> showTaskFormDialog(
         final colors = theme.colorScheme;
         final weekday = weekdays[date.weekday - 1];
         final repeatOptions = <(String?, String)>[
-          (null, '不重复'),
-          (taskRepeatDaily, '每天'),
-          (taskRepeatWeekly, '每周'),
-          if (customRepeatRule != null) (customRepeatRule, '自定义'),
+          (null, tr('不重复')),
+          (taskRepeatDaily, tr('每天')),
+          (taskRepeatWeekly, tr('每周')),
+          if (customRepeatRule != null) (customRepeatRule, tr('自定义')),
         ];
 
         return KeyboardSafeFormDialog(
-          title: Text(current == null ? '新建任务' : '编辑任务'),
+          title: Text(current == null ? tr('新建任务') : tr('编辑任务')),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,8 +136,8 @@ Future<TaskDraft?> showTaskFormDialog(
                   if (titleError != null) setState(() => titleError = null);
                 },
                 decoration: InputDecoration(
-                  labelText: '任务标题',
-                  hintText: '写点要做的事情...',
+                  labelText: tr('任务标题'),
+                  hintText: tr('写点要做的事情...'),
                   errorText: titleError,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -158,8 +159,8 @@ Future<TaskDraft?> showTaskFormDialog(
                 minLines: 1,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  labelText: '备注（选填）',
-                  hintText: '补充细节、步骤或注意事项...',
+                  labelText: tr('备注（选填）'),
+                  hintText: tr('补充细节、步骤或注意事项...'),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
@@ -176,7 +177,7 @@ Future<TaskDraft?> showTaskFormDialog(
               ),
               const SizedBox(height: 14),
               Text(
-                '分类',
+                tr('分类'),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                   fontWeight: FontWeight.bold,
@@ -207,7 +208,7 @@ Future<TaskDraft?> showTaskFormDialog(
               ),
               const SizedBox(height: 14),
               Text(
-                '优先级',
+                tr('优先级'),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                   fontWeight: FontWeight.bold,
@@ -293,12 +294,12 @@ Future<TaskDraft?> showTaskFormDialog(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('日期', style: theme.textTheme.labelSmall),
+                            Text(tr('日期'), style: theme.textTheme.labelSmall),
                             const SizedBox(height: 2),
                             Text(
                               hasDate
-                                  ? '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} 周$weekday'
-                                  : '不设截止日期（点击设置）',
+                                  ? tr('{0}-{1}-{2} 周{3}', [date.year, date.month.toString().padLeft(2, '0'), date.day.toString().padLeft(2, '0'), weekday])
+                                  : tr('不设截止日期（点击设置）'),
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: hasDate
@@ -312,7 +313,7 @@ Future<TaskDraft?> showTaskFormDialog(
                       ),
                       if (hasDate)
                         IconButton(
-                          tooltip: '清除日期',
+                          tooltip: tr('清除日期'),
                           visualDensity: VisualDensity.compact,
                           iconSize: 18,
                           color: colors.outline,
@@ -343,11 +344,11 @@ Future<TaskDraft?> showTaskFormDialog(
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          '设置时间段',
+                          tr('设置时间段'),
                           style: theme.textTheme.bodyMedium,
                         ),
                         subtitle: Text(
-                          hasDate ? '默认当天 23:59 截止' : '开启后将自动启用日期',
+                          hasDate ? tr('默认当天 23:59 截止') : tr('开启后将自动启用日期'),
                           style: theme.textTheme.bodySmall,
                         ),
                         value: timed,
@@ -381,8 +382,8 @@ Future<TaskDraft?> showTaskFormDialog(
                                       Icons.schedule_outlined,
                                       size: 20,
                                     ),
-                                    title: const Text(
-                                      '开始时间',
+                                    title: Text(
+                                      tr('开始时间'),
                                       style: TextStyle(fontSize: 13),
                                     ),
                                     subtitle: Text(
@@ -414,8 +415,8 @@ Future<TaskDraft?> showTaskFormDialog(
                                       Icons.alarm_on_outlined,
                                       size: 20,
                                     ),
-                                    title: const Text(
-                                      '结束时间',
+                                    title: Text(
+                                      tr('结束时间'),
                                       style: TextStyle(fontSize: 13),
                                     ),
                                     subtitle: Text(
@@ -457,7 +458,7 @@ Future<TaskDraft?> showTaskFormDialog(
                       ],
                       const SizedBox(height: 4),
                       Text(
-                        '重复周期（完成后生成下一次）',
+                        tr('重复周期（完成后生成下一次）'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
@@ -495,13 +496,13 @@ Future<TaskDraft?> showTaskFormDialog(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () {
                 final title = titleController.text.trim();
                 if (title.isEmpty) {
-                  setState(() => titleError = '请输入任务标题');
+                  setState(() => titleError = tr('请输入任务标题'));
                   return;
                 }
                 final start = (hasDate && timed)
@@ -525,7 +526,7 @@ Future<TaskDraft?> showTaskFormDialog(
                       )
                     : DateTime(date.year, date.month, date.day, 23, 59);
                 if (start != null && due != null && !due.isAfter(start)) {
-                  setState(() => timeError = '结束时间必须晚于开始时间');
+                  setState(() => timeError = tr('结束时间必须晚于开始时间'));
                   return;
                 }
                 Navigator.pop(
@@ -545,7 +546,7 @@ Future<TaskDraft?> showTaskFormDialog(
                   ),
                 );
               },
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         );

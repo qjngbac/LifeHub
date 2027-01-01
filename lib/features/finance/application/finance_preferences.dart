@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class UserMerchantRule {
   final String counterparty;
@@ -51,45 +52,45 @@ class FinanceQuickTemplate {
     this.expenseNature,
   });
 
-  static const List<FinanceQuickTemplate> defaults = [
+  static final List<FinanceQuickTemplate> defaults = [
     FinanceQuickTemplate(
       id: 'tpl_breakfast',
-      label: '早餐',
+      label: tr('早餐'),
       direction: 'EXPENSE',
       category: 'FOOD',
-      subCategory: '早餐',
+      subCategory: tr('早餐'),
       amountMinor: 1000,
-      note: '早餐',
+      note: tr('早餐'),
       expenseNature: 'NEED',
     ),
     FinanceQuickTemplate(
       id: 'tpl_lunch',
-      label: '午餐',
+      label: tr('午餐'),
       direction: 'EXPENSE',
       category: 'FOOD',
-      subCategory: '正餐',
+      subCategory: tr('正餐'),
       amountMinor: 2500,
-      note: '午餐',
+      note: tr('午餐'),
       expenseNature: 'NEED',
     ),
     FinanceQuickTemplate(
       id: 'tpl_commute',
-      label: '通勤',
+      label: tr('通勤'),
       direction: 'EXPENSE',
       category: 'TRANSPORT',
-      subCategory: '公交地铁',
+      subCategory: tr('公交地铁'),
       amountMinor: 600,
-      note: '地铁公交',
+      note: tr('地铁公交'),
       expenseNature: 'NEED',
     ),
     FinanceQuickTemplate(
       id: 'tpl_coffee',
-      label: '咖啡饮品',
+      label: tr('咖啡饮品'),
       direction: 'EXPENSE',
       category: 'FOOD',
-      subCategory: '茶饮咖啡',
+      subCategory: tr('茶饮咖啡'),
       amountMinor: 1800,
-      note: '咖啡饮品',
+      note: tr('咖啡饮品'),
       expenseNature: 'WANT',
     ),
   ];

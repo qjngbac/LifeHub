@@ -9,6 +9,7 @@ import 'package:lifehub/features/search/application/search_history_preferences.d
 import 'package:lifehub/features/search/data/search_repository.dart';
 import 'package:lifehub/features/search/presentation/entity_detail_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key});
@@ -144,7 +145,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       }
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('全局搜索')),
+      appBar: AppBar(title: Text(tr('全局搜索'))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -152,18 +153,18 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             controller: _controller,
             autoFocus: true,
             textInputAction: TextInputAction.search,
-            hintText: '输入关键词后按回车搜索',
+            hintText: tr('输入关键词后按回车搜索'),
             leading: const Icon(Icons.search),
             trailing: [
               if (_inputText.isNotEmpty)
                 IconButton(
-                  tooltip: '清空搜索',
+                  tooltip: tr('清空搜索'),
                   icon: const Icon(Icons.close),
                   onPressed: _clearSearch,
                 ),
               if (_inputText.trim().isNotEmpty)
                 IconButton(
-                  tooltip: '确认搜索',
+                  tooltip: tr('确认搜索'),
                   icon: const Icon(Icons.arrow_forward_rounded),
                   onPressed: () => _submitSearch(_controller.text),
                 ),
@@ -179,14 +180,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   future: _results,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
-                      return const Center(child: Text('搜索失败'));
+                      return Center(child: Text(tr('搜索失败')));
                     }
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
                     }
                     final allResults = snapshot.data!;
                     if (allResults.isEmpty) {
-                      return const Center(child: Text('没有找到相关内容'));
+                      return Center(child: Text(tr('没有找到相关内容')));
                     }
                     final counts = <String, int>{};
                     for (final item in allResults) {
@@ -214,7 +215,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                                 ChoiceChip(
                                   showCheckmark: false,
                                   visualDensity: VisualDensity.compact,
-                                  label: Text('全部 (${allResults.length})'),
+                                  label: Text(tr('全部 ({0})', [allResults.length])),
                                   selected: activeFilter == null,
                                   onSelected: (_) =>
                                       setState(() => _selectedType = null),
@@ -274,7 +275,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Widget _buildEmptyOrHistory(BuildContext context) {
     if (_history.isEmpty) {
-      return const Center(child: Text('输入关键词开始搜索'));
+      return Center(child: Text(tr('输入关键词开始搜索')));
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -287,7 +288,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             children: [
               Expanded(
                 child: Text(
-                  '最近搜索',
+                  tr('最近搜索'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: scheme.onSurfaceVariant,
@@ -301,7 +302,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ),
                 onPressed: _clearAllHistory,
                 icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                label: const Text('全部删除'),
+                label: Text(tr('全部删除')),
               ),
             ],
           ),
@@ -324,7 +325,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   ),
                   onPressed: () => _applyHistoryTerm(term),
                   deleteIcon: const Icon(Icons.close, size: 16),
-                  deleteButtonTooltipMessage: '删除 $term',
+                  deleteButtonTooltipMessage: tr('删除 {0}', [term]),
                   onDeleted: () => _removeHistoryItem(term),
                 ),
             ],
@@ -411,22 +412,22 @@ IconData _icon(String type) => switch (type) {
     };
 
 String _label(String type) => switch (type) {
-      'TASK' => '任务',
-      'EVENT' => '日程',
-      'PROJECT' => '项目',
-      'LIST' => '清单',
-      'HABIT' => '习惯',
-      'RELATIONSHIP' => '关系空间',
-      'LIFE_EVENT' => '生活事件',
-      'ANNIVERSARY' => '纪念日',
-      'GOAL' => '目标',
-      'SAVED_ITEM' => '资料',
-      'LOCATION' => '地点',
-      'TRIP' => '旅行',
-      'FIRST_AID' => '急救知识',
-      'HOUSEHOLD' => '家庭物品',
-      'MEDICATION' => '用药提醒',
-      'FINANCE' => '财务收支',
-      'SUBSCRIPTION' => '订阅与续费',
-      _ => '记录',
+      'TASK' => tr('任务'),
+      'EVENT' => tr('日程'),
+      'PROJECT' => tr('项目'),
+      'LIST' => tr('清单'),
+      'HABIT' => tr('习惯'),
+      'RELATIONSHIP' => tr('关系空间'),
+      'LIFE_EVENT' => tr('生活事件'),
+      'ANNIVERSARY' => tr('纪念日'),
+      'GOAL' => tr('目标'),
+      'SAVED_ITEM' => tr('资料'),
+      'LOCATION' => tr('地点'),
+      'TRIP' => tr('旅行'),
+      'FIRST_AID' => tr('急救知识'),
+      'HOUSEHOLD' => tr('家庭物品'),
+      'MEDICATION' => tr('用药提醒'),
+      'FINANCE' => tr('财务收支'),
+      'SUBSCRIPTION' => tr('订阅与续费'),
+      _ => tr('记录'),
     };

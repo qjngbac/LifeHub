@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MoodOption {
   const MoodOption({
@@ -26,64 +27,64 @@ abstract final class MoodCatalog {
   static const angry = 'ANGRY';
   static const sad = 'SAD';
 
-  static const values = <MoodOption>[
+  static final values = <MoodOption>[
     MoodOption(
       code: happy,
-      label: '开心',
+      label: tr('开心'),
       emoji: '😊',
       color: Color(0xFFFFD166),
     ),
     MoodOption(
       code: joyful,
-      label: '兴奋',
+      label: tr('兴奋'),
       emoji: '🥳',
       color: Color(0xFFFFB86B),
     ),
     MoodOption(
       code: calm,
-      label: '平静',
+      label: tr('平静'),
       emoji: '😌',
       color: Color(0xFFA8DADC),
     ),
     MoodOption(
       code: hopeful,
-      label: '期待',
+      label: tr('期待'),
       emoji: '🥰',
       color: Color(0xFFCDB4DB),
     ),
     MoodOption(
       code: tired,
-      label: '疲惫',
+      label: tr('疲惫'),
       emoji: '😫',
       color: Color(0xFFB8C0D9),
     ),
     MoodOption(
       code: anxious,
-      label: '焦虑',
+      label: tr('焦虑'),
       emoji: '😟',
       color: Color(0xFF9EC5E6),
     ),
     MoodOption(
       code: low,
-      label: '低落',
+      label: tr('低落'),
       emoji: '😔',
       color: Color(0xFFB8B8D1),
     ),
     MoodOption(
       code: irritated,
-      label: '烦躁',
+      label: tr('烦躁'),
       emoji: '😣',
       color: Color(0xFFF4A6A6),
     ),
     MoodOption(
       code: angry,
-      label: '生气',
+      label: tr('生气'),
       emoji: '😠',
       color: Color(0xFFEF7D7D),
     ),
     MoodOption(
       code: sad,
-      label: '难过',
+      label: tr('难过'),
       emoji: '😢',
       color: Color(0xFF8FB5D9),
     ),

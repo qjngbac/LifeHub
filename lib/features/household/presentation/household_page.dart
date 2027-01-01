@@ -12,6 +12,7 @@ import 'package:lifehub/features/household/presentation/maintenance_page.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 表单统一的输入框样式。
 ///
@@ -64,10 +65,10 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('家庭物品与保修'),
+        title: Text(tr('家庭物品与保修')),
         actions: [
           IconButton(
-            tooltip: '周期维护',
+            tooltip: tr('周期维护'),
             icon: const Icon(Icons.home_repair_service_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -79,7 +80,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(repository),
         icon: const Icon(Icons.add),
-        label: const Text('物品'),
+        label: Text(tr('物品')),
       ),
       body: FutureBuilder<List<HouseholdItemEntry>>(
         key: ValueKey(revision),
@@ -98,11 +99,11 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                       color: Theme.of(context).colorScheme.error,
                     ),
                     const SizedBox(height: 10),
-                    const Text('物品数据加载失败，请重试'),
+                    Text(tr('物品数据加载失败，请重试')),
                     const SizedBox(height: 12),
                     FilledButton.tonal(
                       onPressed: () => setState(() => revision++),
-                      child: const Text('重试'),
+                      child: Text(tr('重试')),
                     ),
                   ],
                 ),
@@ -170,7 +171,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
           children: [
             Expanded(
               child: _OverviewMetric(
-                label: '物品总数',
+                label: tr('物品总数'),
                 value: '${counts['ALL'] ?? 0}',
                 color: scheme.onSurface,
               ),
@@ -182,7 +183,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
             ),
             Expanded(
               child: _OverviewMetric(
-                label: '保修中',
+                label: tr('保修中'),
                 value: '${counts['WARRANTY'] ?? 0}',
                 color: scheme.primary,
               ),
@@ -194,7 +195,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
             ),
             Expanded(
               child: _OverviewMetric(
-                label: '需关注',
+                label: tr('需关注'),
                 value: '$attentionCount',
                 color: attentionCount > 0 ? warnColor : scheme.outline,
               ),
@@ -206,11 +207,11 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
   }
 
   Widget _buildFilters(Map<String, int> counts) {
-    const entries = [
-      ('ALL', '全部'),
-      ('WARRANTY', '保修中'),
-      ('EXPIRING', '临期 / 已过期'),
-      ('LOW_STOCK', '需补货'),
+    final entries = [
+      ('ALL', tr('全部')),
+      ('WARRANTY', tr('保修中')),
+      ('EXPIRING', tr('临期 / 已过期')),
+      ('LOW_STOCK', tr('需补货')),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -238,18 +239,18 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
     if (nothingAtAll) {
       return _EmptyState(
         icon: Icons.inventory_2_outlined,
-        title: '还没有记录任何物品',
-        message: '家电数码记保修，日用消耗品记库存与保质期，\n到期前会自动提醒。',
-        actionLabel: '添加第一个物品',
+        title: tr('还没有记录任何物品'),
+        message: tr('家电数码记保修，日用消耗品记库存与保质期，\n到期前会自动提醒。'),
+        actionLabel: tr('添加第一个物品'),
         onAction: () => _add(HouseholdRepository(ref.read(databaseProvider))),
       );
     }
     if (values.isEmpty) {
       return _EmptyState(
         icon: Icons.filter_alt_off_outlined,
-        title: '当前筛选下没有物品',
-        message: '换个筛选条件看看，或者补充一条新记录。',
-        actionLabel: '查看全部',
+        title: tr('当前筛选下没有物品'),
+        message: tr('换个筛选条件看看，或者补充一条新记录。'),
+        actionLabel: tr('查看全部'),
         onAction: () => setState(() => filter = 'ALL'),
       );
     }
@@ -393,7 +394,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
                     ] else if (row.specsSubtitle == null) ...[
                       const SizedBox(height: 3),
                       Text(
-                        isConsumable ? '未设置单位与阈值' : '未填写品牌与型号',
+                        isConsumable ? tr('未设置单位与阈值') : tr('未填写品牌与型号'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.outline,
                         ),
@@ -433,7 +434,7 @@ class _HouseholdPageState extends ConsumerState<HouseholdPage> {
     setState(() => revision++);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('已添加「${draft.name}」')));
+      ..showSnackBar(SnackBar(content: Text(tr('已添加「{0}」', [draft.name]))));
   }
 }
 
@@ -473,21 +474,21 @@ class _ItemRow {
 
   /// 状态徽章：2 = 红（已失效）、1 = 橙（要处理）、0 = 普通提醒。
   ({String text, int tone})? get badge {
-    if (expired) return (text: '已过期', tone: 2);
-    if (warranty == WarrantyState.expired) return (text: '保修已到期', tone: 2);
-    if (lowStock) return (text: '需补货', tone: 1);
-    if (expiring) return (text: '临期', tone: 1);
+    if (expired) return (text: tr('已过期'), tone: 2);
+    if (warranty == WarrantyState.expired) return (text: tr('保修已到期'), tone: 2);
+    if (lowStock) return (text: tr('需补货'), tone: 1);
+    if (expiring) return (text: tr('临期'), tone: 1);
     if (warranty == WarrantyState.expiringSoon) {
       final end = item.warrantyEndDate;
       if (end != null) {
         final days = DateKeys.fromLocalDateKey(end)
             .difference(DateTime(now.year, now.month, now.day))
             .inDays;
-        return (text: days <= 0 ? '今天到期' : '剩 $days 天', tone: 1);
+        return (text: days <= 0 ? tr('今天到期') : tr('剩 {0} 天', [days]), tone: 1);
       }
-      return (text: '即将到期', tone: 1);
+      return (text: tr('即将到期'), tone: 1);
     }
-    if (warranty == WarrantyState.active) return (text: '保修中', tone: 0);
+    if (warranty == WarrantyState.active) return (text: tr('保修中'), tone: 0);
     return null;
   }
 
@@ -495,10 +496,10 @@ class _ItemRow {
   String? get specsSubtitle {
     if (consumable != null) {
       final parts = <String>[];
-      if ((item.unit ?? '').trim().isNotEmpty) parts.add('单位 ${item.unit}');
+      if ((item.unit ?? '').trim().isNotEmpty) parts.add(tr('单位 {0}', [item.unit]));
       final minimum = item.minimumQuantity;
       if (minimum != null) {
-        parts.add('低于 ${_number(minimum)} 提醒');
+        parts.add(tr('低于 {0} 提醒', [_number(minimum)]));
       }
       return parts.isEmpty ? null : parts.join(' · ');
     }
@@ -515,12 +516,12 @@ class _ItemRow {
   String? get dateSubtitle {
     if (consumable != null) {
       if (item.expiryDate != null) {
-        return '保质至 ${_shortDate(item.expiryDate!)}';
+        return tr('保质至 {0}', [_shortDate(item.expiryDate!)]);
       }
       return null;
     }
     if (item.warrantyEndDate != null) {
-      return '保修至 ${_shortDate(item.warrantyEndDate!)}';
+      return tr('保修至 {0}', [_shortDate(item.warrantyEndDate!)]);
     }
     return null;
   }
@@ -532,7 +533,7 @@ class _ItemRow {
     if (s != null && d != null) return '$s · $d';
     if (s != null) return s;
     if (d != null) return d;
-    return consumable != null ? '未设置单位与阈值' : '未填写品牌与型号';
+    return consumable != null ? tr('未设置单位与阈值') : tr('未填写品牌与型号');
   }
 }
 
@@ -643,7 +644,7 @@ class _QuantityStepper extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             padding: EdgeInsets.zero,
-            tooltip: '减少 1',
+            tooltip: tr('减少 1'),
             onPressed: () => onChanged(-1),
           ),
           ConstrainedBox(
@@ -662,7 +663,7 @@ class _QuantityStepper extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             padding: EdgeInsets.zero,
-            tooltip: '增加 1',
+            tooltip: tr('增加 1'),
             onPressed: () => onChanged(1),
           ),
         ],
@@ -821,7 +822,7 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
     final digits = FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'));
 
     return KeyboardSafeFormDialog(
-      title: Text(current == null ? '添加家庭物品' : '编辑家庭物品'),
+      title: Text(current == null ? tr('添加家庭物品') : tr('编辑家庭物品')),
       body: Form(
         key: _formKey,
         child: Column(
@@ -831,16 +832,16 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
             SegmentedButton<HouseholdItemKind>(
               showSelectedIcon: false,
               expandedInsets: EdgeInsets.zero,
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: HouseholdItemKind.durable,
                   icon: Icon(Icons.devices_other_outlined, size: 18),
-                  label: Text('家电数码'),
+                  label: Text(tr('家电数码')),
                 ),
                 ButtonSegment(
                   value: HouseholdItemKind.consumable,
                   icon: Icon(Icons.shopping_basket_outlined, size: 18),
-                  label: Text('日用消耗'),
+                  label: Text(tr('日用消耗')),
                 ),
               ],
               selected: {_kind},
@@ -851,20 +852,20 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  '记录库存与保质期，低于阈值或临期会提示补货。',
+                  tr('记录库存与保质期，低于阈值或临期会提示补货。'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.outline,
                       ),
                 ),
               ),
-            const _SectionLabel('基础信息'),
+            _SectionLabel(tr('基础信息')),
             TextFormField(
               controller: _name,
               autofocus: true,
               textInputAction: TextInputAction.next,
-              decoration: _fieldDecoration(context, label: '名称'),
+              decoration: _fieldDecoration(context, label: tr('名称')),
               validator: (value) => (value ?? '').trim().isEmpty
-                  ? '请输入物品名称'
+                  ? tr('请输入物品名称')
                   : null,
             ),
             const SizedBox(height: 12),
@@ -873,8 +874,8 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                 controller: _brand,
                 decoration: _fieldDecoration(
                   context,
-                  label: '品牌 / 型号',
-                  hint: '选填',
+                  label: tr('品牌 / 型号'),
+                  hint: tr('选填'),
                 ),
               )
             else
@@ -888,12 +889,12 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
                       inputFormatters: [digits],
-                      decoration: _fieldDecoration(context, label: '库存数量'),
+                      decoration: _fieldDecoration(context, label: tr('库存数量')),
                       validator: (value) {
                         final text = (value ?? '').trim();
-                        if (text.isEmpty) return '请填写数量';
+                        if (text.isEmpty) return tr('请填写数量');
                         final parsed = double.tryParse(text);
-                        if (parsed == null || parsed < 0) return '数量无效';
+                        if (parsed == null || parsed < 0) return tr('数量无效');
                         return null;
                       },
                     ),
@@ -904,14 +905,14 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                       controller: _unit,
                       decoration: _fieldDecoration(
                         context,
-                        label: '单位',
-                        hint: '个 / 瓶',
+                        label: tr('单位'),
+                        hint: tr('个 / 瓶'),
                       ),
                     ),
                   ),
                 ],
               ),
-            const _SectionLabel('购买与期限'),
+            _SectionLabel(tr('购买与期限')),
             if (_kind == HouseholdItemKind.durable) ...[
               TextFormField(
                 controller: _amount,
@@ -920,15 +921,15 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                 inputFormatters: [digits],
                 decoration: _fieldDecoration(
                   context,
-                  label: '购买金额',
-                  suffix: '元',
-                  hint: '选填',
+                  label: tr('购买金额'),
+                  suffix: tr('元'),
+                  hint: tr('选填'),
                 ),
                 validator: (value) {
                   final text = (value ?? '').trim();
                   if (text.isEmpty) return null;
                   final parsed = double.tryParse(text);
-                  if (parsed == null || parsed < 0) return '请输入有效金额';
+                  if (parsed == null || parsed < 0) return tr('请输入有效金额');
                   return null;
                 },
               ),
@@ -937,7 +938,7 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                 children: [
                   Expanded(
                     child: _DateField(
-                      label: '购买日期',
+                      label: tr('购买日期'),
                       value: _purchase,
                       onChanged: (value) => setState(() => _purchase = value),
                     ),
@@ -945,7 +946,7 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _DateField(
-                      label: '保修截止',
+                      label: tr('保修截止'),
                       value: _warranty,
                       onChanged: (value) => setState(() => _warranty = value),
                     ),
@@ -960,14 +961,14 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                 inputFormatters: [digits],
                 decoration: _fieldDecoration(
                   context,
-                  label: '低于该数量提醒补货',
-                  hint: '选填',
+                  label: tr('低于该数量提醒补货'),
+                  hint: tr('选填'),
                 ),
                 validator: (value) {
                   final text = (value ?? '').trim();
                   if (text.isEmpty) return null;
                   final parsed = double.tryParse(text);
-                  if (parsed == null || parsed < 0) return '请输入有效数量';
+                  if (parsed == null || parsed < 0) return tr('请输入有效数量');
                   return null;
                 },
               ),
@@ -976,7 +977,7 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                 children: [
                   Expanded(
                     child: _DateField(
-                      label: '购买日期',
+                      label: tr('购买日期'),
                       value: _purchase,
                       onChanged: (value) => setState(() => _purchase = value),
                     ),
@@ -984,7 +985,7 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _DateField(
-                      label: '保质期截止',
+                      label: tr('保质期截止'),
                       value: _expiry,
                       onChanged: (value) => setState(() => _expiry = value),
                     ),
@@ -992,14 +993,14 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
                 ],
               ),
             ],
-            const _SectionLabel('备注'),
+            _SectionLabel(tr('备注')),
             TextFormField(
               controller: _notes,
               maxLines: 2,
               decoration: _fieldDecoration(
                 context,
-                label: '备注',
-                hint: '序列号、购买渠道、售后电话…',
+                label: tr('备注'),
+                hint: tr('序列号、购买渠道、售后电话…'),
               ),
             ),
           ],
@@ -1008,7 +1009,7 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: () {
@@ -1034,7 +1035,7 @@ class _HouseholdFormDialogState extends State<_HouseholdFormDialog> {
               ),
             );
           },
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );
@@ -1114,7 +1115,7 @@ class _DateField extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     value == null
-                        ? '未设置'
+                        ? tr('未设置')
                         : DateFormat('yyyy-MM-dd').format(value!),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: value == null ? scheme.outline : null,
@@ -1134,7 +1135,7 @@ class _DateField extends StatelessWidget {
               )
             else
               IconButton(
-                tooltip: '清除',
+                tooltip: tr('清除'),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: () => onChanged(null),
@@ -1197,14 +1198,14 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                                 context: context,
                                 barrierDismissible: false,
                                 builder: (context) => AlertDialog(
-                                        title: Text('删除「${item.name}」？'),
+                                        title: Text(tr('删除「{0}」？', [item.name])),
                                         content:
-                                            const Text('删除后将不再显示该物品的保修信息。'),
+                                            Text(tr('删除后将不再显示该物品的保修信息。')),
                                         actions: [
                                           TextButton(
                                               onPressed: () =>
                                                   Navigator.pop(context, false),
-                                              child: const Text('取消')),
+                                              child: Text(tr('取消'))),
                                           FilledButton(
                                             style: FilledButton.styleFrom(
                                               backgroundColor: Theme.of(context)
@@ -1216,7 +1217,7 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                                             ),
                                             onPressed: () =>
                                                 Navigator.pop(context, true),
-                                            child: const Text('删除'),
+                                            child: Text(tr('删除')),
                                           ),
                                         ])) ??
                             false;
@@ -1227,11 +1228,11 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                       }
                     },
                     itemBuilder: (_) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                               value: 'edit',
                               child: ListTile(
                                   leading: Icon(Icons.edit_outlined),
-                                  title: Text('编辑'))),
+                                  title: Text(tr('编辑')))),
                           PopupMenuItem(
                               value: 'delete',
                               child: ListTile(
@@ -1239,7 +1240,7 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .error),
-                                  title: Text('删除',
+                                  title: Text(tr('删除'),
                                       style: TextStyle(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -1298,7 +1299,7 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              item.itemKind == 'CONSUMABLE' ? '日用消耗品' : '家电数码',
+                              item.itemKind == 'CONSUMABLE' ? tr('日用消耗品') : tr('家电数码'),
                               style: Theme.of(context)
                                   .textTheme
                                   .titleSmall
@@ -1321,45 +1322,45 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                       if (item.itemKind == 'CONSUMABLE')
                         _InfoRow(
                           icon: Icons.inventory_2_outlined,
-                          label: '当前库存',
+                          label: tr('当前库存'),
                           value:
                               '${_number(item.quantity)}${item.unit ?? ''}${item.minimumQuantity == null ? '' : '（低于 ${_number(item.minimumQuantity!)} 提醒）'}',
                         ),
                       if ((item.brandModel ?? '').isNotEmpty)
                         _InfoRow(
                           icon: Icons.sell_outlined,
-                          label: '品牌型号',
+                          label: tr('品牌型号'),
                           value: item.brandModel!,
                         ),
                       if (item.purchaseAmountMinor != null)
                         _InfoRow(
                           icon: Icons.payments_outlined,
-                          label: '购买金额',
+                          label: tr('购买金额'),
                           value:
                               '¥${(item.purchaseAmountMinor! / 100).toStringAsFixed(2)}',
                         ),
                       if (item.purchaseDate != null)
                         _InfoRow(
                           icon: Icons.event_available_outlined,
-                          label: '购买日期',
+                          label: tr('购买日期'),
                           value: _shortDate(item.purchaseDate!),
                         ),
                       if (item.warrantyEndDate != null)
                         _InfoRow(
                           icon: Icons.verified_outlined,
-                          label: '保修截止',
+                          label: tr('保修截止'),
                           value: _shortDate(item.warrantyEndDate!),
                         ),
                       if (item.expiryDate != null)
                         _InfoRow(
                           icon: Icons.hourglass_bottom_outlined,
-                          label: '保质期至',
+                          label: tr('保质期至'),
                           value: _shortDate(item.expiryDate!),
                         ),
                       if ((item.notes ?? '').isNotEmpty)
                         _InfoRow(
                           icon: Icons.sticky_note_2_outlined,
-                          label: '备注',
+                          label: tr('备注'),
                           value: item.notes!,
                         ),
                       if (item.itemKind == 'CONSUMABLE') ...[
@@ -1373,7 +1374,7 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                                   if (mounted) setState(() => revision++);
                                 },
                                 icon: const Icon(Icons.remove),
-                                label: const Text('用掉 1'),
+                                label: Text(tr('用掉 1')),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -1384,7 +1385,7 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                                   if (mounted) setState(() => revision++);
                                 },
                                 icon: const Icon(Icons.add),
-                                label: const Text('补货 1'),
+                                label: Text(tr('补货 1')),
                               ),
                             ),
                           ],
@@ -1395,12 +1396,12 @@ class _HouseholdDetailState extends ConsumerState<_HouseholdDetail> {
                             await repository.addToShoppingList(item.id);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('已加入购物清单')),
+                                SnackBar(content: Text(tr('已加入购物清单'))),
                               );
                             }
                           },
                           icon: const Icon(Icons.add_shopping_cart),
-                          label: const Text('加入购物清单'),
+                          label: Text(tr('加入购物清单')),
                         ),
                       ],
                     ],

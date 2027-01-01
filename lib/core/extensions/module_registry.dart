@@ -1,3 +1,4 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 abstract interface class ModuleDescriptor {
   String get id;
   String get title;
@@ -51,11 +52,11 @@ class CoreModuleDescriptor implements ModuleDescriptor {
   final bool enabledByDefault;
 }
 
-const coreModules = <ModuleDescriptor>[
-  CoreModuleDescriptor('tasks', '任务'),
-  CoreModuleDescriptor('events', '日程'),
-  CoreModuleDescriptor('projects', '项目'),
-  CoreModuleDescriptor('courses', '课程'),
-  CoreModuleDescriptor('lists', '清单'),
-  CoreModuleDescriptor('habits', '习惯'),
+final coreModules = <ModuleDescriptor>[
+  CoreModuleDescriptor('tasks', tr('任务')),
+  CoreModuleDescriptor('events', tr('日程')),
+  CoreModuleDescriptor('projects', tr('项目')),
+  CoreModuleDescriptor('courses', tr('课程')),
+  CoreModuleDescriptor('lists', tr('清单')),
+  CoreModuleDescriptor('habits', tr('习惯')),
 ];

@@ -5,6 +5,7 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/household/data/maintenance_repository.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MaintenancePage extends ConsumerStatefulWidget {
   const MaintenancePage({super.key});
@@ -26,11 +27,11 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
         isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('周期维护')),
+      appBar: AppBar(title: Text(tr('周期维护'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(repository),
         icon: const Icon(Icons.add),
-        label: const Text('维护计划'),
+        label: Text(tr('维护计划')),
       ),
       body: FutureBuilder(
         key: ValueKey(revision),
@@ -49,11 +50,11 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                       color: colorScheme.error,
                     ),
                     const SizedBox(height: 10),
-                    const Text('维护计划加载失败，请重试'),
+                    Text(tr('维护计划加载失败，请重试')),
                     const SizedBox(height: 12),
                     FilledButton.tonal(
                       onPressed: () => setState(() => revision++),
-                      child: const Text('重试'),
+                      child: Text(tr('重试')),
                     ),
                   ],
                 ),
@@ -67,9 +68,9 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
           if (rows.isEmpty) {
             return ActionableEmptyState(
               icon: Icons.home_repair_service_outlined,
-              title: '还没有周期维护计划',
-              message: '滤芯更换、空调清洗、床品除螨等周期保养记在这里，到期自动提醒。',
-              actionLabel: '添加维护计划',
+              title: tr('还没有周期维护计划'),
+              message: tr('滤芯更换、空调清洗、床品除螨等周期保养记在这里，到期自动提醒。'),
+              actionLabel: tr('添加维护计划'),
               onAction: () => _add(repository),
             );
           }
@@ -91,8 +92,8 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                   ? colorScheme.error
                   : (isSoon ? warningColor : colorScheme.primary);
               final statusLabel = isOverdue
-                  ? '已逾期 ${-diffDays} 天'
-                  : (diffDays == 0 ? '今天到期' : '剩 $diffDays 天');
+                  ? tr('已逾期 {0} 天', [-diffDays])
+                  : (diffDays == 0 ? tr('今天到期') : tr('剩 {0} 天', [diffDays]));
 
               return Card(
                 elevation: 0,
@@ -167,7 +168,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '下次 ${DateFormat('yyyy-MM-dd').format(dueDate)} · 每 ${row.intervalDays} 天',
+                              tr('下次 {0} · 每 {1} 天', [DateFormat('yyyy-MM-dd').format(dueDate), row.intervalDays]),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                                 fontFeatures: const [
@@ -184,7 +185,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                             await repository.ensureCurrentTask(row.id);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('已生成维护任务')),
+                                SnackBar(content: Text(tr('已生成维护任务'))),
                               );
                             }
                           }
@@ -192,20 +193,20 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                             await repository.completePlan(row.id);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('已记录完成并推算下次周期')),
+                                SnackBar(content: Text(tr('已记录完成并推算下次周期'))),
                               );
                             }
                           }
                           if (mounted) setState(() => revision++);
                         },
-                        itemBuilder: (_) => const [
+                        itemBuilder: (_) => [
                           PopupMenuItem(
                             value: 'done',
                             child: Row(
                               children: [
                                 Icon(Icons.check_circle_outline, size: 18),
                                 SizedBox(width: 8),
-                                Text('完成本次维护'),
+                                Text(tr('完成本次维护')),
                               ],
                             ),
                           ),
@@ -215,7 +216,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                               children: [
                                 Icon(Icons.add_task_outlined, size: 18),
                                 SizedBox(width: 8),
-                                Text('生成维护任务'),
+                                Text(tr('生成维护任务')),
                               ],
                             ),
                           ),
@@ -267,7 +268,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
         builder: (context, setDialogState) {
           final scheme = Theme.of(context).colorScheme;
           return KeyboardSafeFormDialog(
-            title: const Text('添加维护计划'),
+            title: Text(tr('添加维护计划')),
             body: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -277,8 +278,8 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                   autofocus: true,
                   decoration: _inputDecoration(
                     context,
-                    label: '维护事项',
-                    hint: '例如 更换净水器滤芯',
+                    label: tr('维护事项'),
+                    hint: tr('例如 更换净水器滤芯'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -287,8 +288,8 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                   keyboardType: TextInputType.number,
                   decoration: _inputDecoration(
                     context,
-                    label: '间隔天数',
-                    hint: '如 30 / 90',
+                    label: tr('间隔天数'),
+                    hint: tr('如 30 / 90'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -324,7 +325,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '首次到期',
+                                tr('首次到期'),
                                 style: Theme.of(context)
                                     .textTheme
                                     .labelSmall
@@ -354,11 +355,11 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('保存'),
+                child: Text(tr('保存')),
               ),
             ],
           );
@@ -370,7 +371,7 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage> {
       if (parsedDays == null || parsedDays <= 0) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('请输入有效的天数')),
+            SnackBar(content: Text(tr('请输入有效的天数'))),
           );
         }
       } else {

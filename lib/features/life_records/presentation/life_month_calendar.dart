@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class LifeMonthCalendar extends StatelessWidget {
   const LifeMonthCalendar({
@@ -46,7 +47,7 @@ class LifeMonthCalendar extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      const ['一', '二', '三', '四', '五', '六', '日'][i],
+                      [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')][i],
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: i >= 5
@@ -120,7 +121,7 @@ class LifeMonthCalendar extends StatelessWidget {
                 return Semantics(
                   button: true,
                   selected: selected,
-                  label: '${date.year}年${date.month}月${date.day}日',
+                  label: tr('{0}年{1}月{2}日', [date.year, date.month, date.day]),
                   child: InkWell(
                     key: ValueKey('life-day-$key'),
                     borderRadius: BorderRadius.circular(14),
@@ -218,15 +219,15 @@ class LifeMonthCalendar extends StatelessWidget {
             children: [
               _LegendItem(
                 color: isDark ? const Color(0xFFF472B6) : const Color(0xFFE11D48),
-                label: '生理周期',
+                label: tr('生理周期'),
               ),
               _LegendItem(
                 color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB),
-                label: '共同/当天事件',
+                label: tr('共同/当天事件'),
               ),
               _LegendItem(
                 color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
-                label: '纪念日',
+                label: tr('纪念日'),
               ),
             ],
           ),

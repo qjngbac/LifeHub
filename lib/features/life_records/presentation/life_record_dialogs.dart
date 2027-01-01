@@ -10,6 +10,7 @@ import 'package:lifehub/features/life_records/data/relationship_repository.dart'
 import 'package:lifehub/features/life_records/domain/mood_catalog.dart';
 import 'package:lifehub/features/life_records/presentation/anniversary_form_page.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<MoodDraft?> showMoodRecordDialog(
   BuildContext context, {
@@ -25,7 +26,7 @@ Future<MoodDraft?> showMoodRecordDialog(
     barrierDismissible: false,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: Text('${date.month}月${date.day}日的心情'),
+        title: Text(tr('{0}月{1}日的心情', [date.month, date.day])),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -49,7 +50,7 @@ Future<MoodDraft?> showMoodRecordDialog(
               const SizedBox(height: 18),
               Row(
                 children: [
-                  const Text('感受强度'),
+                  Text(tr('感受强度')),
                   Expanded(
                     child: Slider(
                       value: intensity.toDouble(),
@@ -69,9 +70,9 @@ Future<MoodDraft?> showMoodRecordDialog(
                 minLines: 2,
                 maxLines: 4,
                 maxLength: 1000,
-                decoration: const InputDecoration(
-                  labelText: '想说的话（可选）',
-                  hintText: '只保存在本机，不进入全局搜索',
+                decoration: InputDecoration(
+                  labelText: tr('想说的话（可选）'),
+                  hintText: tr('只保存在本机，不进入全局搜索'),
                 ),
               ),
             ],
@@ -80,7 +81,7 @@ Future<MoodDraft?> showMoodRecordDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(
@@ -93,7 +94,7 @@ Future<MoodDraft?> showMoodRecordDialog(
                 relationshipId: relationshipId,
               ),
             ),
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -122,7 +123,7 @@ Future<LifeEventDraft?> showLifeEventDialog(
     barrierDismissible: false,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => KeyboardSafeFormDialog(
-        title: Text(current == null ? '添加当天事件' : '修改当天事件'),
+        title: Text(current == null ? tr('添加当天事件') : tr('修改当天事件')),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -132,7 +133,7 @@ Future<LifeEventDraft?> showLifeEventDialog(
               autofocus: true,
               maxLength: 500,
               decoration: InputDecoration(
-                labelText: '发生了什么',
+                labelText: tr('发生了什么'),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -146,11 +147,11 @@ Future<LifeEventDraft?> showLifeEventDialog(
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(Icons.schedule_outlined),
-              title: Text(time == null ? '不设置具体时间' : time!.format(context)),
+              title: Text(time == null ? tr('不设置具体时间') : time!.format(context)),
               trailing: time == null
                   ? null
                   : IconButton(
-                      tooltip: '清除时间',
+                      tooltip: tr('清除时间'),
                       icon: const Icon(Icons.close),
                       onPressed: () => setState(() => time = null),
                     ),
@@ -169,7 +170,7 @@ Future<LifeEventDraft?> showLifeEventDialog(
               minLines: 2,
               maxLines: 4,
               decoration: InputDecoration(
-                labelText: '补充记录（可选）',
+                labelText: tr('补充记录（可选）'),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -187,16 +188,16 @@ Future<LifeEventDraft?> showLifeEventDialog(
                 sensitive: relationshipId != null,
               ),
             ] else
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: Text('保存事件后，再次打开即可添加附件。'),
+                child: Text(tr('保存事件后，再次打开即可添加附件。')),
               ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () {
@@ -214,7 +215,7 @@ Future<LifeEventDraft?> showLifeEventDialog(
                 ),
               );
             },
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -242,27 +243,27 @@ Future<RelationshipDraft?> showRelationshipDialog(
     barrierDismissible: false,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => KeyboardSafeFormDialog(
-        title: Text(current == null ? '建立关系档案' : '修改关系档案'),
+        title: Text(current == null ? tr('建立关系档案') : tr('修改关系档案')),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: '对方名称'),
+              decoration: InputDecoration(labelText: tr('对方名称')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: nickname,
-              decoration: const InputDecoration(labelText: '昵称（可选）'),
+              decoration: InputDecoration(labelText: tr('昵称（可选）')),
             ),
             _DateField(
-              label: '在一起的日期（可选）',
+              label: tr('在一起的日期（可选）'),
               date: start,
               onChanged: (value) => setState(() => start = value),
             ),
             _DateField(
-              label: '生日（可选）',
+              label: tr('生日（可选）'),
               date: birthday,
               onChanged: (value) => setState(() => birthday = value),
             ),
@@ -271,7 +272,7 @@ Future<RelationshipDraft?> showRelationshipDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () {
@@ -287,7 +288,7 @@ Future<RelationshipDraft?> showRelationshipDialog(
                 ),
               );
             },
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -317,19 +318,19 @@ Future<CycleDraft?> showCycleDialog(
     barrierDismissible: false,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => KeyboardSafeFormDialog(
-        title: Text(current == null ? '手动记录生理期' : '编辑生理期记录'),
+        title: Text(current == null ? tr('手动记录生理期') : tr('编辑生理期记录')),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '仅记录实际日期，不做医疗判断或周期预测。',
+              tr('仅记录实际日期，不做医疗判断或周期预测。'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
             _DateField(
-              label: '开始日期',
+              label: tr('开始日期'),
               date: start,
               allowClear: false,
               onChanged: (value) {
@@ -344,7 +345,7 @@ Future<CycleDraft?> showCycleDialog(
               },
             ),
             _DateField(
-              label: '结束日期（可稍后补充）',
+              label: tr('结束日期（可稍后补充）'),
               date: end,
               firstDate: start,
               onChanged: (value) => setState(() => end = value),
@@ -352,14 +353,14 @@ Future<CycleDraft?> showCycleDialog(
             const SizedBox(height: 6),
             TextField(
               controller: note,
-              decoration: const InputDecoration(labelText: '备注（可选）'),
+              decoration: InputDecoration(labelText: tr('备注（可选）')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(
@@ -371,7 +372,7 @@ Future<CycleDraft?> showCycleDialog(
                 note: note.text,
               ),
             ),
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -420,12 +421,12 @@ class _DateField extends StatelessWidget {
         leading: const Icon(Icons.event_outlined),
         title: Text(label),
         subtitle: Text(date == null
-            ? '未设置'
+            ? tr('未设置')
             : '${date!.year}-${date!.month.toString().padLeft(2, '0')}-'
                 '${date!.day.toString().padLeft(2, '0')}'),
         trailing: date != null && allowClear
             ? IconButton(
-                tooltip: '清除日期',
+                tooltip: tr('清除日期'),
                 icon: const Icon(Icons.close),
                 onPressed: () => onChanged(null),
               )

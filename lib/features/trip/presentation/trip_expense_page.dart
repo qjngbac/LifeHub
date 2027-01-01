@@ -8,6 +8,7 @@ import 'package:lifehub/features/attachment/presentation/attachment_panel.dart';
 import 'package:lifehub/features/trip/data/trip_expense_repository.dart';
 import 'package:lifehub/features/trip/data/trip_repository.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class TripExpensePage extends ConsumerWidget {
   const TripExpensePage({required this.tripId, super.key});
@@ -30,7 +31,7 @@ class TripExpensePage extends ConsumerWidget {
       );
       final payer = expense.payer?.trim().isNotEmpty == true
           ? expense.payer!.trim()
-          : '未填写';
+          : tr('未填写');
       final byPayer = payers.putIfAbsent(expense.currency, () => {});
       byPayer.update(
         payer,
@@ -49,11 +50,11 @@ class TripExpensePage extends ConsumerWidget {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('旅行账单')),
+      appBar: AppBar(title: Text(tr('旅行账单'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(context, ref, repository),
         icon: const Icon(Icons.add),
-        label: const Text('记一笔'),
+        label: Text(tr('记一笔')),
       ),
       body: FutureBuilder<
           ({
@@ -69,12 +70,12 @@ class TripExpensePage extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('账单加载失败'),
+                  Text(tr('账单加载失败')),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => ref.read(refreshProvider.notifier).state++,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -104,14 +105,14 @@ class TripExpensePage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '合计',
+                        tr('合计'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 8),
                       if (data.totals.isEmpty)
-                        const Text('暂无花费')
+                        Text(tr('暂无花费'))
                       else
                         for (final entry in data.totals.entries)
                           Text(
@@ -126,7 +127,7 @@ class TripExpensePage extends ConsumerWidget {
                           ),
                       const SizedBox(height: 4),
                       Text(
-                        '不同币种分开统计，不做隐式汇率换算。',
+                        tr('不同币种分开统计，不做隐式汇率换算。'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -134,7 +135,7 @@ class TripExpensePage extends ConsumerWidget {
                       if (data.payers.isNotEmpty) ...[
                         const Divider(height: 24),
                         Text(
-                          '按付款人',
+                          tr('按付款人'),
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -161,7 +162,7 @@ class TripExpensePage extends ConsumerWidget {
                   padding: const EdgeInsets.all(32),
                   child: Center(
                     child: Text(
-                      '还没有记录花费',
+                      tr('还没有记录花费'),
                       style: TextStyle(color: scheme.outline),
                     ),
                   ),
@@ -237,7 +238,7 @@ class TripExpensePage extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: '编辑花费',
+                    tooltip: tr('编辑花费'),
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () {
                       Navigator.pop(sheetContext);
@@ -245,19 +246,19 @@ class TripExpensePage extends ConsumerWidget {
                     },
                   ),
                   IconButton(
-                    tooltip: '删除花费',
+                    tooltip: tr('删除花费'),
                     icon: Icon(Icons.delete_outline, color: scheme.error),
                     onPressed: () async {
                       final confirmed = await showDialog<bool>(
                             context: sheetContext,
                             barrierDismissible: false,
                             builder: (ctx) => AlertDialog(
-                              title: const Text('删除这条花费？'),
-                              content: Text('确定删除「${expense.title}」吗？'),
+                              title: Text(tr('删除这条花费？')),
+                              content: Text(tr('确定删除「{0}」吗？', [expense.title])),
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('取消'),
+                                  child: Text(tr('取消')),
                                 ),
                                 FilledButton(
                                   style: FilledButton.styleFrom(
@@ -265,7 +266,7 @@ class TripExpensePage extends ConsumerWidget {
                                     foregroundColor: scheme.onError,
                                   ),
                                   onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('删除'),
+                                  child: Text(tr('删除')),
                                 ),
                               ],
                             ),
@@ -295,7 +296,7 @@ class TripExpensePage extends ConsumerWidget {
               ),
               if (expense.notes?.trim().isNotEmpty == true) ...[
                 const SizedBox(height: 8),
-                Text('备注：${expense.notes!}'),
+                Text(tr('备注：{0}', [expense.notes!])),
               ],
               const SizedBox(height: 12),
               AttachmentPanel(
@@ -351,11 +352,11 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
   late String _currency;
   String? _error;
 
-  static const _currencies = {
-    'CNY': '人民币（CNY）',
-    'USD': '美元（USD）',
-    'EUR': '欧元（EUR）',
-    'JPY': '日元（JPY）',
+  static final _currencies = {
+    'CNY': tr('人民币（CNY）'),
+    'USD': tr('美元（USD）'),
+    'EUR': tr('欧元（EUR）'),
+    'JPY': tr('日元（JPY）'),
   };
 
   @override
@@ -391,17 +392,17 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
   void _submit() {
     final trimmedTitle = _title.text.trim();
     if (trimmedTitle.isEmpty) {
-      setState(() => _error = '请输入花费项目名称');
+      setState(() => _error = tr('请输入花费项目名称'));
       return;
     }
     final parsed = double.tryParse(_amount.text.trim());
     if (parsed == null || parsed <= 0) {
-      setState(() => _error = '请输入大于 0 的有效金额');
+      setState(() => _error = tr('请输入大于 0 的有效金额'));
       return;
     }
     final cents = (parsed * 100).round();
     if (cents <= 0) {
-      setState(() => _error = '请输入大于 0 的有效金额');
+      setState(() => _error = tr('请输入大于 0 的有效金额'));
       return;
     }
     final payer = _payer.text.trim();
@@ -427,7 +428,7 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
     final start = DateKeys.fromLocalDateKey(widget.trip.startDate);
     final end = DateKeys.fromLocalDateKey(widget.trip.endDate);
     return KeyboardSafeFormDialog(
-      title: Text(isEdit ? '编辑花费' : '记录花费'),
+      title: Text(isEdit ? tr('编辑花费') : tr('记录花费')),
       body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,7 +436,7 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
           TextField(
             controller: _title,
             autofocus: !isEdit,
-            decoration: const InputDecoration(labelText: '项目'),
+            decoration: InputDecoration(labelText: tr('项目')),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -444,7 +445,7 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
           TextField(
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: '金额'),
+            decoration: InputDecoration(labelText: tr('金额')),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -453,7 +454,7 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
           DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: _currency,
-            decoration: const InputDecoration(labelText: '币种'),
+            decoration: InputDecoration(labelText: tr('币种')),
             items: _currencies.entries
                 .map(
                   (entry) => DropdownMenuItem(
@@ -470,7 +471,7 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
           DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: _category,
-            decoration: const InputDecoration(labelText: '分类'),
+            decoration: InputDecoration(labelText: tr('分类')),
             items: TripExpenseCategory.values
                 .map(
                   (value) => DropdownMenuItem(
@@ -486,17 +487,17 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
           const SizedBox(height: 10),
           TextField(
             controller: _payer,
-            decoration: const InputDecoration(labelText: '付款人（可选）'),
+            decoration: InputDecoration(labelText: tr('付款人（可选）')),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _notes,
-            decoration: const InputDecoration(labelText: '备注（可选）'),
+            decoration: InputDecoration(labelText: tr('备注（可选）')),
           ),
           const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('日期'),
+            title: Text(tr('日期')),
             subtitle: Text(DateFormat('yyyy-MM-dd').format(_date)),
             trailing: const Icon(Icons.calendar_today_outlined, size: 18),
             onTap: () async {
@@ -522,9 +523,9 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
-        FilledButton(onPressed: _submit, child: const Text('保存')),
+        FilledButton(onPressed: _submit, child: Text(tr('保存'))),
       ],
     );
   }
@@ -536,10 +537,10 @@ String _date(int key) =>
 String _category(String value) => _categoryName(value);
 
 String _categoryName(String value) => switch (value) {
-      TripExpenseCategory.transport => '交通',
-      TripExpenseCategory.lodging => '住宿',
-      TripExpenseCategory.food => '餐饮',
-      TripExpenseCategory.ticket => '门票',
-      TripExpenseCategory.shopping => '购物',
-      _ => '其他',
+      TripExpenseCategory.transport => tr('交通'),
+      TripExpenseCategory.lodging => tr('住宿'),
+      TripExpenseCategory.food => tr('餐饮'),
+      TripExpenseCategory.ticket => tr('门票'),
+      TripExpenseCategory.shopping => tr('购物'),
+      _ => tr('其他'),
     };

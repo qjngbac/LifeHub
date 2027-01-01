@@ -9,6 +9,7 @@ import 'package:lifehub/features/library/data/saved_item_repository.dart';
 import 'package:lifehub/features/library/presentation/note_edit_page.dart';
 import 'package:lifehub/shared/ui/app_lock_dialogs.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 收藏页：链接、文章、图片、文档等"非便签类资料"。
 ///
@@ -33,7 +34,7 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
     final locked = lock.configured && !lock.isUnlocked;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('收藏')),
+      appBar: AppBar(title: Text(tr('收藏'))),
       body: FutureBuilder<List<SavedItemEntry>>(
         future: repository.listCollectibles(),
         builder: (context, snapshot) {
@@ -53,7 +54,7 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    '还没有收藏内容\n在底部“快速新增 → 收藏”里可以存链接',
+                    tr('还没有收藏内容\n在底部“快速新增 → 收藏”里可以存链接'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: theme.colorScheme.outline,
@@ -117,7 +118,7 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            masked ? '私密收藏' : item.title,
+                            masked ? tr('私密收藏') : item.title,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -150,7 +151,7 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
                     ],
                     const SizedBox(height: 6),
                     Text(
-                      DateFormat('yyyy年M月d日 HH:mm')
+                      DateFormat(tr('yyyy年M月d日 HH:mm'))
                           .format(DateTime.fromMillisecondsSinceEpoch(item.updatedAt)),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.outline.withValues(alpha: 0.85),
@@ -173,7 +174,7 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
     SavedItemEntry item,
   ) async {
     if (item.sensitive) {
-      final allowed = await ensureAppUnlocked(context, ref, title: '查看私密收藏');
+      final allowed = await ensureAppUnlocked(context, ref, title: tr('查看私密收藏'));
       if (!allowed) return;
     }
     if (!context.mounted) return;
@@ -202,7 +203,7 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
             children: [
               ListTile(
                 leading: const Icon(Icons.copy_outlined),
-                title: const Text('复制内容'),
+                title: Text(tr('复制内容')),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   final full = [
@@ -210,12 +211,12 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
                     if (item.content != null) item.content!,
                   ].join('\n\n');
                   Clipboard.setData(ClipboardData(text: full));
-                  _toast(context, '已复制');
+                  _toast(context, tr('已复制'));
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('编辑'),
+                title: Text(tr('编辑')),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _editItem(context, repository, item);
@@ -223,8 +224,8 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
               ),
               ListTile(
                 leading: const Icon(Icons.delete_outline, color: Colors.red),
-                title: const Text(
-                  '删除收藏',
+                title: Text(
+                  tr('删除收藏'),
                   style: TextStyle(color: Colors.red),
                 ),
                 onTap: () async {
@@ -235,9 +236,9 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: const Text('已删除该收藏'),
+                      content: Text(tr('已删除该收藏')),
                       action: SnackBarAction(
-                        label: '撤销',
+                        label: tr('撤销'),
                         onPressed: () async {
                           await repository.restore(item.id);
                           refresh.state++;
@@ -265,21 +266,21 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => KeyboardSafeFormDialog(
-        title: const Text('编辑收藏'),
+        title: Text(tr('编辑收藏')),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: titleController,
               maxLength: 500,
-              decoration: const InputDecoration(labelText: '标题'),
+              decoration: InputDecoration(labelText: tr('标题')),
             ),
             TextField(
               controller: contentController,
               maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: '链接或内容',
-                hintText: '网址、摘录或备注',
+              decoration: InputDecoration(
+                labelText: tr('链接或内容'),
+                hintText: tr('网址、摘录或备注'),
               ),
             ),
           ],
@@ -287,11 +288,11 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       ),
@@ -311,7 +312,7 @@ class _CollectiblesPageState extends ConsumerState<CollectiblesPage> {
     );
     refresh.state++;
     if (!context.mounted) return;
-    _toast(context, '已保存');
+    _toast(context, tr('已保存'));
   }
 
   void _toast(BuildContext context, String message) {

@@ -9,6 +9,7 @@ import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class LocationsPage extends ConsumerStatefulWidget {
   const LocationsPage({super.key});
@@ -38,10 +39,10 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('地点'),
+        title: Text(tr('地点')),
         actions: [
           IconButton(
-            tooltip: '已归档地点',
+            tooltip: tr('已归档地点'),
             icon: const Icon(Icons.inventory_2_outlined),
             onPressed: () => _showArchivedLocations(context, repository),
           ),
@@ -50,7 +51,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(context, repository),
         icon: const Icon(Icons.add_location_alt_outlined),
-        label: const Text('添加地点'),
+        label: Text(tr('添加地点')),
       ),
       body: Column(
         children: [
@@ -62,13 +63,13 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
               backgroundColor: WidgetStatePropertyAll(
                 scheme.surfaceContainerHighest.withValues(alpha: 0.48),
               ),
-              hintText: '搜索地点名称、地址或备注...',
+              hintText: tr('搜索地点名称、地址或备注...'),
               leading: const Icon(Icons.search, size: 20),
               trailing: query.isEmpty
                   ? null
                   : [
                       IconButton(
-                        tooltip: '清空搜索',
+                        tooltip: tr('清空搜索'),
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () {
                           _searchController.clear();
@@ -87,7 +88,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                 for (final type in ['ALL', ...LocationType.values]) ...[
                   ChoiceChip(
                     showCheckmark: false,
-                    label: Text(type == 'ALL' ? '全部' : _typeLabel(type)),
+                    label: Text(type == 'ALL' ? tr('全部') : _typeLabel(type)),
                     selected: _filterType == type,
                     onSelected: (selected) {
                       if (selected) setState(() => _filterType = type);
@@ -109,13 +110,13 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('地点加载失败'),
+                        Text(tr('地点加载失败')),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: () =>
                               ref.read(refreshProvider.notifier).state++,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('重试'),
+                          label: Text(tr('重试')),
                         ),
                       ],
                     ),
@@ -135,11 +136,11 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                   final isFiltered = query.isNotEmpty || _filterType != 'ALL';
                   return ActionableEmptyState(
                     icon: Icons.location_off_outlined,
-                    title: isFiltered ? '没有匹配的地点' : '暂无地点',
+                    title: isFiltered ? tr('没有匹配的地点') : tr('暂无地点'),
                     message: isFiltered
-                        ? '可尝试清空关键词或切换分类筛选。'
-                        : '点击右下角按钮添加常用地址、景点与餐厅，支持剪贴板智能识别。',
-                    actionLabel: isFiltered ? '清空筛选' : '立即添加',
+                        ? tr('可尝试清空关键词或切换分类筛选。')
+                        : tr('点击右下角按钮添加常用地址、景点与餐厅，支持剪贴板智能识别。'),
+                    actionLabel: isFiltered ? tr('清空筛选') : tr('立即添加'),
                     onAction: isFiltered
                         ? () {
                             _searchController.clear();
@@ -274,20 +275,20 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                                 location.address!.trim().isNotEmpty)
                               IconButton(
                                 icon: const Icon(Icons.copy_outlined, size: 18),
-                                tooltip: '复制地址',
+                                tooltip: tr('复制地址'),
                                 onPressed: () {
                                   Clipboard.setData(
                                     ClipboardData(text: location.address!),
                                   );
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('地址已复制到剪贴板'),
+                                    SnackBar(
+                                      content: Text(tr('地址已复制到剪贴板')),
                                     ),
                                   );
                                 },
                               ),
                             PopupMenuButton<String>(
-                              tooltip: '地点操作',
+                              tooltip: tr('地点操作'),
                               onSelected: (value) async {
                                 if (value == 'edit') {
                                   await _openForm(
@@ -308,18 +309,18 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                                 }
                               },
                               itemBuilder: (_) => [
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'edit',
-                                  child: Text('编辑'),
+                                  child: Text(tr('编辑')),
                                 ),
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'archive',
-                                  child: Text('归档'),
+                                  child: Text(tr('归档')),
                                 ),
                                 PopupMenuItem(
                                   value: 'delete',
                                   child: Text(
-                                    '删除',
+                                    tr('删除'),
                                     style: TextStyle(color: scheme.error),
                                   ),
                                 ),
@@ -374,7 +375,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: Text(
-                      '已归档地点 (${archived.length})',
+                      tr('已归档地点 ({0})', [archived.length]),
                       style: Theme.of(sheetContext)
                           .textTheme
                           .titleMedium
@@ -387,9 +388,9 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (archived.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(24),
-                      child: Center(child: Text('暂无已归档的地点')),
+                      child: Center(child: Text(tr('暂无已归档的地点'))),
                     )
                   else
                     Flexible(
@@ -413,7 +414,7 @@ class _LocationsPageState extends ConsumerState<LocationsPage> {
                                   )
                                 : null,
                             trailing: FilledButton.tonal(
-                              child: const Text('恢复'),
+                              child: Text(tr('恢复')),
                               onPressed: () async {
                                 await repository.restore(item.id);
                                 ref.read(refreshProvider.notifier).state++;
@@ -453,19 +454,19 @@ class _LocationDetailPage extends ConsumerWidget {
             (snapshot.connectionState == ConnectionState.done &&
                 (!snapshot.hasData || snapshot.data!.deletedAt != null))) {
           return Scaffold(
-            appBar: AppBar(title: const Text('地点详情')),
+            appBar: AppBar(title: Text(tr('地点详情'))),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    snapshot.hasError ? '加载失败，记录可能不存在或已删除' : '记录不存在或已删除',
+                    snapshot.hasError ? tr('加载失败，记录可能不存在或已删除') : tr('记录不存在或已删除'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => ref.read(refreshProvider.notifier).state++,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -474,7 +475,7 @@ class _LocationDetailPage extends ConsumerWidget {
         }
         if (!snapshot.hasData) {
           return Scaffold(
-            appBar: AppBar(title: const Text('地点详情')),
+            appBar: AppBar(title: Text(tr('地点详情'))),
             body: const Center(child: CircularProgressIndicator()),
           );
         }
@@ -486,7 +487,7 @@ class _LocationDetailPage extends ConsumerWidget {
             title: Text(location.name),
             actions: [
               IconButton(
-                tooltip: '编辑地点',
+                tooltip: tr('编辑地点'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () async {
                   final draft =
@@ -497,7 +498,7 @@ class _LocationDetailPage extends ConsumerWidget {
                 },
               ),
               PopupMenuButton<String>(
-                tooltip: '更多操作',
+                tooltip: tr('更多操作'),
                 onSelected: (action) async {
                   if (action == 'archive') {
                     await repository.archive(location.id);
@@ -522,13 +523,13 @@ class _LocationDetailPage extends ConsumerWidget {
                   PopupMenuItem(
                     value: location.status == 'ARCHIVED' ? 'restore' : 'archive',
                     child: Text(
-                      location.status == 'ARCHIVED' ? '恢复地点' : '归档地点',
+                      location.status == 'ARCHIVED' ? tr('恢复地点') : tr('归档地点'),
                     ),
                   ),
                   const PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text('删除地点', style: TextStyle(color: scheme.error)),
+                    child: Text(tr('删除地点'), style: TextStyle(color: scheme.error)),
                   ),
                 ],
               ),
@@ -561,29 +562,29 @@ class _LocationDetailPage extends ConsumerWidget {
                           size: 20,
                         ),
                       ),
-                      title: const Text('类型'),
+                      title: Text(tr('类型')),
                       subtitle: Text(_typeLabel(location.locationType)),
                     ),
                     if (location.address != null)
                       ListTile(
-                        title: const Text('地址'),
+                        title: Text(tr('地址')),
                         subtitle: SelectableText(location.address!),
                         trailing: IconButton(
-                          tooltip: '复制地址',
+                          tooltip: tr('复制地址'),
                           icon: const Icon(Icons.copy_outlined, size: 18),
                           onPressed: () {
                             Clipboard.setData(
                               ClipboardData(text: location.address!),
                             );
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('地址已复制到剪贴板')),
+                              SnackBar(content: Text(tr('地址已复制到剪贴板'))),
                             );
                           },
                         ),
                       ),
                     if (location.latitude != null)
                       ListTile(
-                        title: const Text('坐标'),
+                        title: Text(tr('坐标')),
                         subtitle: SelectableText(
                           '${location.latitude}, ${location.longitude}',
                           style: const TextStyle(
@@ -593,7 +594,7 @@ class _LocationDetailPage extends ConsumerWidget {
                       ),
                     if (location.notes != null)
                       ListTile(
-                        title: const Text('备注'),
+                        title: Text(tr('备注')),
                         subtitle: Text(location.notes!),
                       ),
                   ],
@@ -624,12 +625,12 @@ Future<bool> _confirmDeleteLocation(
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          title: const Text('删除地点？'),
-          content: Text('确定删除「${location.name}」吗？可在回收站中恢复。'),
+          title: Text(tr('删除地点？')),
+          content: Text(tr('确定删除「{0}」吗？可在回收站中恢复。', [location.name])),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -637,7 +638,7 @@ Future<bool> _confirmDeleteLocation(
                 foregroundColor: scheme.onError,
               ),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('删除'),
+              child: Text(tr('删除')),
             ),
           ],
         ),
@@ -725,7 +726,7 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
   void _submit() {
     final trimmedName = _name.text.trim();
     if (trimmedName.isEmpty) {
-      setState(() => _nameError = '请输入地点名称');
+      setState(() => _nameError = tr('请输入地点名称'));
       return;
     }
     final trimmedAddress = _address.text.trim();
@@ -748,7 +749,7 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
     final isEdit = widget.current != null;
     final scheme = Theme.of(context).colorScheme;
     return KeyboardSafeFormDialog(
-      title: Text(isEdit ? '编辑地点' : '添加地点'),
+      title: Text(isEdit ? tr('编辑地点') : tr('添加地点')),
       body: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -772,7 +773,7 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          '智能文本识别',
+                          tr('智能文本识别'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -790,8 +791,8 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
                           Icons.content_paste_go_outlined,
                           size: 16,
                         ),
-                        label: const Text(
-                          '从文本填充',
+                        label: Text(
+                          tr('从文本填充'),
                           style: TextStyle(fontSize: 12),
                         ),
                       ),
@@ -801,10 +802,10 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
                     controller: _sharedText,
                     minLines: 1,
                     maxLines: 3,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      labelText: '粘贴分享文本（可选）',
-                      hintText: '例如地图或聊天中复制的地点名称和地址',
+                      labelText: tr('粘贴分享文本（可选）'),
+                      hintText: tr('例如地图或聊天中复制的地点名称和地址'),
                     ),
                   ),
                 ],
@@ -814,7 +815,7 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
             controller: _name,
             autofocus: !isEdit,
             decoration: InputDecoration(
-              labelText: '名称',
+              labelText: tr('名称'),
               errorText: _nameError,
             ),
             onChanged: (_) {
@@ -825,7 +826,7 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
           DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: _type,
-            decoration: const InputDecoration(labelText: '类型'),
+            decoration: InputDecoration(labelText: tr('类型')),
             items: LocationType.values
                 .map(
                   (value) => DropdownMenuItem(
@@ -841,34 +842,34 @@ class _LocationFormDialogState extends State<_LocationFormDialog> {
           const SizedBox(height: 10),
           TextField(
             controller: _address,
-            decoration: const InputDecoration(labelText: '地址'),
+            decoration: InputDecoration(labelText: tr('地址')),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _notes,
-            decoration: const InputDecoration(labelText: '备注'),
+            decoration: InputDecoration(labelText: tr('备注')),
           ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
-        FilledButton(onPressed: _submit, child: const Text('保存')),
+        FilledButton(onPressed: _submit, child: Text(tr('保存'))),
       ],
     );
   }
 }
 
 String _typeLabel(String value) => switch (value) {
-      LocationType.home => '住所',
-      LocationType.school => '学校',
-      LocationType.work => '工作地',
-      LocationType.scenic => '景点',
-      LocationType.restaurant => '餐厅',
-      LocationType.transport => '交通',
-      _ => '地点',
+      LocationType.home => tr('住所'),
+      LocationType.school => tr('学校'),
+      LocationType.work => tr('工作地'),
+      LocationType.scenic => tr('景点'),
+      LocationType.restaurant => tr('餐厅'),
+      LocationType.transport => tr('交通'),
+      _ => tr('地点'),
     };
 
 IconData _typeIcon(String value) => switch (value) {

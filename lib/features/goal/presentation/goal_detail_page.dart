@@ -10,6 +10,7 @@ import 'package:lifehub/features/project/presentation/projects_page.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class GoalDetailPage extends ConsumerWidget {
   const GoalDetailPage({super.key, required this.goalId});
@@ -39,19 +40,19 @@ class GoalDetailPage extends ConsumerWidget {
                 (!snapshot.hasData ||
                     (snapshot.data![0] as GoalEntry).deletedAt != null))) {
           return Scaffold(
-            appBar: AppBar(title: const Text('目标详情')),
+            appBar: AppBar(title: Text(tr('目标详情'))),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    snapshot.hasError ? '加载失败，记录可能不存在或已删除' : '记录不存在或已删除',
+                    snapshot.hasError ? tr('加载失败，记录可能不存在或已删除') : tr('记录不存在或已删除'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => ref.read(refreshProvider.notifier).state++,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -81,7 +82,7 @@ class GoalDetailPage extends ConsumerWidget {
             title: Text(goal.name),
             actions: [
               IconButton(
-                tooltip: '编辑目标',
+                tooltip: tr('编辑目标'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () async {
                   final draft = await showGoalFormDialog(context, current: goal);
@@ -91,7 +92,7 @@ class GoalDetailPage extends ConsumerWidget {
                 },
               ),
               PopupMenuButton<String>(
-                tooltip: '更多操作',
+                tooltip: tr('更多操作'),
                 onSelected: (action) =>
                     _handleAction(context, ref, repository, goal, action),
                 itemBuilder: (_) => [
@@ -100,13 +101,13 @@ class GoalDetailPage extends ConsumerWidget {
                         ? 'restore'
                         : 'archive',
                     child: Text(
-                      goal.status == GoalStatus.archived ? '恢复目标' : '归档目标',
+                      goal.status == GoalStatus.archived ? tr('恢复目标') : tr('归档目标'),
                     ),
                   ),
                   const PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text('删除目标', style: TextStyle(color: scheme.error)),
+                    child: Text(tr('删除目标'), style: TextStyle(color: scheme.error)),
                   ),
                 ],
               ),
@@ -128,10 +129,10 @@ class GoalDetailPage extends ConsumerWidget {
                   : Icons.add,
             ),
             label: Text(switch (goal.progressMode) {
-              GoalProgressMode.manual => '调整进度',
-              GoalProgressMode.task => '关联任务',
-              GoalProgressMode.project => '关联项目',
-              _ => '里程碑',
+              GoalProgressMode.manual => tr('调整进度'),
+              GoalProgressMode.task => tr('关联任务'),
+              GoalProgressMode.project => tr('关联项目'),
+              _ => tr('里程碑'),
             }),
           ),
           body: ListView(
@@ -155,7 +156,7 @@ class GoalDetailPage extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '总体进度 · ${_modeLabel(goal.progressMode)}',
+                            tr('总体进度 · {0}', [_modeLabel(goal.progressMode)]),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -208,7 +209,7 @@ class GoalDetailPage extends ConsumerWidget {
               const SizedBox(height: 12),
               if (goal.progressMode == GoalProgressMode.milestone) ...[
                 Text(
-                  '里程碑 (${milestones.where((m) => m.completedAt != null).length}/${milestones.length})',
+                  tr('里程碑 ({0}/{1})', [milestones.where((m) => m.completedAt != null).length, milestones.length]),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -224,7 +225,7 @@ class GoalDetailPage extends ConsumerWidget {
                         color: scheme.outlineVariant.withValues(alpha: 0.45),
                       ),
                     ),
-                    child: const ListTile(title: Text('还没有里程碑')),
+                    child: ListTile(title: Text(tr('还没有里程碑'))),
                   )
                 else
                   ...milestones.map((milestone) {
@@ -268,16 +269,16 @@ class GoalDetailPage extends ConsumerWidget {
                           current: milestone,
                         ),
                         trailing: PopupMenuButton<String>(
-                          tooltip: '里程碑操作',
+                          tooltip: tr('里程碑操作'),
                           itemBuilder: (_) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'edit',
-                              child: Text('编辑名称'),
+                              child: Text(tr('编辑名称')),
                             ),
                             PopupMenuItem(
                               value: 'delete',
                               child: Text(
-                                '删除',
+                                tr('删除'),
                                 style: TextStyle(color: scheme.error),
                               ),
                             ),
@@ -308,15 +309,15 @@ class GoalDetailPage extends ConsumerWidget {
                       color: scheme.outlineVariant.withValues(alpha: 0.45),
                     ),
                   ),
-                  child: const ListTile(
+                  child: ListTile(
                     leading: Icon(Icons.touch_app_outlined),
-                    title: Text('手工进度'),
-                    subtitle: Text('进度由你直接调整，不需要创建里程碑。'),
+                    title: Text(tr('手工进度')),
+                    subtitle: Text(tr('进度由你直接调整，不需要创建里程碑。')),
                   ),
                 ),
               ] else ...[
                 Text(
-                  goal.progressMode == GoalProgressMode.task ? '关联任务' : '关联项目',
+                  goal.progressMode == GoalProgressMode.task ? tr('关联任务') : tr('关联项目'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -331,7 +332,7 @@ class GoalDetailPage extends ConsumerWidget {
                         color: scheme.outlineVariant.withValues(alpha: 0.45),
                       ),
                     ),
-                    child: const ListTile(title: Text('还没有关联对象')),
+                    child: ListTile(title: Text(tr('还没有关联对象'))),
                   )
                 else
                   ...links.map(
@@ -355,7 +356,7 @@ class GoalDetailPage extends ConsumerWidget {
                                   ? Icons.task_alt_outlined
                                   : Icons.folder_outlined,
                             ),
-                            title: Text(data?.title ?? '加载中…'),
+                            title: Text(data?.title ?? tr('加载中…')),
                             onTap: data?.project == null
                                 ? null
                                 : () async {
@@ -370,7 +371,7 @@ class GoalDetailPage extends ConsumerWidget {
                                     ref.read(refreshProvider.notifier).state++;
                                   },
                             trailing: IconButton(
-                              tooltip: '取消关联',
+                              tooltip: tr('取消关联'),
                               icon: const Icon(Icons.link_off),
                               onPressed: () async {
                                 await repository.unlink(
@@ -409,12 +410,12 @@ class GoalDetailPage extends ConsumerWidget {
         .difference(DateTime(now.year, now.month, now.day))
         .inDays;
     final statusText = isDone
-        ? '已达成'
+        ? tr('已达成')
         : diffDays < 0
-            ? '已逾期 ${-diffDays} 天'
+            ? tr('已逾期 {0} 天', [-diffDays])
             : diffDays == 0
-                ? '今天截止'
-                : '剩余 $diffDays 天';
+                ? tr('今天截止')
+                : tr('剩余 {0} 天', [diffDays]);
     return Wrap(
       spacing: 6,
       runSpacing: 4,
@@ -422,7 +423,7 @@ class GoalDetailPage extends ConsumerWidget {
       children: [
         Icon(Icons.event_outlined, size: 15, color: scheme.outline),
         Text(
-          '目标日期：${DateFormat('yyyy-MM-dd').format(targetDate)}',
+          tr('目标日期：{0}', [DateFormat('yyyy-MM-dd').format(targetDate)]),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -465,12 +466,12 @@ class GoalDetailPage extends ConsumerWidget {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title: const Text('删除目标？'),
-            content: Text('确定删除「${goal.name}」吗？关联的任务与项目本体会被保留。'),
+            title: Text(tr('删除目标？')),
+            content: Text(tr('确定删除「{0}」吗？关联的任务与项目本体会被保留。', [goal.name])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -478,7 +479,7 @@ class GoalDetailPage extends ConsumerWidget {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -502,7 +503,7 @@ class GoalDetailPage extends ConsumerWidget {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('调整手工进度'),
+          title: Text(tr('调整手工进度')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -523,11 +524,11 @@ class GoalDetailPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, value),
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -572,17 +573,17 @@ class GoalDetailPage extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text(targetType == 'TASK' ? '选择任务' : '选择项目'),
+              title: Text(targetType == 'TASK' ? tr('选择任务') : tr('选择项目')),
               trailing: IconButton(
-                tooltip: '关闭',
+                tooltip: tr('关闭'),
                 onPressed: () => Navigator.pop(sheetContext),
                 icon: const Icon(Icons.close),
               ),
             ),
             if (candidates.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
-                child: Text('没有可关联的对象'),
+                child: Text(tr('没有可关联的对象')),
               )
             else
               Flexible(
@@ -615,12 +616,12 @@ class GoalDetailPage extends ConsumerWidget {
       final row = await (database.select(database.tasks)
             ..where((value) => value.id.equals(link.targetId)))
           .getSingleOrNull();
-      return (title: row?.title ?? '任务已不存在', project: null);
+      return (title: row?.title ?? tr('任务已不存在'), project: null);
     }
     final row = await (database.select(database.projects)
           ..where((value) => value.id.equals(link.targetId)))
         .getSingleOrNull();
-    return (title: row?.name ?? '项目已不存在', project: row);
+    return (title: row?.name ?? tr('项目已不存在'), project: row);
   }
 
   Future<void> _openMilestoneDialog(
@@ -671,7 +672,7 @@ class _MilestoneDialogState extends State<_MilestoneDialog> {
   void _submit() {
     final trimmed = _controller.text.trim();
     if (trimmed.isEmpty) {
-      setState(() => _error = '请输入里程碑名称');
+      setState(() => _error = tr('请输入里程碑名称'));
       return;
     }
     Navigator.pop(context, trimmed);
@@ -681,12 +682,12 @@ class _MilestoneDialogState extends State<_MilestoneDialog> {
   Widget build(BuildContext context) {
     final isEdit = widget.initialName != null;
     return KeyboardSafeFormDialog(
-      title: Text(isEdit ? '编辑里程碑' : '添加里程碑'),
+      title: Text(isEdit ? tr('编辑里程碑') : tr('添加里程碑')),
       body: TextField(
         controller: _controller,
         autofocus: true,
         decoration: InputDecoration(
-          labelText: '里程碑名称 *',
+          labelText: tr('里程碑名称 *'),
           errorText: _error,
         ),
         onChanged: (_) {
@@ -697,11 +698,11 @@ class _MilestoneDialogState extends State<_MilestoneDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(isEdit ? '保存' : '添加'),
+          child: Text(isEdit ? tr('保存') : tr('添加')),
         ),
       ],
     );
@@ -709,8 +710,8 @@ class _MilestoneDialogState extends State<_MilestoneDialog> {
 }
 
 String _modeLabel(String mode) => switch (mode) {
-      GoalProgressMode.manual => '手工进度',
-      GoalProgressMode.task => '按关联任务',
-      GoalProgressMode.project => '按关联项目',
-      _ => '按里程碑',
+      GoalProgressMode.manual => tr('手工进度'),
+      GoalProgressMode.task => tr('按关联任务'),
+      GoalProgressMode.project => tr('按关联项目'),
+      _ => tr('按里程碑'),
     };

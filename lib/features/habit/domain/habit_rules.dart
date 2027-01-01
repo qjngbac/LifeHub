@@ -1,25 +1,26 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 abstract final class HabitRules {
   static String label(String rule) {
-    if (rule == 'DAILY') return '每天';
-    if (rule == 'WEEKDAYS') return '工作日';
+    if (rule == 'DAILY') return tr('每天');
+    if (rule == 'WEEKDAYS') return tr('工作日');
     if (rule.startsWith('WEEKLY_X:')) {
-      return '每周 ${weeklyTarget(rule)} 次';
+      return tr('每周 {0} 次', [weeklyTarget(rule)]);
     }
     if (rule.startsWith('WEEKDAY_SET:')) {
       final days = _weekdaySet(rule).toList()..sort();
       if (days.length == 2 && days[0] == 6 && days[1] == 7) {
-        return '休息日（周六、周日）';
+        return tr('休息日（周六、周日）');
       }
-      const names = <int, String>{
-        1: '一',
-        2: '二',
-        3: '三',
-        4: '四',
-        5: '五',
-        6: '六',
-        7: '日',
+      final names = <int, String>{
+        1: tr('一'),
+        2: tr('二'),
+        3: tr('三'),
+        4: tr('四'),
+        5: tr('五'),
+        6: tr('六'),
+        7: tr('日'),
       };
-      return '每周${days.map((day) => names[day]).join('、')}';
+      return tr('每周{0}', [days.map((day) => names[day]).join('、')]);
     }
     throw FormatException('Unsupported habit schedule: $rule');
   }

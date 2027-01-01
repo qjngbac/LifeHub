@@ -3,6 +3,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/reading/data/reading_repository.dart';
 import 'package:lifehub/features/reading/domain/reading_models.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<ReadingDraft?> showReadingForm(
   BuildContext context, {
@@ -25,7 +26,7 @@ Future<int?> showReadingProgressDialog(
     context: context,
     builder: (ctx) => _ReadingProgressDialog(
       item: item,
-      titlePrefix: titlePrefix ?? '更新',
+      titlePrefix: titlePrefix ?? tr('更新'),
     ),
   );
 }
@@ -67,13 +68,13 @@ class _ReadingProgressDialogState extends State<_ReadingProgressDialog> {
     final unit = readingUnitLabel(widget.item.progressUnit);
     final val = int.tryParse(_ctrl.text.trim());
     if (val == null || val < 0) {
-      setState(() => _errorText = '请输入大于或等于 0 的有效数字');
+      setState(() => _errorText = tr('请输入大于或等于 0 的有效数字'));
       return;
     }
     final total = _effectiveTotal;
     if (total != null && total > 0 && val > total) {
       setState(
-        () => _errorText = '输入进度 ($val) 不能超过全书总数 ($total $unit)',
+        () => _errorText = tr('输入进度 ({0}) 不能超过全书总数 ({1} {2})', [val, total, unit]),
       );
       return;
     }
@@ -85,7 +86,7 @@ class _ReadingProgressDialogState extends State<_ReadingProgressDialog> {
     final unit = readingUnitLabel(widget.item.progressUnit);
     final total = _effectiveTotal;
     return AlertDialog(
-      title: Text('${widget.titlePrefix}《${widget.item.title}》进度'),
+      title: Text(tr('{0}《{1}》进度', [widget.titlePrefix, widget.item.title])),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +95,7 @@ class _ReadingProgressDialogState extends State<_ReadingProgressDialog> {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                '全书共 $total $unit',
+                tr('全书共 {0} {1}', [total, unit]),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -105,7 +106,7 @@ class _ReadingProgressDialogState extends State<_ReadingProgressDialog> {
             autofocus: true,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: '当前已读进度',
+              labelText: tr('当前已读进度'),
               border: const OutlineInputBorder(),
               suffixText: unit,
               errorText: _errorText,
@@ -122,7 +123,7 @@ class _ReadingProgressDialogState extends State<_ReadingProgressDialog> {
               padding: const EdgeInsets.only(top: 8),
               child: TextButton.icon(
                 icon: const Icon(Icons.check_circle_outline, size: 16),
-                label: Text('设为已读完 ($total $unit)'),
+                label: Text(tr('设为已读完 ({0} {1})', [total, unit])),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
@@ -138,11 +139,11 @@ class _ReadingProgressDialogState extends State<_ReadingProgressDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );
@@ -244,31 +245,31 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
     if (_ratingController.text.trim().isNotEmpty) {
       ratingValue = double.tryParse(_ratingController.text.trim());
       if (ratingValue == null || ratingValue < 0 || ratingValue > 10) {
-        setState(() => _error = '评分必须在 0 到 10 之间');
+        setState(() => _error = tr('评分必须在 0 到 10 之间'));
         return;
       }
     }
 
     String? problem;
     if (name.isEmpty) {
-      problem = '请填写读物标题';
+      problem = tr('请填写读物标题');
     } else if (currentValue == null || currentValue < 0) {
-      problem = '当前进度必须是非负整数';
+      problem = tr('当前进度必须是非负整数');
     } else if (totalText.isNotEmpty &&
         (totalValue == null || totalValue < 0)) {
-      problem = '总进度必须是非负整数';
+      problem = tr('总进度必须是非负整数');
     } else if (_unit == ReadingUnit.percent && currentValue > 100) {
-      problem = '百分比当前进度不能超过 100%';
+      problem = tr('百分比当前进度不能超过 100%');
     } else if (_unit == ReadingUnit.percent &&
         totalValue != null &&
         totalValue > 100) {
-      problem = '百分比总进度不能超过 100%';
+      problem = tr('百分比总进度不能超过 100%');
     } else {
       if (_unit == ReadingUnit.percent) {
         totalValue ??= 100;
       }
       if (totalValue != null && currentValue > totalValue) {
-        problem = '当前进度不能超过总进度';
+        problem = tr('当前进度不能超过总进度');
       }
     }
 
@@ -298,7 +299,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return KeyboardSafeFormDialog(
-      title: Text(widget.current == null ? '添加读物' : '编辑读物'),
+      title: Text(widget.current == null ? tr('添加读物') : tr('编辑读物')),
       body: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -307,24 +308,24 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
             TextField(
               controller: _title,
               autofocus: widget.current == null,
-              decoration: const InputDecoration(
-                labelText: '读物标题 *',
-                hintText: '如 三体、百年孤独',
+              decoration: InputDecoration(
+                labelText: tr('读物标题 *'),
+                hintText: tr('如 三体、百年孤独'),
                 prefixIcon: Icon(Icons.book_outlined),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _author,
-              decoration: const InputDecoration(
-                labelText: '作者（可选）',
-                hintText: '如 刘慈欣',
+              decoration: InputDecoration(
+                labelText: tr('作者（可选）'),
+                hintText: tr('如 刘慈欣'),
                 prefixIcon: Icon(Icons.person_outline),
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              '读物类型',
+              tr('读物类型'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -386,7 +387,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
             ),
             const SizedBox(height: 16),
             Text(
-              '进度单位',
+              tr('进度单位'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -397,7 +398,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                 Expanded(
                   child: _buildSimpleButton(
                     theme,
-                    '页',
+                    tr('页'),
                     _unit == ReadingUnit.page,
                     () => _selectUnit(ReadingUnit.page),
                   ),
@@ -406,7 +407,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                 Expanded(
                   child: _buildSimpleButton(
                     theme,
-                    '章',
+                    tr('章'),
                     _unit == ReadingUnit.chapter,
                     () => _selectUnit(ReadingUnit.chapter),
                   ),
@@ -430,7 +431,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                     controller: _currentProgress,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: '当前进度',
+                      labelText: tr('当前进度'),
                       hintText: '0',
                       suffixText: readingUnitLabel(_unit.name.toUpperCase()),
                     ),
@@ -442,8 +443,8 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                     controller: _totalProgress,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: '全书总数',
-                      hintText: _unit == ReadingUnit.percent ? '100' : '选填',
+                      labelText: tr('全书总数'),
+                      hintText: _unit == ReadingUnit.percent ? '100' : tr('选填'),
                       suffixText: readingUnitLabel(_unit.name.toUpperCase()),
                     ),
                   ),
@@ -452,7 +453,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
             ),
             const SizedBox(height: 16),
             Text(
-              '阅读状态',
+              tr('阅读状态'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -463,7 +464,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                 Expanded(
                   child: _buildSimpleButton(
                     theme,
-                    '想读',
+                    tr('想读'),
                     _status == ReadingStatus.planned,
                     () => setState(() => _status = ReadingStatus.planned),
                   ),
@@ -472,7 +473,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                 Expanded(
                   child: _buildSimpleButton(
                     theme,
-                    '在读',
+                    tr('在读'),
                     _status == ReadingStatus.reading,
                     () => setState(() => _status = ReadingStatus.reading),
                   ),
@@ -481,7 +482,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                 Expanded(
                   child: _buildSimpleButton(
                     theme,
-                    '已读完',
+                    tr('已读完'),
                     _status == ReadingStatus.completed,
                     () => setState(() => _status = ReadingStatus.completed),
                   ),
@@ -494,7 +495,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                 Expanded(
                   child: _buildSimpleButton(
                     theme,
-                    '搁置',
+                    tr('搁置'),
                     _status == ReadingStatus.paused,
                     () => setState(() => _status = ReadingStatus.paused),
                   ),
@@ -503,7 +504,7 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
                 Expanded(
                   child: _buildSimpleButton(
                     theme,
-                    '弃读',
+                    tr('弃读'),
                     _status == ReadingStatus.dropped,
                     () => setState(() => _status = ReadingStatus.dropped),
                   ),
@@ -517,9 +518,9 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
               controller: _ratingController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '评分（0 - 10分，可选）',
-                hintText: '如 9.0',
+              decoration: InputDecoration(
+                labelText: tr('评分（0 - 10分，可选）'),
+                hintText: tr('如 9.0'),
                 prefixIcon: Icon(Icons.star_outline_rounded),
               ),
             ),
@@ -527,9 +528,9 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
             TextField(
               controller: _notes,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: '读书感想与备注（可选）',
-                hintText: '记录金句、摘录或个人书评…',
+              decoration: InputDecoration(
+                labelText: tr('读书感想与备注（可选）'),
+                hintText: tr('记录金句、摘录或个人书评…'),
                 prefixIcon: Icon(Icons.edit_note_outlined),
               ),
             ),
@@ -550,11 +551,11 @@ class _ReadingFormDialogState extends State<ReadingFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _save,
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );
@@ -578,11 +579,11 @@ Color readingTypeColor(ReadingType t, Brightness brightness) {
 }
 
 String readingTypeLabel(ReadingType value) => switch (value) {
-      ReadingType.book => '图书',
-      ReadingType.novel => '小说',
-      ReadingType.comic => '漫画',
-      ReadingType.paper => '论文',
-      ReadingType.other => '其他',
+      ReadingType.book => tr('图书'),
+      ReadingType.novel => tr('小说'),
+      ReadingType.comic => tr('漫画'),
+      ReadingType.paper => tr('论文'),
+      ReadingType.other => tr('其他'),
     };
 
 IconData readingTypeIcon(ReadingType value) => switch (value) {
@@ -594,18 +595,18 @@ IconData readingTypeIcon(ReadingType value) => switch (value) {
     };
 
 String readingUnitLabel(String value) => switch (value) {
-      'PAGE' => '页',
-      'CHAPTER' => '章',
+      'PAGE' => tr('页'),
+      'CHAPTER' => tr('章'),
       'PERCENT' => '%',
       _ => value,
     };
 
 String readingStatusLabel(String status) => switch (status) {
-      'PLANNED' => '想读',
-      'READING' => '在读',
-      'PAUSED' => '搁置',
-      'COMPLETED' => '已读完',
-      'DROPPED' => '弃读',
+      'PLANNED' => tr('想读'),
+      'READING' => tr('在读'),
+      'PAUSED' => tr('搁置'),
+      'COMPLETED' => tr('已读完'),
+      'DROPPED' => tr('弃读'),
       _ => status,
     };
 

@@ -3,21 +3,22 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/notifications/reminder_operation_queue.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
-const reminderTypeLabels = <String, String>{
-  'TASK': '任务',
-  'EVENT': '日程',
-  'COURSE': '课程',
-  'COURSE_SCHEDULE': '课程',
-  'HABIT': '习惯',
-  'ANNIVERSARY': '纪念日',
-  'MEDICATION': '用药',
-  'CREDENTIAL': '证件',
-  'SUBSCRIPTION': '订阅',
-  'HOUSEHOLD': '消耗品',
-  'MAINTENANCE': '维护',
-  'PARCEL': '快递',
-  'MATCH': '比赛',
+final reminderTypeLabels = <String, String>{
+  'TASK': tr('任务'),
+  'EVENT': tr('日程'),
+  'COURSE': tr('课程'),
+  'COURSE_SCHEDULE': tr('课程'),
+  'HABIT': tr('习惯'),
+  'ANNIVERSARY': tr('纪念日'),
+  'MEDICATION': tr('用药'),
+  'CREDENTIAL': tr('证件'),
+  'SUBSCRIPTION': tr('订阅'),
+  'HOUSEHOLD': tr('消耗品'),
+  'MAINTENANCE': tr('维护'),
+  'PARCEL': tr('快递'),
+  'MATCH': tr('比赛'),
 };
 
 abstract interface class ReminderNotificationBridge {
@@ -103,7 +104,7 @@ class ReminderRepository {
   Future<void> _setEnabled(String id, bool enabled) async {
     final current = await _get(id);
     if (current.entityType == 'MATCH') {
-      throw StateError('比赛提醒由系统固定管理，不能修改。');
+      throw StateError(tr('比赛提醒由系统固定管理，不能修改。'));
     }
     await (_database.update(
       _database.reminders,
@@ -131,7 +132,7 @@ class ReminderRepository {
   Future<void> _snooze(String id, DateTime triggerAt) async {
     final current = await _get(id);
     if (current.entityType == 'MATCH') {
-      throw StateError('比赛提醒由系统固定管理，不能稍后提醒。');
+      throw StateError(tr('比赛提醒由系统固定管理，不能稍后提醒。'));
     }
     await (_database.update(
       _database.reminders,

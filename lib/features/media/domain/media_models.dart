@@ -1,11 +1,13 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 enum MediaCategory {
   tv('TV', '电视剧'),
   anime('ANIME', '动漫'),
   movie('MOVIE', '电影');
 
-  const MediaCategory(this.dbValue, this.label);
+  const MediaCategory(this.dbValue, this._label);
+  String get label => tr(_label);
   final String dbValue;
-  final String label;
+  final String _label;
 
   static MediaCategory fromDb(String value) => values.firstWhere(
     (item) => item.dbValue == value,
@@ -23,9 +25,10 @@ enum MediaEntryType {
   documentary('DOCUMENTARY', '纪录片'),
   other('OTHER', '其他');
 
-  const MediaEntryType(this.dbValue, this.label);
+  const MediaEntryType(this.dbValue, this._label);
+  String get label => tr(_label);
   final String dbValue;
-  final String label;
+  final String _label;
 
   bool get usesEpisodeProgress => this != movie && this != documentary;
 
@@ -42,9 +45,10 @@ enum MediaWatchStatus {
   paused('PAUSED', '暂停'),
   dropped('DROPPED', '弃剧');
 
-  const MediaWatchStatus(this.dbValue, this.label);
+  const MediaWatchStatus(this.dbValue, this._label);
+  String get label => tr(_label);
   final String dbValue;
-  final String label;
+  final String _label;
 
   static MediaWatchStatus fromDb(String value) => values.firstWhere(
     (item) => item.dbValue == value,
@@ -57,9 +61,10 @@ enum MediaSortMode {
   rating('RATING', '评分最高'),
   title('TITLE', '名称排序');
 
-  const MediaSortMode(this.dbValue, this.label);
+  const MediaSortMode(this.dbValue, this._label);
+  String get label => tr(_label);
   final String dbValue;
-  final String label;
+  final String _label;
 
   static MediaSortMode fromDb(String value) => values.firstWhere(
     (item) => item.dbValue == value,
@@ -96,7 +101,7 @@ class MediaSequenceItem {
 abstract final class MediaProgressRules {
   static int? nextEpisode({required int completed, required int? total}) {
     if (completed < 0 || (total != null && (total < 0 || completed > total))) {
-      throw RangeError('影视集数进度无效');
+      throw RangeError(tr('影视集数进度无效'));
     }
     if (total != null && completed >= total) return null;
     return completed + 1;
@@ -111,7 +116,7 @@ abstract final class MediaProgressRules {
   }) {
     final value = current + delta;
     if (value < 0 || total != null && (total < 0 || value > total)) {
-      throw RangeError('影视集数进度无效');
+      throw RangeError(tr('影视集数进度无效'));
     }
     final complete = total != null && value == total;
     return MediaProgressUpdate(
@@ -138,7 +143,7 @@ abstract final class MediaProgressRules {
     if (positionSeconds < 0 ||
         durationSeconds != null &&
             (durationSeconds < 0 || positionSeconds > durationSeconds)) {
-      throw RangeError('影视播放位置无效');
+      throw RangeError(tr('影视播放位置无效'));
     }
     final complete =
         durationSeconds != null &&

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class RelationRepository {
   RelationRepository(this._database);
@@ -176,7 +177,7 @@ class RelationRepository {
             .getSingleOrNull();
         return RelatedEntity(
           reference: reference,
-          title: project?.name ?? '旅行',
+          title: project?.name ?? tr('旅行'),
         );
       case 'LOCATION':
         final row = await (_database.select(_database.locations)
@@ -194,7 +195,7 @@ class RelationRepository {
             : RelatedEntity(
                 reference: reference,
                 title: (!includeSensitive && row.sensitive)
-                    ? '敏感资料（隐私模式）'
+                    ? tr('敏感资料（隐私模式）')
                     : row.title,
               );
       case 'HOUSEHOLD':
@@ -206,7 +207,7 @@ class RelationRepository {
             : RelatedEntity(
                 reference: reference,
                 title: (!includeSensitive && row.sensitive)
-                    ? '敏感物资（隐私模式）'
+                    ? tr('敏感物资（隐私模式）')
                     : row.name,
               );
       case 'FINANCE':
@@ -218,8 +219,8 @@ class RelationRepository {
             : RelatedEntity(
                 reference: reference,
                 title: (!includeSensitive && row.sensitive)
-                    ? '敏感收支（隐私模式）'
-                    : (row.note ?? (row.direction == 'INCOME' ? '收入' : '支出')),
+                    ? tr('敏感收支（隐私模式）')
+                    : (row.note ?? (row.direction == 'INCOME' ? tr('收入') : tr('支出'))),
               );
       case 'CREDENTIAL':
         final row = await (_database.select(_database.credentialRecords)
@@ -229,7 +230,7 @@ class RelationRepository {
             ? null
             : RelatedEntity(
                 reference: reference,
-                title: !includeSensitive ? '敏感证件（隐私模式）' : row.name,
+                title: !includeSensitive ? tr('敏感证件（隐私模式）') : row.name,
               );
       case 'SUBSCRIPTION':
         final row = await (_database.select(_database.subscriptions)
@@ -457,9 +458,9 @@ class RelationRepository {
       for (final row
           in await _database
               .customSelect(
-                "SELECT t.id, COALESCE(p.name, '旅行') AS title FROM trip_profiles t "
+                tr('SELECT t.id, COALESCE(p.name, \'旅行\') AS title FROM trip_profiles t ') +
                 "LEFT JOIN projects p ON p.id = t.project_id WHERE t.deleted_at IS NULL "
-                "AND COALESCE(p.name, '旅行') LIKE ? ESCAPE '\\' LIMIT 30",
+                + tr('AND COALESCE(p.name, \'旅行\') LIKE ? ESCAPE \'\\\' LIMIT 30'),
                 variables: [Variable.withString(pattern)],
                 readsFrom: {_database.tripProfiles, _database.projects},
               )
@@ -488,10 +489,10 @@ class RelationRepository {
       for (final row
           in await _database
               .customSelect(
-                "SELECT id, COALESCE(note, CASE WHEN direction = 'INCOME' THEN '收入' ELSE '支出' END) AS title "
+                tr('SELECT id, COALESCE(note, CASE WHEN direction = \'INCOME\' THEN \'收入\' ELSE \'支出\' END) AS title ') +
                 "FROM finance_entries WHERE deleted_at IS NULL "
                 "$sensitiveClause"
-                "AND COALESCE(note, CASE WHEN direction = 'INCOME' THEN '收入' ELSE '支出' END) "
+                + tr('AND COALESCE(note, CASE WHEN direction = \'INCOME\' THEN \'收入\' ELSE \'支出\' END) ') +
                 "LIKE ? ESCAPE '\\' LIMIT 30",
                 variables: [Variable.withString(pattern)],
                 readsFrom: {_database.financeEntries},

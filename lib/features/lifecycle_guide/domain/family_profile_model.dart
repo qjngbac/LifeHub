@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FamilyMemberProfile {
   const FamilyMemberProfile({
@@ -56,36 +57,36 @@ class FamilyMemberProfile {
   factory FamilyMemberProfile.fromJson(Map<String, dynamic> json) =>
       FamilyMemberProfile(
         id: json['id'] as String? ?? '',
-        name: json['name'] as String? ?? '家庭成员',
+        name: json['name'] as String? ?? tr('家庭成员'),
         stageIndex: (json['stageIndex'] as num?)?.toInt() ?? 0,
-        stageCode: json['stageCode'] as String? ?? '阶段 1',
+        stageCode: json['stageCode'] as String? ?? tr('阶段 1'),
         roleLabel: json['roleLabel'] as String? ?? '',
         iconKey: json['iconKey'] as String?,
       );
 
-  static const defaultProfiles = <FamilyMemberProfile>[
+  static final defaultProfiles = <FamilyMemberProfile>[
     FamilyMemberProfile(
       id: 'default_self',
-      name: '本人',
+      name: tr('本人'),
       stageIndex: 3,
-      stageCode: '阶段 4',
-      roleLabel: '青年 (18–25岁)',
+      stageCode: tr('阶段 4'),
+      roleLabel: tr('青年 (18–25岁)'),
       iconKey: 'person',
     ),
     FamilyMemberProfile(
       id: 'default_baby',
-      name: '宝宝',
+      name: tr('宝宝'),
       stageIndex: 0,
-      stageCode: '阶段 1',
-      roleLabel: '婴幼儿 (0–3岁)',
+      stageCode: tr('阶段 1'),
+      roleLabel: tr('婴幼儿 (0–3岁)'),
       iconKey: 'child_care',
     ),
     FamilyMemberProfile(
       id: 'default_parents',
-      name: '父母',
+      name: tr('父母'),
       stageIndex: 7,
-      stageCode: '阶段 8',
-      roleLabel: '老年 (65岁以上)',
+      stageCode: tr('阶段 8'),
+      roleLabel: tr('老年 (65岁以上)'),
       iconKey: 'elderly',
     ),
   ];

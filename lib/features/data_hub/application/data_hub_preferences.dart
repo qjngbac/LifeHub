@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class DataHubLayout {
   const DataHubLayout({
@@ -45,16 +46,16 @@ class DataHubPreset {
   final Set<String> hidden;
   final Set<String>? keepOnlyVisible;
 
-  static const presets = <DataHubPreset>[
+  static final presets = <DataHubPreset>[
     DataHubPreset(
       id: 'all',
-      title: '全量模式',
-      description: '展示全部模块，完整体验所有功能',
+      title: tr('全量模式'),
+      description: tr('展示全部模块，完整体验所有功能'),
     ),
     DataHubPreset(
       id: 'student',
-      title: '学生模式',
-      description: '置顶课程表、任务、专注、复盘与阅读',
+      title: tr('学生模式'),
+      description: tr('置顶课程表、任务、专注、复盘与阅读'),
       pinned: {'courses', 'tasks', 'focus', 'reviews', 'reading', 'inbox'},
       hidden: {
         'household',
@@ -67,15 +68,15 @@ class DataHubPreset {
     ),
     DataHubPreset(
       id: 'worker',
-      title: '上班族模式',
-      description: '置顶任务、项目、晚间规划、财务与快递',
+      title: tr('上班族模式'),
+      description: tr('置顶任务、项目、晚间规划、财务与快递'),
       pinned: {'tasks', 'projects', 'evening', 'finance', 'reviews', 'parcels'},
       hidden: {'courses', 'lifecycle_guide', 'matches', 'entertainment'},
     ),
     DataHubPreset(
       id: 'minimal',
-      title: '极简模式',
-      description: '只保留核心高频入口，其余收起隐藏',
+      title: tr('极简模式'),
+      description: tr('只保留核心高频入口，其余收起隐藏'),
       pinned: {'evening', 'tasks', 'lists', 'habits', 'finance', 'library', 'reviews'},
       keepOnlyVisible: {
         'evening',

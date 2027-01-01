@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:lifehub/shared/ui/lifehub_theme.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AppearanceSettingsPage extends ConsumerWidget {
   const AppearanceSettingsPage({super.key});
@@ -21,13 +22,13 @@ class AppearanceSettingsPage extends ConsumerWidget {
     return LifeHubBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('外观与主题')),
+        appBar: AppBar(title: Text(tr('外观与主题'))),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             _PreviewCard(settings: settings),
             const SizedBox(height: 12),
-            Text('深浅模式', style: theme.textTheme.titleMedium),
+            Text(tr('深浅模式'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -36,20 +37,20 @@ class AppearanceSettingsPage extends ConsumerWidget {
                   width: double.infinity,
                   child: SegmentedButton<ThemeMode>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: ThemeMode.system,
-                        label: Text('跟随系统'),
+                        label: Text(tr('跟随系统')),
                         icon: Icon(Icons.brightness_auto_outlined, size: 18),
                       ),
                       ButtonSegment(
                         value: ThemeMode.light,
-                        label: Text('浅色'),
+                        label: Text(tr('浅色')),
                         icon: Icon(Icons.light_mode_outlined, size: 18),
                       ),
                       ButtonSegment(
                         value: ThemeMode.dark,
-                        label: Text('深色'),
+                        label: Text(tr('深色')),
                         icon: Icon(Icons.dark_mode_outlined, size: 18),
                       ),
                     ],
@@ -63,7 +64,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text('主题色', style: theme.textTheme.titleMedium),
+            Text(tr('主题色'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -137,7 +138,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text('卡片风格', style: theme.textTheme.titleMedium),
+            Text(tr('卡片风格'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -176,7 +177,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text('圆角风格', style: theme.textTheme.titleMedium),
+            Text(tr('圆角风格'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -203,13 +204,13 @@ class AppearanceSettingsPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text('交互反馈', style: theme.textTheme.titleMedium),
+            Text(tr('交互反馈'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: SwitchListTile(
                 secondary: const Icon(Icons.vibration_outlined),
-                title: const Text('轻触觉反馈'),
-                subtitle: const Text('切换底部页签、快速新建与外观选项时给予轻微震动提示'),
+                title: Text(tr('轻触觉反馈')),
+                subtitle: Text(tr('切换底部页签、快速新建与外观选项时给予轻微震动提示')),
                 value: settings.hapticFeedback,
                 onChanged: (value) {
                   if (value) HapticFeedback.selectionClick();
@@ -262,7 +263,7 @@ class _PreviewCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '实时效果预览',
+                        tr('实时效果预览'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -294,7 +295,7 @@ class _PreviewCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text('按钮样式'),
+                  child: Text(tr('按钮样式')),
                 ),
               ],
             ),

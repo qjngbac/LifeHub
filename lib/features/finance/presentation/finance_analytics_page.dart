@@ -5,6 +5,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/data/finance_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FinanceAnalyticsPage extends ConsumerStatefulWidget {
   const FinanceAnalyticsPage({super.key});
@@ -56,11 +57,11 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
     final financeRepo = FinanceRepository(database);
     final accountRepo = AccountRepository(database);
 
-    final monthTitle = DateFormat('yyyy年M月').format(_selectedMonth);
+    final monthTitle = DateFormat(tr('yyyy年M月')).format(_selectedMonth);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('财务洞察与深度分析'),
+        title: Text(tr('财务洞察与深度分析')),
       ),
       body: FutureBuilder<List<Object>>(
         key: ValueKey('analytics_${_selectedMonth.year}_${_selectedMonth.month}'),
@@ -106,8 +107,8 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
           for (final e in entries) {
             if (e.direction == FinanceDirection.expense && !e.isReimbursable) {
               final accName = e.accountId != null
-                  ? accountMap[e.accountId]?.name ?? '未分配渠道'
-                  : '未分配渠道';
+                  ? accountMap[e.accountId]?.name ?? tr('未分配渠道')
+                  : tr('未分配渠道');
               spendingByAccount[accName] =
                   (spendingByAccount[accName] ?? 0) + e.amountMinor;
             }
@@ -176,7 +177,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: _buildStatColumn(
-                                title: '当月总收入',
+                                title: tr('当月总收入'),
                                 value:
                                     '¥${(summary.incomeMinor / 100).toStringAsFixed(2)}',
                                 color: Colors.green,
@@ -192,7 +193,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: _buildStatColumn(
-                                title: '当月总支出',
+                                title: tr('当月总支出'),
                                 value:
                                     '¥${(summary.expenseMinor / 100).toStringAsFixed(2)}',
                                 color: colorScheme.error,
@@ -208,7 +209,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: _buildStatColumn(
-                                title: '结余率',
+                                title: tr('结余率'),
                                 value: '${savingsRate.toStringAsFixed(1)}%',
                                 color: netBalance >= 0
                                     ? colorScheme.primary
@@ -332,14 +333,14 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
               children: [
                 Expanded(
                   child: Text(
-                    '近 6 个月收支趋势',
+                    tr('近 6 个月收支趋势'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 Text(
-                  '净结余 ${netMinor >= 0 ? '+' : '-'}¥${(netMinor.abs() / 100).toStringAsFixed(0)}',
+                  tr('净结余 {0}¥{1}', [netMinor >= 0 ? '+' : '-', (netMinor.abs() / 100).toStringAsFixed(0)]),
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: netMinor >= 0 ? incomeColor : expenseColor,
@@ -359,7 +360,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Text('收入', style: theme.textTheme.labelSmall),
+                Text(tr('收入'), style: theme.textTheme.labelSmall),
                 const SizedBox(width: 12),
                 Container(
                   width: 8,
@@ -370,10 +371,10 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Text('支出', style: theme.textTheme.labelSmall),
+                Text(tr('支出'), style: theme.textTheme.labelSmall),
                 const Spacer(),
                 Text(
-                  '点月份切换',
+                  tr('点月份切换'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -437,7 +438,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '${p.month.month}月',
+                                tr('{0}月', [p.month.month]),
                                 maxLines: 1,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight:
@@ -499,15 +500,15 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
 
     String advice;
     if (total == 0) {
-      advice = '本月暂无支出记录，继续保持健康的消费习惯！';
+      advice = tr('本月暂无支出记录，继续保持健康的消费习惯！');
     } else if (wantPercent > 40) {
       final potentialSave = (summary.wantMinor * 0.3 / 100).toStringAsFixed(0);
       advice =
-          '本月弹性改善消费占比达到 ${wantPercent.toStringAsFixed(0)}%，稍高于 30% 的合理阈值。'
-          '如果适度减少外卖、茶饮和数码可选购物，预计可多存下约 ¥$potentialSave 元！';
+          tr('本月弹性改善消费占比达到 {0}%，稍高于 30% 的合理阈值。', [wantPercent.toStringAsFixed(0)]) +
+          tr('如果适度减少外卖、茶饮和数码可选购物，预计可多存下约 ¥{0} 元！', [potentialSave]);
     } else {
       advice =
-          '本月刚需与弹性消费控制极佳（刚需 ${needPercent.toStringAsFixed(0)}% / 弹性 ${wantPercent.toStringAsFixed(0)}%），财务结构非常健康！';
+          tr('本月刚需与弹性消费控制极佳（刚需 {0}% / 弹性 {1}%），财务结构非常健康！', [needPercent.toStringAsFixed(0), wantPercent.toStringAsFixed(0)]);
     }
 
     return Card(
@@ -527,13 +528,13 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '刚需支出 vs 弹性消费',
+                  tr('刚需支出 vs 弹性消费'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Text(
-                  '消费质量透视',
+                  tr('消费质量透视'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colorScheme.outline,
                   ),
@@ -569,7 +570,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                     Container(width: 8, height: 8, color: Colors.teal),
                     const SizedBox(width: 4),
                     Text(
-                      '刚需必需: ¥${(summary.needMinor / 100).toStringAsFixed(0)} (${needPercent.toStringAsFixed(0)}%)',
+                      tr('刚需必需: ¥{0} ({1}%)', [(summary.needMinor / 100).toStringAsFixed(0), needPercent.toStringAsFixed(0)]),
                       style: theme.textTheme.labelSmall,
                     ),
                   ],
@@ -579,7 +580,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                     Container(width: 8, height: 8, color: Colors.amber),
                     const SizedBox(width: 4),
                     Text(
-                      '弹性改善: ¥${(summary.wantMinor / 100).toStringAsFixed(0)} (${wantPercent.toStringAsFixed(0)}%)',
+                      tr('弹性改善: ¥{0} ({1}%)', [(summary.wantMinor / 100).toStringAsFixed(0), wantPercent.toStringAsFixed(0)]),
                       style: theme.textTheme.labelSmall,
                     ),
                   ],
@@ -645,7 +646,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                         size: 18, color: colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
-                      '异地与专题场景消费',
+                      tr('异地与专题场景消费'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -653,7 +654,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   ],
                 ),
                 Text(
-                  '异地总额: ¥${(outOfTownMinor / 100).toStringAsFixed(2)}',
+                  tr('异地总额: ¥{0}', [(outOfTownMinor / 100).toStringAsFixed(2)]),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.primary,
@@ -664,7 +665,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              '通过为账单添加地点或场景标签，清晰核算在外地、出差或探亲时的支出。',
+              tr('通过为账单添加地点或场景标签，清晰核算在外地、出差或探亲时的支出。'),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.outline,
               ),
@@ -673,7 +674,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
             if (tagTotals.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('本月暂无带场景标签的流水，记账时可勾选 #异地消费 或 #差旅出差',
+                child: Text(tr('本月暂无带场景标签的流水，记账时可勾选 #异地消费 或 #差旅出差'),
                     style: TextStyle(fontSize: 12, color: colorScheme.outline)),
               )
             else
@@ -721,14 +722,14 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '多渠道支出分布 (从哪扣的钱)',
+              tr('多渠道支出分布 (从哪扣的钱)'),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 12),
             if (sorted.isEmpty)
-              Text('本月暂无渠道支出记录',
+              Text(tr('本月暂无渠道支出记录'),
                   style: TextStyle(fontSize: 12, color: colorScheme.outline))
             else
               for (final entry in sorted) ...[
@@ -795,14 +796,14 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '细分子类花费排行榜',
+              tr('细分子类花费排行榜'),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 12),
             if (sorted.isEmpty)
-              Text('本月暂无细分子类消费',
+              Text(tr('本月暂无细分子类消费'),
                   style: TextStyle(fontSize: 12, color: colorScheme.outline))
             else
               for (int i = 0; i < sorted.length && i < 8; i++) ...[
@@ -880,7 +881,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
         ? (diffIncome / previous.incomeMinor * 100)
         : null;
 
-    final prevMonthStr = DateFormat('M月').format(previousMonthDate);
+    final prevMonthStr = DateFormat(tr('M月')).format(previousMonthDate);
 
     return Card(
       elevation: 0,
@@ -904,7 +905,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                         size: 20, color: colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
-                      '月度环比分析',
+                      tr('月度环比分析'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -912,7 +913,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   ],
                 ),
                 Text(
-                  '对比 $prevMonthStr',
+                  tr('对比 {0}', [prevMonthStr]),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colorScheme.outline,
                   ),
@@ -924,7 +925,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
               children: [
                 Expanded(
                   child: _buildComparisonItem(
-                    label: '支出变化',
+                    label: tr('支出变化'),
                     diffMinor: diffExpense,
                     pct: expensePct,
                     isExpense: true,
@@ -938,7 +939,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                     color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                 Expanded(
                   child: _buildComparisonItem(
-                    label: '收入变化',
+                    label: tr('收入变化'),
                     diffMinor: diffIncome,
                     pct: incomePct,
                     isExpense: false,
@@ -952,7 +953,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                     color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                 Expanded(
                   child: _buildComparisonItem(
-                    label: '结余变化',
+                    label: tr('结余变化'),
                     diffMinor: diffNet,
                     pct: null,
                     isExpense: false,
@@ -999,7 +1000,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
         Text(label, style: theme.textTheme.labelSmall),
         const SizedBox(height: 6),
         Text(
-          isZero ? '持平' : '$sign¥$absAmount',
+          isZero ? tr('持平') : '$sign¥$absAmount',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
@@ -1083,7 +1084,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '日度支出走势 (全月 $daysInMonth 天)',
+                    tr('日度支出走势 (全月 {0} 天)', [daysInMonth]),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1091,7 +1092,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '消费 $activeDays 天',
+                  tr('消费 {0} 天', [activeDays]),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -1106,9 +1107,9 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: _buildStatMini(
-                      title: '单日峰值',
+                      title: tr('单日峰值'),
                       value: peakAmount > 0
-                          ? '¥${(peakAmount / 100).toStringAsFixed(1)} ($peakDay日)'
+                          ? tr('¥{0} ({1}日)', [(peakAmount / 100).toStringAsFixed(1), peakDay])
                           : '¥0.00',
                       color: colorScheme.error,
                       theme: theme,
@@ -1123,7 +1124,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: _buildStatMini(
-                      title: '日均支出',
+                      title: tr('日均支出'),
                       value: '¥${(avgDaily / 100).toStringAsFixed(1)}',
                       color: colorScheme.primary,
                       theme: theme,
@@ -1138,8 +1139,8 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: _buildStatMini(
-                      title: '无消费天数',
-                      value: '${daysInMonth - activeDays} 天',
+                      title: tr('无消费天数'),
+                      value: tr('{0} 天', [daysInMonth - activeDays]),
                       color: Colors.green,
                       theme: theme,
                     ),
@@ -1153,7 +1154,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
                   child: Text(
-                    '本月暂无支出数据',
+                    tr('本月暂无支出数据'),
                     style: TextStyle(fontSize: 12, color: colorScheme.outline),
                   ),
                 ),
@@ -1178,7 +1179,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
 
                             return Tooltip(
                               message:
-                                  '$d日: ¥${(amount / 100).toStringAsFixed(2)}',
+                                  tr('{0}日: ¥{1}', [d, (amount / 100).toStringAsFixed(2)]),
                               child: Padding(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 2.5),

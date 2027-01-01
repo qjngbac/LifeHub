@@ -1,3 +1,4 @@
+import 'package:lifehub/l10n/app_localizations.dart';
 enum SubscriptionCycleUnit { week, month, year, fixedDays }
 
 extension SubscriptionCycleUnitValue on SubscriptionCycleUnit {
@@ -24,13 +25,13 @@ abstract final class SubscriptionRules {
     int interval = 1,
     int? fixedDays,
   }) {
-    if (interval <= 0) throw RangeError('周期间隔必须大于 0');
+    if (interval <= 0) throw RangeError(tr('周期间隔必须大于 0'));
     switch (unit) {
       case SubscriptionCycleUnit.week:
         return from.add(Duration(days: 7 * interval));
       case SubscriptionCycleUnit.fixedDays:
         if (fixedDays == null || fixedDays <= 0) {
-          throw RangeError('固定天数必须大于 0');
+          throw RangeError(tr('固定天数必须大于 0'));
         }
         return from.add(Duration(days: fixedDays * interval));
       case SubscriptionCycleUnit.month:

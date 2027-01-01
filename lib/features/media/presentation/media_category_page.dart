@@ -13,6 +13,7 @@ import 'package:lifehub/features/media/presentation/media_entry_page.dart';
 import 'package:lifehub/features/media/presentation/media_series_page.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 export 'package:lifehub/features/media/presentation/media_ui_helpers.dart'
     show mediaProgressText;
@@ -86,10 +87,10 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: MediaMarqueeText(category?.label ?? status?.label ?? '全部影视'),
+        title: MediaMarqueeText(category?.label ?? status?.label ?? tr('全部影视')),
         actions: [
           PopupMenuButton<MediaSortMode>(
-            tooltip: '排序方式',
+            tooltip: tr('排序方式'),
             icon: const Icon(Icons.sort_rounded),
             initialValue: sortMode,
             onSelected: _setSortMode,
@@ -120,14 +121,14 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
-        label: const Text('添加影视'),
+        label: Text(tr('添加影视')),
       ),
       body: Column(
         children: [
           _FilterRow(
             children: [
               _StyledFilterChip(
-                label: '全部分类',
+                label: tr('全部分类'),
                 selected: category == null,
                 onSelected: () => setState(() => category = null),
               ),
@@ -143,7 +144,7 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
           _FilterRow(
             children: [
               _StyledFilterChip(
-                label: '全部状态',
+                label: tr('全部状态'),
                 selected: status == null,
                 onSelected: () => setState(() => status = null),
               ),
@@ -174,8 +175,8 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
                       children: [
                         Text(
                           status == null && category == null
-                              ? '还没有影视记录'
-                              : '没有符合筛选的影视记录',
+                              ? tr('还没有影视记录')
+                              : tr('没有符合筛选的影视记录'),
                         ),
                         const SizedBox(height: 12),
                         if (status != null || category != null)
@@ -184,12 +185,12 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
                               status = null;
                               category = null;
                             }),
-                            child: const Text('清除筛选'),
+                            child: Text(tr('清除筛选')),
                           )
                         else
                           FilledButton(
                             onPressed: _add,
-                            child: const Text('添加影视'),
+                            child: Text(tr('添加影视')),
                           ),
                       ],
                     ),
@@ -199,7 +200,7 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
                   children: [
                     if (data.series.isNotEmpty) ...[
-                      const _SectionTitle('系列'),
+                      _SectionTitle(tr('系列')),
                       for (final series in data.series)
                         _SeriesListCard(
                           series: series,
@@ -218,7 +219,7 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
                         ),
                     ],
                     if (data.entries.isNotEmpty) ...[
-                      const _SectionTitle('独立作品'),
+                      _SectionTitle(tr('独立作品')),
                       for (final entry in data.entries)
                         _EntryTile(
                           entry: entry,
@@ -376,7 +377,7 @@ class _MediaCategoryPageState extends ConsumerState<MediaCategoryPage> {
     if (isFinished) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('《${entry.title}》已全部完结！🎉'),
+          content: Text(tr('《{0}》已全部完结！🎉', [entry.title])),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -449,7 +450,7 @@ class _SeriesListCard extends StatelessWidget {
         coverPath.trim().isNotEmpty &&
         File(coverPath).existsSync();
     final meta = <String>[
-      if (series.releaseYear != null) '${series.releaseYear}年',
+      if (series.releaseYear != null) tr('{0}年', [series.releaseYear]),
       if (series.rating != null) '★ ${series.rating}',
     ];
 
@@ -562,7 +563,7 @@ class _EntryTile extends StatelessWidget {
         coverPath.trim().isNotEmpty &&
         File(coverPath).existsSync();
     final meta = <String>[
-      if (entry.releaseYear != null) '${entry.releaseYear}年',
+      if (entry.releaseYear != null) tr('{0}年', [entry.releaseYear]),
       if (entry.rating != null) '★ ${entry.rating}',
     ];
 
@@ -627,8 +628,8 @@ class _EntryTile extends StatelessWidget {
                   HapticFeedback.lightImpact();
                   onStep!();
                 },
-                child: const Text(
-                  '+1 集',
+                child: Text(
+                  tr('+1 集'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -641,8 +642,8 @@ class _EntryTile extends StatelessWidget {
                   minimumSize: const Size(40, 30),
                 ),
                 onPressed: onMovieProgress,
-                child: const Text(
-                  '记进度',
+                child: Text(
+                  tr('记进度'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -660,14 +661,14 @@ class _EntryTile extends StatelessWidget {
 String _seriesSubtitle(List<MediaEntry> entries, {int? matchingCount}) {
   final summary = MediaSeriesSummary.fromEntries(entries);
   final parts = <String>[
-    if (summary.seasonCount > 0) '${summary.seasonCount} 季',
-    if (summary.movieCount > 0) '${summary.movieCount} 部影片',
-    if (summary.specialCount > 0) '${summary.specialCount} 项番外',
+    if (summary.seasonCount > 0) tr('{0} 季', [summary.seasonCount]),
+    if (summary.movieCount > 0) tr('{0} 部影片', [summary.movieCount]),
+    if (summary.specialCount > 0) tr('{0} 项番外', [summary.specialCount]),
     if (summary.hasEpisodeProgress)
-      '已看 ${summary.completedEpisodes}/${summary.totalEpisodes} 集'
+      tr('已看 {0}/{1} 集', [summary.completedEpisodes, summary.totalEpisodes])
     else
-      '${summary.completedEntries}/${summary.totalEntries} 部完成',
+      tr('{0}/{1} 部完成', [summary.completedEntries, summary.totalEntries]),
   ];
   final progress = parts.join(' · ');
-  return matchingCount == null ? progress : '$matchingCount 项符合筛选 · $progress';
+  return matchingCount == null ? progress : tr('{0} 项符合筛选 · {1}', [matchingCount, progress]);
 }

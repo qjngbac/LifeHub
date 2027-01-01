@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/reading/domain/reading_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ReadingDraft {
   const ReadingDraft({
@@ -41,7 +42,7 @@ class ReadingRepository {
       total: effectiveTotal,
     );
     if (draft.rating != null && (draft.rating! < 0 || draft.rating! > 10)) {
-      throw RangeError('评分必须在 0 到 10 之间');
+      throw RangeError(tr('评分必须在 0 到 10 之间'));
     }
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     final resolvedStatus = _resolveStatus(
@@ -92,7 +93,7 @@ class ReadingRepository {
       total: effectiveTotal,
     );
     if (draft.rating != null && (draft.rating! < 0 || draft.rating! > 10)) {
-      throw RangeError('评分必须在 0 到 10 之间');
+      throw RangeError(tr('评分必须在 0 到 10 之间'));
     }
     final current = await get(id);
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -259,7 +260,7 @@ class ReadingRepository {
     if (draft.progressUnit == ReadingUnit.percent) {
       final total = draft.totalProgress ?? 100;
       if (total < 0 || total > 100) {
-        throw RangeError('百分比总进度必须在 0 到 100 之间');
+        throw RangeError(tr('百分比总进度必须在 0 到 100 之间'));
       }
       return total;
     }

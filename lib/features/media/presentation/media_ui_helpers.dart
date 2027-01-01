@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/media/data/media_repository.dart';
 import 'package:lifehub/features/media/domain/media_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Color mediaCategoryColor(MediaCategory category) => switch (category) {
   MediaCategory.tv => const Color(0xFF2563EB),
@@ -72,8 +73,8 @@ String mediaEntryTypeBadgeLabel(MediaEntry entry) {
   final category = MediaCategory.fromDb(entry.category);
   return switch (type) {
     MediaEntryType.season =>
-      entry.seasonNumber != null ? '第${entry.seasonNumber}季' : '季',
-    MediaEntryType.movie => category == MediaCategory.anime ? '剧场版' : '电影',
+      entry.seasonNumber != null ? tr('第{0}季', [entry.seasonNumber]) : tr('季'),
+    MediaEntryType.movie => category == MediaCategory.anime ? tr('剧场版') : tr('电影'),
     _ => type.label,
   };
 }
@@ -87,7 +88,7 @@ String mediaEntryDisplayTitle(MediaEntry entry) {
       r'第\s*\d+\s*季|S\d+',
       caseSensitive: false,
     ).hasMatch(title);
-    final base = hasSeasonLabel ? title : '第${entry.seasonNumber}季 · $title';
+    final base = hasSeasonLabel ? title : tr('第{0}季 · {1}', [entry.seasonNumber, title]);
     return subtitle == null || subtitle.isEmpty ? base : '$base · $subtitle';
   }
   return subtitle == null || subtitle.isEmpty ? title : '$title · $subtitle';
@@ -97,8 +98,8 @@ String mediaProgressText(MediaEntry entry) {
   final status = MediaWatchStatus.fromDb(entry.watchStatus).label;
   if (MediaEntryType.fromDb(entry.entryType).usesEpisodeProgress) {
     return entry.totalEpisodes == null
-        ? '$status · 已看 ${entry.completedEpisodes} 集'
-        : '$status · ${entry.completedEpisodes} / ${entry.totalEpisodes} 集';
+        ? tr('{0} · 已看 {1} 集', [status, entry.completedEpisodes])
+        : tr('{0} · {1} / {2} 集', [status, entry.completedEpisodes, entry.totalEpisodes]);
   }
   final position = mediaFormatMinutes(entry.playbackPositionSeconds);
   final duration = entry.durationSeconds == null
@@ -112,14 +113,14 @@ String mediaProgressText(MediaEntry entry) {
 String mediaProgressValueText(MediaEntry entry) {
   if (MediaEntryType.fromDb(entry.entryType).usesEpisodeProgress) {
     return entry.totalEpisodes == null
-        ? '已看 ${entry.completedEpisodes} 集'
-        : '已看 ${entry.completedEpisodes}/${entry.totalEpisodes} 集';
+        ? tr('已看 {0} 集', [entry.completedEpisodes])
+        : tr('已看 {0}/{1} 集', [entry.completedEpisodes, entry.totalEpisodes]);
   }
   final position = mediaFormatMinutes(entry.playbackPositionSeconds);
   final duration = entry.durationSeconds == null
       ? null
       : mediaFormatMinutes(entry.durationSeconds!);
-  return duration == null ? '播放至 $position' : '播放进度 $position / $duration';
+  return duration == null ? tr('播放至 {0}', [position]) : tr('播放进度 {0} / {1}', [position, duration]);
 }
 
 double? mediaProgressFraction(MediaEntry entry) {
@@ -138,7 +139,7 @@ String mediaFormatMinutes(int seconds) {
   final hours = safeSeconds ~/ 3600;
   final minutes = (safeSeconds % 3600) ~/ 60;
   return hours == 0
-      ? '$minutes 分钟'
+      ? tr('{0} 分钟', [minutes])
       : '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
 }
 
@@ -171,15 +172,15 @@ String formatRelativeDate(DateTime? dateTime) {
   final difference = now.difference(dateTime);
 
   if (difference.inSeconds < 60) {
-    return '刚刚';
+    return tr('刚刚');
   } else if (difference.inMinutes < 60) {
-    return '${difference.inMinutes}分钟前';
+    return tr('{0}分钟前', [difference.inMinutes]);
   } else if (difference.inHours < 24) {
-    return '${difference.inHours}小时前';
+    return tr('{0}小时前', [difference.inHours]);
   } else if (difference.inDays == 1) {
-    return '昨天 ${DateFormat('HH:mm').format(dateTime)}';
+    return tr('昨天 {0}', [DateFormat('HH:mm').format(dateTime)]);
   } else if (difference.inDays < 7) {
-    return '${difference.inDays}天前';
+    return tr('{0}天前', [difference.inDays]);
   } else if (dateTime.year == now.year) {
     return DateFormat('MM-dd HH:mm').format(dateTime);
   } else {
@@ -695,7 +696,7 @@ class _EpisodeProgressDialogState extends State<_EpisodeProgressDialog> {
   Widget build(BuildContext context) {
     final entry = widget.entry;
     return AlertDialog(
-      title: Text('修改《${entry.title}》进度'),
+      title: Text(tr('修改《{0}》进度', [entry.title])),
       content: Form(
         key: _formKey,
         child: Column(
@@ -704,7 +705,7 @@ class _EpisodeProgressDialogState extends State<_EpisodeProgressDialog> {
             Row(
               children: [
                 IconButton.filledTonal(
-                  tooltip: '后退 1 集',
+                  tooltip: tr('后退 1 集'),
                   icon: const Icon(Icons.remove),
                   onPressed: () => _adjust(-1),
                 ),
@@ -720,19 +721,19 @@ class _EpisodeProgressDialogState extends State<_EpisodeProgressDialog> {
                     ),
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: '已看集数',
+                      labelText: tr('已看集数'),
                       helperText: entry.totalEpisodes == null
                           ? null
-                          : '共 ${entry.totalEpisodes} 集',
+                          : tr('共 {0} 集', [entry.totalEpisodes]),
                     ),
                     validator: (value) {
                       final parsed = int.tryParse(value?.trim() ?? '');
                       if (parsed == null || parsed < 0) {
-                        return '请输入不小于 0 的整数';
+                        return tr('请输入不小于 0 的整数');
                       }
                       if (entry.totalEpisodes != null &&
                           parsed > entry.totalEpisodes!) {
-                        return '不能超过总集数';
+                        return tr('不能超过总集数');
                       }
                       return null;
                     },
@@ -740,7 +741,7 @@ class _EpisodeProgressDialogState extends State<_EpisodeProgressDialog> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: '前进 1 集',
+                  tooltip: tr('前进 1 集'),
                   icon: const Icon(Icons.add),
                   onPressed: () => _adjust(1),
                 ),
@@ -754,12 +755,12 @@ class _EpisodeProgressDialogState extends State<_EpisodeProgressDialog> {
                 children: [
                   ActionChip(
                     avatar: const Icon(Icons.first_page, size: 16),
-                    label: const Text('从头开始 (0)'),
+                    label: Text(tr('从头开始 (0)')),
                     onPressed: () => _setFixed(0),
                   ),
                   ActionChip(
                     avatar: const Icon(Icons.last_page, size: 16),
-                    label: Text('全部看完 (${entry.totalEpisodes})'),
+                    label: Text(tr('全部看完 ({0})', [entry.totalEpisodes])),
                     onPressed: () => _setFixed(entry.totalEpisodes!),
                   ),
                 ],
@@ -771,7 +772,7 @@ class _EpisodeProgressDialogState extends State<_EpisodeProgressDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: () {
@@ -779,7 +780,7 @@ class _EpisodeProgressDialogState extends State<_EpisodeProgressDialog> {
               Navigator.pop(context, int.parse(_controller.text.trim()));
             }
           },
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );
@@ -864,7 +865,7 @@ class _MovieProgressDialogState extends State<_MovieProgressDialog> {
     if (duration != null && seconds > duration) {
       setState(
         () => _rangeError =
-            '播放位置不能超过总时长（${mediaFormatMinutes(duration)}）',
+            tr('播放位置不能超过总时长（{0}）', [mediaFormatMinutes(duration)]),
       );
       return;
     }
@@ -882,7 +883,7 @@ class _MovieProgressDialogState extends State<_MovieProgressDialog> {
         : 0.0;
 
     return AlertDialog(
-      title: Text('修改《${entry.title}》进度'),
+      title: Text(tr('修改《{0}》进度', [entry.title])),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -894,14 +895,14 @@ class _MovieProgressDialogState extends State<_MovieProgressDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '当前：${mediaFormatMinutes(currentMinutes * 60)}',
+                    tr('当前：{0}', [mediaFormatMinutes(currentMinutes * 60)]),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (hasDuration)
                     Text(
-                      '总时长：${mediaFormatMinutes(entry.durationSeconds!)}',
+                      tr('总时长：{0}', [mediaFormatMinutes(entry.durationSeconds!)]),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -929,16 +930,16 @@ class _MovieProgressDialogState extends State<_MovieProgressDialog> {
                       controller: _hoursController,
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
-                      decoration: const InputDecoration(
-                        labelText: '小时',
-                        suffixText: '时',
+                      decoration: InputDecoration(
+                        labelText: tr('小时'),
+                        suffixText: tr('时'),
                       ),
                       onChanged: (_) => setState(() => _rangeError = null),
                       validator: (value) {
                         final text = value?.trim() ?? '';
                         if (text.isEmpty) return null;
                         final parsed = int.tryParse(text);
-                        return parsed == null || parsed < 0 ? '无效小时' : null;
+                        return parsed == null || parsed < 0 ? tr('无效小时') : null;
                       },
                     ),
                   ),
@@ -950,16 +951,16 @@ class _MovieProgressDialogState extends State<_MovieProgressDialog> {
                       autofocus: !hasDuration,
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
-                      decoration: const InputDecoration(
-                        labelText: '分钟',
-                        suffixText: '分',
+                      decoration: InputDecoration(
+                        labelText: tr('分钟'),
+                        suffixText: tr('分'),
                       ),
                       onChanged: (_) => setState(() => _rangeError = null),
                       validator: (value) {
                         final text = value?.trim() ?? '';
                         if (text.isEmpty) return null;
                         final parsed = int.tryParse(text);
-                        return parsed == null || parsed < 0 ? '无效分钟' : null;
+                        return parsed == null || parsed < 0 ? tr('无效分钟') : null;
                       },
                     ),
                   ),
@@ -982,24 +983,24 @@ class _MovieProgressDialogState extends State<_MovieProgressDialog> {
                 runSpacing: 6,
                 children: [
                   ActionChip(
-                    label: const Text('-15分'),
+                    label: Text(tr('-15分')),
                     onPressed: () => _adjustMinutes(-15),
                   ),
                   ActionChip(
-                    label: const Text('+15分'),
+                    label: Text(tr('+15分')),
                     onPressed: () => _adjustMinutes(15),
                   ),
                   ActionChip(
-                    label: const Text('+30分'),
+                    label: Text(tr('+30分')),
                     onPressed: () => _adjustMinutes(30),
                   ),
                   ActionChip(
-                    label: const Text('从头开始'),
+                    label: Text(tr('从头开始')),
                     onPressed: () => _setTotalMinutes(0),
                   ),
                   if (hasDuration)
                     ActionChip(
-                      label: const Text('全部看完'),
+                      label: Text(tr('全部看完')),
                       onPressed: () => _setTotalMinutes(maxMinutes),
                     ),
                 ],
@@ -1011,9 +1012,9 @@ class _MovieProgressDialogState extends State<_MovieProgressDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
-        FilledButton(onPressed: _save, child: const Text('保存')),
+        FilledButton(onPressed: _save, child: Text(tr('保存'))),
       ],
     );
   }
@@ -1030,9 +1031,9 @@ void showDeletedEntryUndo(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text('已删除《${entry.title}》'),
+        content: Text(tr('已删除《{0}》', [entry.title])),
         action: SnackBarAction(
-          label: '撤销',
+          label: tr('撤销'),
           onPressed: () async {
             await repository.restoreEntry(entry.id);
             onRestored();

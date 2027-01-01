@@ -11,6 +11,7 @@ import 'package:lifehub/features/inbox/data/inbox_repository.dart';
 import 'package:lifehub/features/list/data/list_repository.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class InboxPage extends ConsumerStatefulWidget {
   const InboxPage({super.key});
@@ -49,8 +50,8 @@ class _InboxPageState extends ConsumerState<InboxPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('已存入「未处理」灵感库'),
+          SnackBar(
+            content: Text(tr('已存入「未处理」灵感库')),
             duration: Duration(milliseconds: 1600),
           ),
         );
@@ -74,10 +75,10 @@ class _InboxPageState extends ConsumerState<InboxPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('灵感库'),
+        title: Text(tr('灵感库')),
         actions: [
           IconButton(
-            tooltip: '记录长灵感',
+            tooltip: tr('记录长灵感'),
             icon: const Icon(Icons.edit_note_rounded, size: 26),
             onPressed: () => _capture(context, repository),
           ),
@@ -110,7 +111,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _submitQuick(repository),
                   decoration: InputDecoration(
-                    hintText: '记录随时闪现的灵感火花（回车即存）…',
+                    hintText: tr('记录随时闪现的灵感火花（回车即存）…'),
                     hintStyle: TextStyle(
                       fontSize: 14,
                       color: scheme.outline,
@@ -134,7 +135,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
               IconButton.filled(
                 icon: const Icon(Icons.arrow_upward_rounded, size: 20),
                 onPressed: () => _submitQuick(repository),
-                tooltip: '存入灵感',
+                tooltip: tr('存入灵感'),
               ),
             ],
           ),
@@ -156,12 +157,12 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                   width: 0.8,
                 ),
               ),
-              hintText: '搜索灵感内容',
+              hintText: tr('搜索灵感内容'),
               leading: const Icon(Icons.search),
               trailing: [
                 if (_query.isNotEmpty)
                   IconButton(
-                    tooltip: '清空搜索',
+                    tooltip: tr('清空搜索'),
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       _searchController.clear();
@@ -183,12 +184,12 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('灵感加载失败，请重试'),
+                        Text(tr('灵感加载失败，请重试')),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: _refresh,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('重试'),
+                          label: Text(tr('重试')),
                         ),
                       ],
                     ),
@@ -229,11 +230,11 @@ class _InboxPageState extends ConsumerState<InboxPage> {
   }
 
   Widget _buildStateBar(Map<String, int> counts) {
-    const tabs = [
-      (InboxState.newItem, '未处理'),
-      (InboxState.later, '稍后'),
-      (InboxState.processed, '已整理'),
-      (InboxState.archived, '已归档'),
+    final tabs = [
+      (InboxState.newItem, tr('未处理')),
+      (InboxState.later, tr('稍后')),
+      (InboxState.processed, tr('已整理')),
+      (InboxState.archived, tr('已归档')),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
@@ -281,7 +282,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                '当前分类下没有匹配“$_query”的灵感',
+                tr('当前分类下没有匹配“{0}”的灵感', [_query]),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Theme.of(context).colorScheme.outline),
               ),
@@ -292,7 +293,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                   setState(() => _query = '');
                 },
                 icon: const Icon(Icons.close, size: 16),
-                label: const Text('清空搜索'),
+                label: Text(tr('清空搜索')),
               ),
             ],
           ),
@@ -301,11 +302,11 @@ class _InboxPageState extends ConsumerState<InboxPage> {
     }
     return ActionableEmptyState(
       icon: Icons.lightbulb_outline_rounded,
-      title: state == InboxState.newItem ? '灵感库空空如也' : '当前分类下暂无内容',
+      title: state == InboxState.newItem ? tr('灵感库空空如也') : tr('当前分类下暂无内容'),
       message: state == InboxState.newItem
-          ? '在下方直接输入，随时随手捕捉火花，稍后再分类整理。'
-          : '点击顶部「未处理」查看待整理灵感，或记录一条新灵感。',
-      actionLabel: state == InboxState.newItem ? '记录一条长灵感' : '回到未处理',
+          ? tr('在下方直接输入，随时随手捕捉火花，稍后再分类整理。')
+          : tr('点击顶部「未处理」查看待整理灵感，或记录一条新灵感。'),
+      actionLabel: state == InboxState.newItem ? tr('记录一条长灵感') : tr('回到未处理'),
       onAction: state == InboxState.newItem
           ? () => _capture(context, repository)
           : () => setState(() => state = InboxState.newItem),
@@ -409,8 +410,8 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
                   ..showSnackBar(
-                    const SnackBar(
-                      content: Text('已复制灵感内容到剪贴板'),
+                    SnackBar(
+                      content: Text(tr('已复制灵感内容到剪贴板')),
                       duration: Duration(milliseconds: 1400),
                     ),
                   );
@@ -434,7 +435,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                   FilledButton.tonalIcon(
                     onPressed: () => _organize(context, repository, item),
                     icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                    label: const Text('整理为…'),
+                    label: Text(tr('整理为…')),
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -442,50 +443,50 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                   ),
                 const SizedBox(width: 4),
                 PopupMenuButton<String>(
-                  tooltip: '更多操作',
+                  tooltip: tr('更多操作'),
                   icon: const Icon(Icons.more_vert_rounded, size: 20),
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'edit',
                       child: Row(
                         children: [
                           Icon(Icons.edit_outlined, size: 18),
                           SizedBox(width: 8),
-                          Text('修改内容'),
+                          Text(tr('修改内容')),
                         ],
                       ),
                     ),
                     if (state != InboxState.newItem)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'new',
                         child: Row(
                           children: [
                             Icon(Icons.undo_rounded, size: 18),
                             SizedBox(width: 8),
-                            Text('恢复到未处理'),
+                            Text(tr('恢复到未处理')),
                           ],
                         ),
                       ),
                     if (state != InboxState.later &&
                         state != InboxState.processed)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'later',
                         child: Row(
                           children: [
                             Icon(Icons.alarm_rounded, size: 18),
                             SizedBox(width: 8),
-                            Text('稍后处理'),
+                            Text(tr('稍后处理')),
                           ],
                         ),
                       ),
                     if (state != InboxState.archived)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'archive',
                         child: Row(
                           children: [
                             Icon(Icons.archive_outlined, size: 18),
                             SizedBox(width: 8),
-                            Text('归档'),
+                            Text(tr('归档')),
                           ],
                         ),
                       ),
@@ -500,7 +501,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                             color: scheme.error,
                           ),
                           const SizedBox(width: 8),
-                          Text('删除', style: TextStyle(color: scheme.error)),
+                          Text(tr('删除'), style: TextStyle(color: scheme.error)),
                         ],
                       ),
                     ),
@@ -548,12 +549,12 @@ class _InboxPageState extends ConsumerState<InboxPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除灵感'),
-        content: Text('确定删除这条灵感内容吗？\n\n"$preview"'),
+        title: Text(tr('删除灵感')),
+        content: Text(tr('确定删除这条灵感内容吗？\n\n"{0}"', [preview])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -561,7 +562,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
               foregroundColor: scheme.onError,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除'),
+            child: Text(tr('删除')),
           ),
         ],
       ),
@@ -574,9 +575,9 @@ class _InboxPageState extends ConsumerState<InboxPage> {
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
-              content: const Text('已删除该灵感'),
+              content: Text(tr('已删除该灵感')),
               action: SnackBarAction(
-                label: '撤销',
+                label: tr('撤销'),
                 onPressed: () async {
                   await repository.restore(item.id);
                   _refresh();
@@ -597,9 +598,9 @@ class _InboxPageState extends ConsumerState<InboxPage> {
       context: context,
       barrierDismissible: false,
       builder: (_) => _InboxTextDialog(
-        title: '修改灵感内容',
+        title: tr('修改灵感内容'),
         initialText: item.content,
-        hintText: '编辑灵感内容',
+        hintText: tr('编辑灵感内容'),
         allowDelete: true,
       ),
     );
@@ -638,9 +639,9 @@ class _InboxPageState extends ConsumerState<InboxPage> {
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Wrap(children: [
-          const ListTile(
-            title: Text('把这条灵感整理为…'),
-            subtitle: Text('原文会保留在“已整理”中'),
+          ListTile(
+            title: Text(tr('把这条灵感整理为…')),
+            subtitle: Text(tr('原文会保留在“已整理”中')),
           ),
           if (hasBillKeyword)
             ListTile(
@@ -648,37 +649,37 @@ class _InboxPageState extends ConsumerState<InboxPage> {
                 Icons.receipt_long_outlined,
                 color: Theme.of(context).colorScheme.primary,
               ),
-              title: const Text('财务流水（检测到账单数据，推荐）'),
+              title: Text(tr('财务流水（检测到账单数据，推荐）')),
               onTap: () => Navigator.pop(context, 'finance'),
             ),
           ListTile(
             leading: const Icon(Icons.task_alt_outlined),
-            title: Text(hasTimeKeyword ? '任务（检测到时间，推荐）' : '任务'),
+            title: Text(hasTimeKeyword ? tr('任务（检测到时间，推荐）') : tr('任务')),
             onTap: () => Navigator.pop(context, 'task'),
           ),
           ListTile(
             leading: const Icon(Icons.checklist_outlined),
-            title: const Text('清单项'),
+            title: Text(tr('清单项')),
             onTap: () => Navigator.pop(context, 'list'),
           ),
           ListTile(
             leading: const Icon(Icons.auto_stories_outlined),
-            title: Text(hasTimeKeyword ? '每日事件（检测到时间，推荐）' : '每日事件'),
+            title: Text(hasTimeKeyword ? tr('每日事件（检测到时间，推荐）') : tr('每日事件')),
             onTap: () => Navigator.pop(context, 'event'),
           ),
           ListTile(
             leading: const Icon(Icons.bookmark_outline),
-            title: const Text('资料'),
+            title: Text(tr('资料')),
             onTap: () => Navigator.pop(context, 'saved'),
           ),
           ListTile(
             leading: const Icon(Icons.inventory_2_outlined),
-            title: const Text('仅标记已整理'),
+            title: Text(tr('仅标记已整理')),
             onTap: () => Navigator.pop(context, 'retain'),
           ),
           ListTile(
             leading: const Icon(Icons.close),
-            title: const Text('取消'),
+            title: Text(tr('取消')),
             onTap: () => Navigator.pop(context),
           ),
         ]),
@@ -706,7 +707,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
-                const SnackBar(content: Text('未能在内容中解析到有效账单流水')),
+                SnackBar(content: Text(tr('未能在内容中解析到有效账单流水'))),
               );
           }
           return;
@@ -749,7 +750,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('已整理，原文保留在已整理分类')),
+        SnackBar(content: Text(tr('已整理，原文保留在已整理分类'))),
       );
   }
 
@@ -759,7 +760,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
     if (lists.isEmpty) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('请先创建一个清单')));
+        ..showSnackBar(SnackBar(content: Text(tr('请先创建一个清单'))));
       return null;
     }
     String selected = lists.first.id;
@@ -768,7 +769,7 @@ class _InboxPageState extends ConsumerState<InboxPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('选择清单'),
+          title: Text(tr('选择清单')),
           content: DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: selected,
@@ -789,11 +790,11 @@ class _InboxPageState extends ConsumerState<InboxPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, selected),
-              child: const Text('确认'),
+              child: Text(tr('确认')),
             ),
           ],
         ),
@@ -808,9 +809,9 @@ class _InboxPageState extends ConsumerState<InboxPage> {
     final result = await showDialog<({bool deleted, String? content})>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const _InboxTextDialog(
-        title: '记录灵感',
-        hintText: '记录脑海中的灵感火花，稍后再整理',
+      builder: (_) => _InboxTextDialog(
+        title: tr('记录灵感'),
+        hintText: tr('记录脑海中的灵感火花，稍后再整理'),
       ),
     );
     final value = result?.content?.trim() ?? '';
@@ -859,7 +860,7 @@ class _InboxTextDialogState extends State<_InboxTextDialog> {
   void _save() {
     final trimmed = _controller.text.trim();
     if (trimmed.isEmpty) {
-      setState(() => _errorText = '请输入灵感内容');
+      setState(() => _errorText = tr('请输入灵感内容'));
       return;
     }
     Navigator.pop(context, (deleted: false, content: trimmed));
@@ -888,15 +889,15 @@ class _InboxTextDialogState extends State<_InboxTextDialog> {
             onPressed: () =>
                 Navigator.pop(context, (deleted: true, content: null)),
             icon: Icon(Icons.delete_outline, size: 18, color: scheme.error),
-            label: Text('删除', style: TextStyle(color: scheme.error)),
+            label: Text(tr('删除'), style: TextStyle(color: scheme.error)),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _save,
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );
@@ -904,18 +905,18 @@ class _InboxTextDialogState extends State<_InboxTextDialog> {
 }
 
 String _sourceLabel(String value) => switch (value) {
-      'ANDROID_SHARE' => '来自 Android 分享',
-      'MANUAL' => '手工记录',
+      'ANDROID_SHARE' => tr('来自 Android 分享'),
+      'MANUAL' => tr('手工记录'),
       _ => value,
     };
 
 String _convertedLabel(String? value) => switch (value) {
-      'TASK' => '已转为任务',
-      'LIST_ITEM' => '已转为清单项',
-      'LIFE_EVENT' => '已转为每日事件',
-      'SAVED_ITEM' => '已存入资料库',
-      'RETAINED' => '已保留',
-      _ => '已处理',
+      'TASK' => tr('已转为任务'),
+      'LIST_ITEM' => tr('已转为清单项'),
+      'LIFE_EVENT' => tr('已转为每日事件'),
+      'SAVED_ITEM' => tr('已存入资料库'),
+      'RETAINED' => tr('已保留'),
+      _ => tr('已处理'),
     };
 
 String _formatTime(int epochMillis) {
@@ -923,20 +924,20 @@ String _formatTime(int epochMillis) {
   final now = DateTime.now();
   final diff = now.difference(dt);
   if (diff.inSeconds < 60) {
-    return '刚刚';
+    return tr('刚刚');
   } else if (diff.inMinutes < 60) {
-    return '${diff.inMinutes}分钟前';
+    return tr('{0}分钟前', [diff.inMinutes]);
   } else if (diff.inHours < 24 && dt.day == now.day) {
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
-    return '今天 $hh:$mm';
+    return tr('今天 {0}:{1}', [hh, mm]);
   } else if (diff.inDays <= 1 &&
       dt.day == now.subtract(const Duration(days: 1)).day) {
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
-    return '昨天 $hh:$mm';
+    return tr('昨天 {0}:{1}', [hh, mm]);
   } else if (dt.year == now.year) {
-    return '${dt.month}月${dt.day}日';
+    return tr('{0}月{1}日', [dt.month, dt.day]);
   } else {
     return '${dt.year}.${dt.month.toString().padLeft(2, '0')}.${dt.day.toString().padLeft(2, '0')}';
   }
