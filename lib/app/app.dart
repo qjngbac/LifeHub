@@ -11,6 +11,7 @@ import 'package:lifehub/features/data_hub/presentation/data_hub_page.dart';
 import 'package:lifehub/features/focus/application/focus_deadline_monitor.dart';
 import 'package:lifehub/features/onboarding/application/onboarding_preferences.dart';
 import 'package:lifehub/features/onboarding/presentation/onboarding_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 import 'package:lifehub/shared/ui/lifehub_theme.dart';
 
 class LifeHubApp extends ConsumerStatefulWidget {
@@ -60,9 +61,10 @@ class _LifeHubAppState extends ConsumerState<LifeHubApp>
         cornerStyle: settings.cornerStyle,
       ),
       themeMode: settings.themeMode,
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: const [Locale('zh', 'CN')],
+      locale: settings.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,

@@ -21,6 +21,7 @@ import 'package:lifehub/features/reminder/presentation/reminder_center_page.dart
 import 'package:lifehub/features/onboarding/presentation/onboarding_page.dart';
 import 'package:lifehub/features/settings/presentation/app_lock_page.dart';
 import 'package:lifehub/features/settings/presentation/appearance_settings_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MyPage extends ConsumerWidget {
   const MyPage({super.key});
@@ -35,19 +36,19 @@ class MyPage extends ConsumerWidget {
     final backupFrequency =
         backupService?.frequency ?? BackupFrequency.disabled;
     return Scaffold(
-      appBar: AppBar(title: const Text('我的')),
+      appBar: AppBar(title: Text(tr('我的'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Text('生活模式', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('生活模式'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          const Text('可同时启用多个模式，只影响展示偏好，不改变历史数据。'),
+          Text(tr('可同时启用多个模式，只影响展示偏好，不改变历史数据。')),
           const SizedBox(height: 8),
           Card(
             child: Column(
               children: LifeMode.values
                   .map((mode) => SwitchListTile(
-                        title: Text('${mode.label}模式'),
+                        title: Text(tr('{0}模式', [mode.label])),
                         subtitle: Text(_modeDescription(mode)),
                         value: settings.modes.contains(mode),
                         onChanged: (value) => ref
@@ -58,13 +59,14 @@ class MyPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text('外观', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('外观'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Card(
-            child: ListTile(
+            child: Column(children: [
+              ListTile(
               key: const ValueKey('my_appearance_entry'),
               leading: const Icon(Icons.palette_outlined),
-              title: const Text('外观与主题'),
+              title: Text(tr('外观与主题')),
               subtitle: Text(
                 '${_themeLabel(settings.themeMode)} · ${settings.accent.label} · ${settings.cardStyle.label}',
               ),
@@ -89,36 +91,45 @@ class MyPage extends ConsumerWidget {
                   builder: (_) => const AppearanceSettingsPage(),
                 ),
               ),
-            ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.language_outlined),
+                title: Text(tr('语言')),
+                subtitle: Text(settings.locale.languageCode == 'pt'
+                    ? 'Português (Brasil)'
+                    : tr('中文')),
+                onTap: () => _chooseLanguage(context, ref, settings.locale),
+              ),
+            ]),
           ),
           const SizedBox(height: 20),
-          Text('提醒与引导', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('提醒与引导'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Card(
             child: Column(children: [
               ListTile(
                 leading: const Icon(Icons.notifications_outlined),
-                title: const Text('通知权限与提醒'),
-                subtitle: const Text('开启权限并重建未来 60 天提醒'),
+                title: Text(tr('通知权限与提醒')),
+                subtitle: Text(tr('开启权限并重建未来 60 天提醒')),
                 onTap: () => _enableNotifications(context, ref),
               ),
               ListTile(
                 leading: const Icon(Icons.alarm_outlined),
-                title: const Text('准点提醒'),
-                subtitle: const Text('为用药、出发、比赛和专注结束启用系统精确闹钟'),
+                title: Text(tr('准点提醒')),
+                subtitle: Text(tr('为用药、出发、比赛和专注结束启用系统精确闹钟')),
                 onTap: () => _enableExactAlarms(context, ref),
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.visibility_off_outlined),
-                title: const Text('桌面组件与通知隐私'),
-                subtitle: const Text('隐藏课程、日程和任务名称，只保留时间与数量'),
+                title: Text(tr('桌面组件与通知隐私')),
+                subtitle: Text(tr('隐藏课程、日程和任务名称，只保留时间与数量')),
                 value: settings.privacyMode,
                 onChanged: (value) => _setPrivacyMode(context, ref, value),
               ),
               ListTile(
                 leading: const Icon(Icons.notifications_active_outlined),
-                title: const Text('提醒中心'),
-                subtitle: const Text('查看未来提醒、错过提醒和关闭状态'),
+                title: Text(tr('提醒中心')),
+                subtitle: Text(tr('查看未来提醒、错过提醒和关闭状态')),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -128,8 +139,8 @@ class MyPage extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.help_outline),
-                title: const Text('使用引导'),
-                subtitle: const Text('重新查看首页、日程、数据页、提醒和备份说明'),
+                title: Text(tr('使用引导')),
+                subtitle: Text(tr('重新查看首页、日程、数据页、提醒和备份说明')),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -144,7 +155,7 @@ class MyPage extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: 20),
-          Text('安全与隐私', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('安全与隐私'), style: Theme.of(context).textTheme.titleMedium),
           Card(
             child: Column(children: [
               ListTile(
@@ -153,11 +164,11 @@ class MyPage extends ConsumerWidget {
                       ? Icons.lock
                       : Icons.lock_open_outlined,
                 ),
-                title: const Text('二级密码'),
+                title: Text(tr('二级密码')),
                 subtitle: Text(
                   ref.watch(appLockProvider).configured
-                      ? '已开启 · 查看私密便签需验证'
-                      : '未开启 · 查看私密便签暂无保护',
+                      ? tr('已开启 · 查看私密便签需验证')
+                      : tr('未开启 · 查看私密便签暂无保护'),
                 ),
                 onTap: () => Navigator.push(
                   context,
@@ -167,37 +178,37 @@ class MyPage extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: 20),
-          Text('本地数据', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('本地数据'), style: Theme.of(context).textTheme.titleMedium),
           Card(
             child: Column(children: [
               ListTile(
                 leading: const Icon(Icons.backup_outlined),
-                title: const Text('导出 JSON 备份'),
-                subtitle: const Text('使用系统文件选择器保存到手机可见位置'),
+                title: Text(tr('导出 JSON 备份')),
+                subtitle: Text(tr('使用系统文件选择器保存到手机可见位置')),
                 onTap: () => _export(context, ref),
               ),
               ListTile(
                 leading: const Icon(Icons.enhanced_encryption_outlined),
-                title: const Text('导出密码加密备份'),
-                subtitle: const Text('保护心情、关系空间和附件；密码不会保存，丢失后无法恢复'),
+                title: Text(tr('导出密码加密备份')),
+                subtitle: Text(tr('保护心情、关系空间和附件；密码不会保存，丢失后无法恢复')),
                 onTap: () => _exportEncrypted(context, ref),
               ),
               ListTile(
                 leading: const Icon(Icons.file_open_outlined),
-                title: const Text('导入 JSON 备份'),
-                subtitle: const Text('导入前会先自动保存当前数据安全快照'),
+                title: Text(tr('导入 JSON 备份')),
+                subtitle: Text(tr('导入前会先自动保存当前数据安全快照')),
                 onTap: () => _importPicked(context, ref),
               ),
               ListTile(
                 leading: const Icon(Icons.restore_outlined),
-                title: const Text('恢复最近备份'),
-                subtitle: const Text('恢复前会要求确认，导入失败不会覆盖现有数据'),
+                title: Text(tr('恢复最近备份')),
+                subtitle: Text(tr('恢复前会要求确认，导入失败不会覆盖现有数据')),
                 onTap: () => _restore(context, ref),
               ),
               ListTile(
                 leading: const Icon(Icons.health_and_safety_outlined),
-                title: const Text('数据健康检查'),
-                subtitle: const Text('检查孤立关联、无效时间和失效提醒'),
+                title: Text(tr('数据健康检查')),
+                subtitle: Text(tr('检查孤立关联、无效时间和失效提醒')),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const DataHealthPage()),
@@ -205,8 +216,8 @@ class MyPage extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.event_repeat_outlined),
-                title: const Text('日历导入导出'),
-                subtitle: const Text('使用 ICS 文件交换日程，导入前先预览'),
+                title: Text(tr('日历导入导出')),
+                subtitle: Text(tr('使用 ICS 文件交换日程，导入前先预览')),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -216,8 +227,8 @@ class MyPage extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.auto_awesome_outlined),
-                title: const Text('本地自动化'),
-                subtitle: const Text('创建可预览、可关闭并有执行记录的规则'),
+                title: Text(tr('本地自动化')),
+                subtitle: Text(tr('创建可预览、可关闭并有执行记录的规则')),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const AutomationPage()),
@@ -225,39 +236,71 @@ class MyPage extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.schedule_outlined),
-                title: const Text('自动本地备份'),
+                title: Text(tr('自动本地备份')),
                 subtitle: Text(backupService == null
-                    ? '未配置'
-                    : '${_backupFrequencyLabel(backupFrequency)} · 本机明文备份 · 保留 ${backupService.retention} 份'
+                    ? tr('未配置')
+                    : tr('{0} · 本机明文备份 · 保留 {1} 份', [_backupFrequencyLabel(backupFrequency), backupService.retention]) +
                         '${backupService.lastResult == null ? '' : ' · ${backupService.lastResult}'}'),
                 onTap: () => _chooseBackupFrequency(context, ref),
               ),
-              const ListTile(
+              ListTile(
                 leading: Icon(Icons.cloud_off_outlined),
-                title: Text('云同步'),
-                subtitle: Text('未启用 · 当前版本完全离线使用'),
+                title: Text(tr('云同步')),
+                subtitle: Text(tr('未启用 · 当前版本完全离线使用')),
               ),
             ]),
           ),
           const SizedBox(height: 20),
-          const Center(child: Text('LifeHub V1.10.40 · Android · 本地优先')),
+          Center(child: Text(tr('LifeHub V1.10.40 · Android · 本地优先'))),
         ],
       ),
     );
+  }
+
+  Future<void> _chooseLanguage(
+      BuildContext context, WidgetRef ref, Locale current) async {
+    final locale = await showDialog<Locale>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(tr('选择语言')),
+        children: [
+          RadioGroup<Locale>(
+            groupValue: current,
+            onChanged: (value) => Navigator.pop(context, value),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RadioListTile<Locale>(
+                  value: const Locale('zh', 'CN'),
+                  title: Text(tr('中文')),
+                ),
+                const RadioListTile<Locale>(
+                  value: Locale('pt', 'BR'),
+                  title: Text('Português (Brasil)'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (locale != null) {
+      await ref.read(appSettingsProvider.notifier).setLocale(locale);
+    }
   }
 
   Future<void> _enableNotifications(BuildContext context, WidgetRef ref) async {
     try {
       final granted = await NotificationService.instance.requestPermission();
       if (!granted) {
-        if (context.mounted) _message(context, '通知权限未开启，其他功能仍可正常使用');
+        if (context.mounted) _message(context, tr('通知权限未开启，其他功能仍可正常使用'));
         return;
       }
       final count = await NotificationService.instance
           .rebuildFuture(ref.read(databaseProvider));
-      if (context.mounted) _message(context, '已重建 $count 条未来提醒');
+      if (context.mounted) _message(context, tr('已重建 {0} 条未来提醒', [count]));
     } catch (_) {
-      if (context.mounted) _message(context, '提醒设置失败，请检查系统通知权限');
+      if (context.mounted) _message(context, tr('提醒设置失败，请检查系统通知权限'));
     }
   }
 
@@ -268,10 +311,10 @@ class MyPage extends ConsumerWidget {
       final granted = await service.requestExactAlarmPermission();
       if (granted) await service.rebuildFuture(database);
       if (context.mounted) {
-        _message(context, granted ? '准点提醒已开启' : '未开启精确闹钟，将继续使用普通提醒');
+        _message(context, granted ? tr('准点提醒已开启') : tr('未开启精确闹钟，将继续使用普通提醒'));
       }
     } catch (_) {
-      if (context.mounted) _message(context, '无法更新准点提醒，请检查系统闹钟权限');
+      if (context.mounted) _message(context, tr('无法更新准点提醒，请检查系统闹钟权限'));
     }
   }
 
@@ -289,7 +332,7 @@ class MyPage extends ConsumerWidget {
       await NotificationService.instance
           .rebuildFuture(ref.read(databaseProvider));
     } on Object {
-      if (context.mounted) _message(context, '隐私设置已保存，系统提醒将在下次刷新时更新');
+      if (context.mounted) _message(context, tr('隐私设置已保存，系统提醒将在下次刷新时更新'));
     }
   }
 
@@ -298,20 +341,20 @@ class MyPage extends ConsumerWidget {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('选择备份内容'),
-        content: const Text('完整备份包含附件文件，体积更大；纯数据备份保留附件记录，但不复制附件文件。'),
+        title: Text(tr('选择备份内容')),
+        content: Text(tr('完整备份包含附件文件，体积更大；纯数据备份保留附件记录，但不复制附件文件。')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('仅数据'),
+            child: Text(tr('仅数据')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('完整备份'),
+            child: Text(tr('完整备份')),
           ),
         ],
       ),
@@ -320,9 +363,9 @@ class MyPage extends ConsumerWidget {
     try {
       final saved = await BackupService(ref.read(databaseProvider))
           .exportWithPicker(includeAttachmentFiles: includeFiles);
-      if (context.mounted && saved) _message(context, '备份已保存');
+      if (context.mounted && saved) _message(context, tr('备份已保存'));
     } catch (_) {
-      if (context.mounted) _message(context, '备份导出失败，请检查存储空间');
+      if (context.mounted) _message(context, tr('备份导出失败，请检查存储空间'));
     }
   }
 
@@ -333,17 +376,17 @@ class MyPage extends ConsumerWidget {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('选择加密备份内容'),
-        content: const Text('完整备份会把附件内容一并加密；仅数据备份不复制附件文件。'),
+        title: Text(tr('选择加密备份内容')),
+        content: Text(tr('完整备份会把附件内容一并加密；仅数据备份不复制附件文件。')),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('取消')),
+              onPressed: () => Navigator.pop(context), child: Text(tr('取消'))),
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('仅数据')),
+              child: Text(tr('仅数据'))),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('完整备份')),
+              child: Text(tr('完整备份'))),
         ],
       ),
     );
@@ -354,9 +397,9 @@ class MyPage extends ConsumerWidget {
         password,
         includeAttachmentFiles: includeFiles,
       );
-      if (context.mounted && saved) _message(context, '加密备份已保存');
+      if (context.mounted && saved) _message(context, tr('加密备份已保存'));
     } catch (_) {
-      if (context.mounted) _message(context, '加密备份导出失败');
+      if (context.mounted) _message(context, tr('加密备份导出失败'));
     }
   }
 
@@ -383,20 +426,20 @@ class MyPage extends ConsumerWidget {
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
-          title: const Text('导入备份'),
+          title: Text(tr('导入备份')),
           content: Text(
-            '数据库版本 ${inspection.schemaVersion}，共 $total 条记录。\n\n合并会保留本机独有数据；替换会先创建安全快照。',
+            tr('数据库版本 {0}，共 {1} 条记录。\n\n合并会保留本机独有数据；替换会先创建安全快照。', [inspection.schemaVersion, total]),
           ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消')),
+                child: Text(tr('取消'))),
             TextButton(
                 onPressed: () => Navigator.pop(context, ImportMode.merge),
-                child: const Text('合并导入')),
+                child: Text(tr('合并导入'))),
             FilledButton(
                 onPressed: () => Navigator.pop(context, ImportMode.replace),
-                child: const Text('替换导入')),
+                child: Text(tr('替换导入'))),
           ],
         ),
       );
@@ -411,7 +454,7 @@ class MyPage extends ConsumerWidget {
       return;
     } catch (_) {
       if (context.mounted) {
-        _message(context, '备份无效，当前数据未被修改');
+        _message(context, tr('备份无效，当前数据未被修改'));
       }
       return;
     }
@@ -420,7 +463,7 @@ class MyPage extends ConsumerWidget {
       ref,
       database,
       result,
-      mode == ImportMode.merge ? '备份合并完成' : '备份替换完成',
+      mode == ImportMode.merge ? tr('备份合并完成') : tr('备份替换完成'),
     );
   }
 
@@ -442,27 +485,27 @@ class MyPage extends ConsumerWidget {
     try {
       files = await service.backupFiles();
     } catch (_) {
-      if (context.mounted) _message(context, '无法读取备份目录');
+      if (context.mounted) _message(context, tr('无法读取备份目录'));
       return;
     }
     if (!context.mounted) return;
     if (files.isEmpty) {
-      _message(context, '还没有可恢复的备份');
+      _message(context, tr('还没有可恢复的备份'));
       return;
     }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('恢复最近备份？'),
+        title: Text(tr('恢复最近备份？')),
         content: Text(
-            '将使用 ${files.first.path.split(Platform.pathSeparator).last} 替换当前本地数据。'),
+            tr('将使用 {0} 替换当前本地数据。', [files.first.path.split(Platform.pathSeparator).last])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消')),
+              child: Text(tr('取消'))),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认恢复')),
+              child: Text(tr('确认恢复'))),
         ],
       ),
     );
@@ -477,7 +520,7 @@ class MyPage extends ConsumerWidget {
       result = await service.importFile(files.first);
     } catch (_) {
       if (context.mounted) {
-        _message(context, '备份无效，当前数据未被修改');
+        _message(context, tr('备份无效，当前数据未被修改'));
       }
       return;
     }
@@ -486,7 +529,7 @@ class MyPage extends ConsumerWidget {
       ref,
       database,
       result,
-      '备份恢复完成',
+      tr('备份恢复完成'),
     );
   }
 
@@ -519,8 +562,8 @@ class MyPage extends ConsumerWidget {
     });
     if (context == null || !context.mounted) return;
     final warnings = [
-      if (reminderRefreshFailed) '提醒刷新失败',
-      if (result.attachmentCleanupFailed) '旧附件清理失败',
+      if (reminderRefreshFailed) tr('提醒刷新失败'),
+      if (result.attachmentCleanupFailed) tr('旧附件清理失败'),
     ];
     _message(context, [message, ...warnings].join('，'));
   }
@@ -540,7 +583,7 @@ class MyPage extends ConsumerWidget {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('自动本地备份'),
+          title: Text(tr('自动本地备份')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               RadioGroup<BackupFrequency>(
@@ -560,32 +603,32 @@ class MyPage extends ConsumerWidget {
               ),
               DropdownButtonFormField<int>(
                 initialValue: retention,
-                decoration: const InputDecoration(labelText: '保留备份数'),
+                decoration: InputDecoration(labelText: tr('保留备份数')),
                 items: const [3, 5, 10, 15, 20, 30]
                     .map((value) => DropdownMenuItem(
                           value: value,
-                          child: Text('$value 份'),
+                          child: Text(tr('{0} 份', [value])),
                         ))
                     .toList(),
                 onChanged: (value) =>
                     setLocal(() => retention = value ?? retention),
               ),
               const SizedBox(height: 8),
-              const Text(
-                '自动备份以未加密 JSON 保存在应用私有目录，可能包含证件资料和附件。'
-                '如需加密副本，可在「本地数据」中选择「导出密码加密备份」。'
-                '\nAndroid 省电策略可能延后自动备份。',
+              Text(
+                tr('自动备份以未加密 JSON 保存在应用私有目录，可能包含证件资料和附件。') +
+                tr('如需加密副本，可在「本地数据」中选择「导出密码加密备份」。') +
+                tr('\nAndroid 省电策略可能延后自动备份。'),
               ),
             ]),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, (frequency, retention)),
-              child: const Text('保存'),
+              child: Text(tr('保存')),
             ),
           ],
         ),
@@ -604,7 +647,7 @@ class MyPage extends ConsumerWidget {
     if (context.mounted) {
       _message(
         context,
-        schedulerFailed ? '自动备份设置已保存，后台调度将在下次启动生效' : '自动备份设置已保存',
+        schedulerFailed ? tr('自动备份设置已保存，后台调度将在下次启动生效') : tr('自动备份设置已保存'),
       );
     }
   }
@@ -636,9 +679,9 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
 
   void _submit() {
     if (_password.text.length < 8) {
-      setState(() => _error = '密码至少需要 8 个字符');
+      setState(() => _error = tr('密码至少需要 8 个字符'));
     } else if (widget.confirm && _password.text != _confirmation.text) {
-      setState(() => _error = '两次密码不一致');
+      setState(() => _error = tr('两次密码不一致'));
     } else {
       Navigator.pop(context, _password.text);
     }
@@ -647,15 +690,15 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.confirm ? '设置备份密码' : '输入备份密码'),
+      title: Text(widget.confirm ? tr('设置备份密码') : tr('输入备份密码')),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('密码不会保存或上传。请自行妥善保管。'),
+          Text(tr('密码不会保存或上传。请自行妥善保管。')),
           TextField(
             controller: _password,
             autofocus: true,
             obscureText: true,
-            decoration: const InputDecoration(labelText: '密码（至少 8 个字符）'),
+            decoration: InputDecoration(labelText: tr('密码（至少 8 个字符）')),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -665,7 +708,7 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
             TextField(
               controller: _confirmation,
               obscureText: true,
-              decoration: const InputDecoration(labelText: '再次输入密码'),
+              decoration: InputDecoration(labelText: tr('再次输入密码')),
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },
@@ -684,11 +727,11 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(widget.confirm ? '继续导出' : '解密'),
+          child: Text(widget.confirm ? tr('继续导出') : tr('解密')),
         ),
       ],
     );
@@ -696,19 +739,19 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
 }
 
 String _themeLabel(ThemeMode mode) => switch (mode) {
-      ThemeMode.system => '跟随系统',
-      ThemeMode.light => '浅色',
-      ThemeMode.dark => '深色',
+      ThemeMode.system => tr('跟随系统'),
+      ThemeMode.light => tr('浅色'),
+      ThemeMode.dark => tr('深色'),
     };
 String _modeDescription(LifeMode mode) => switch (mode) {
-      LifeMode.student => '突出课程与学习任务',
-      LifeMode.work => '突出项目与会议',
-      LifeMode.daily => '突出生活任务与习惯',
-      LifeMode.outdoor => '突出行程与装备清单',
+      LifeMode.student => tr('突出课程与学习任务'),
+      LifeMode.work => tr('突出项目与会议'),
+      LifeMode.daily => tr('突出生活任务与习惯'),
+      LifeMode.outdoor => tr('突出行程与装备清单'),
     };
 
 String _backupFrequencyLabel(BackupFrequency value) => switch (value) {
-      BackupFrequency.disabled => '关闭',
-      BackupFrequency.daily => '每天（应用启动时检查）',
-      BackupFrequency.weekly => '每周（应用启动时检查）',
+      BackupFrequency.disabled => tr('关闭'),
+      BackupFrequency.daily => tr('每天（应用启动时检查）'),
+      BackupFrequency.weekly => tr('每周（应用启动时检查）'),
     };

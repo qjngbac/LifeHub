@@ -4,6 +4,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/data/finance_entry_metadata.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 export 'package:lifehub/features/finance/domain/finance_models.dart';
 
@@ -337,7 +338,7 @@ class FinanceRepository {
       if (current == null) return;
       if (targetAccountId != null &&
           await _accounts.getAccount(targetAccountId) == null) {
-        throw ArgumentError('报销入账账户不存在或已删除');
+        throw ArgumentError(tr('报销入账账户不存在或已删除'));
       }
       final updatedMeta = targetAccountId == null
           ? null
@@ -380,7 +381,7 @@ class FinanceRepository {
           accountsChanged || old.amountMinor != draft.amountMinor;
       final unverifiedTarget = _hasUnverifiedTransferTarget(old);
       if (unverifiedTarget && impactChanged) {
-        throw ArgumentError('无法确认该旧转账是否已入账，不能修改金额或账户');
+        throw ArgumentError(tr('无法确认该旧转账是否已入账，不能修改金额或账户'));
       }
       if (impactChanged && draft.direction == FinanceDirection.transfer) {
         await _accounts.validateTransferAccounts(

@@ -5,6 +5,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/focus/data/focus_repository.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ReviewSummary {
   const ReviewSummary({
@@ -155,11 +156,11 @@ class ReviewRepository {
       if (periodType == 'MONTH') {
         start = DateTime(currentStart.year, currentStart.month - offset);
         end = DateTime(start.year, start.month + 1);
-        label = offset == 0 ? '本期' : '${start.month}月';
+        label = offset == 0 ? tr('本期') : tr('{0}月', [start.month]);
       } else {
         start = currentStart.subtract(Duration(days: 7 * offset));
         end = start.add(const Duration(days: 7));
-        label = offset == 0 ? '本期' : '${start.month}/${start.day}';
+        label = offset == 0 ? tr('本期') : '${start.month}/${start.day}';
       }
       final value = await summary(start, end);
       points.add(
@@ -179,31 +180,31 @@ class ReviewRepository {
     required ReviewSummary current,
     ReviewSummary? previous,
   }) {
-    final periodLabel = periodType == 'MONTH' ? '本月' : '本周';
+    final periodLabel = periodType == 'MONTH' ? tr('本月') : tr('本周');
     final buffer = StringBuffer()
       ..write(
-        '$periodLabel完成任务 ${current.completedTasks} 项、'
-        '习惯打卡 ${current.habitCheckIns} 次、'
-        '专注 ${current.focusMinutes} 分钟；'
-        '当前进行中目标 ${current.activeGoals} 个，'
-        '记录心情 ${current.moodDays} 天、每日事件 ${current.lifeEvents} 条。',
+        tr('{0}完成任务 {1} 项、', [periodLabel, current.completedTasks]) +
+        tr('习惯打卡 {0} 次、', [current.habitCheckIns]) +
+        tr('专注 {0} 分钟；', [current.focusMinutes]) +
+        tr('当前进行中目标 {0} 个，', [current.activeGoals]) +
+        tr('记录心情 {0} 天、每日事件 {1} 条。', [current.moodDays, current.lifeEvents]),
       );
     if (previous != null) {
       final changes = <String>[];
       final taskDelta = current.completedTasks - previous.completedTasks;
       if (taskDelta != 0) {
-        changes.add('任务${taskDelta > 0 ? '+' : ''}$taskDelta 项');
+        changes.add(tr('任务{0}{1} 项', [taskDelta > 0 ? '+' : '', taskDelta]));
       }
       final habitDelta = current.habitCheckIns - previous.habitCheckIns;
       if (habitDelta != 0) {
-        changes.add('打卡${habitDelta > 0 ? '+' : ''}$habitDelta 次');
+        changes.add(tr('打卡{0}{1} 次', [habitDelta > 0 ? '+' : '', habitDelta]));
       }
       final focusDelta = current.focusMinutes - previous.focusMinutes;
       if (focusDelta != 0) {
-        changes.add('专注${focusDelta > 0 ? '+' : ''}$focusDelta 分钟');
+        changes.add(tr('专注{0}{1} 分钟', [focusDelta > 0 ? '+' : '', focusDelta]));
       }
       if (changes.isNotEmpty) {
-        buffer.write('\n较上期变化：${changes.join('，')}。');
+        buffer.write(tr('\n较上期变化：{0}。', [changes.join('，')]));
       }
     }
     return buffer.toString();

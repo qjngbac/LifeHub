@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 用药与急救卡模块共用的表单视觉规范。
 ///
@@ -188,7 +189,7 @@ class MedicationDateField extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     value == null
-                        ? '未设置'
+                        ? tr('未设置')
                         : '${value!.year}-${value!.month.toString().padLeft(2, '0')}-${value!.day.toString().padLeft(2, '0')}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: value == null ? scheme.outline : null,
@@ -199,7 +200,7 @@ class MedicationDateField extends StatelessWidget {
             ),
             if (allowClear && value != null)
               IconButton(
-                tooltip: '清除',
+                tooltip: tr('清除'),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: () => onChanged(null),

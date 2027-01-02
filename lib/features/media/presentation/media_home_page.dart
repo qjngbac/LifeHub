@@ -12,6 +12,7 @@ import 'package:lifehub/features/media/presentation/media_editors.dart';
 import 'package:lifehub/features/media/presentation/media_entry_page.dart';
 import 'package:lifehub/features/media/presentation/media_series_page.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MediaHomePage extends ConsumerStatefulWidget {
   const MediaHomePage({super.key});
@@ -37,11 +38,11 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
   Widget build(BuildContext context) {
     final globalRefresh = ref.watch(refreshProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('影视进度')),
+      appBar: AppBar(title: Text(tr('影视进度'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
-        label: const Text('添加影视'),
+        label: Text(tr('添加影视')),
       ),
       body: Column(
         children: [
@@ -49,13 +50,13 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SearchBar(
               controller: _searchController,
-              hintText: '只搜索本模块的系列、作品和备注',
+              hintText: tr('只搜索本模块的系列、作品和备注'),
               leading: const Icon(Icons.search),
               trailing: query.isEmpty
                   ? null
                   : [
                       IconButton(
-                        tooltip: '清空搜索',
+                        tooltip: tr('清空搜索'),
                         icon: const Icon(Icons.close),
                         onPressed: () {
                           _searchController.clear();
@@ -95,20 +96,20 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  '还没有影视记录',
+                                  tr('还没有影视记录'),
                                   style: Theme.of(
                                     context,
                                   ).textTheme.headlineSmall,
                                 ),
                                 const SizedBox(height: 8),
-                                const Text(
-                                  '添加正在看的电视剧、动漫或电影，\n下次就不会忘记看到哪里。',
+                                Text(
+                                  tr('添加正在看的电视剧、动漫或电影，\n下次就不会忘记看到哪里。'),
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: 16),
                                 FilledButton(
                                   onPressed: _add,
-                                  child: const Text('添加第一项'),
+                                  child: Text(tr('添加第一项')),
                                 ),
                               ],
                             ),
@@ -120,13 +121,13 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                         children: [
                           if (data.continuing.isNotEmpty) ...[
                             _SectionTitle(
-                              '继续观看',
+                              tr('继续观看'),
                               action: data.continuing.length > 3
                                   ? TextButton(
                                       onPressed: () => _openLibrary(
                                         status: MediaWatchStatus.watching,
                                       ),
-                                      child: const Text('全部 >'),
+                                      child: Text(tr('全部 >')),
                                     )
                                   : null,
                             ),
@@ -140,7 +141,7 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                 onChanged: _refresh,
                               ),
                           ],
-                          const _SectionTitle('按状态查看'),
+                          _SectionTitle(tr('按状态查看')),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -164,7 +165,7 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                 )
                                 .toList(),
                           ),
-                          const _SectionTitle('分类'),
+                          _SectionTitle(tr('分类')),
                           GridView.count(
                             crossAxisCount: 3,
                             crossAxisSpacing: 8,
@@ -197,7 +198,7 @@ class _MediaHomePageState extends ConsumerState<MediaHomePage> {
                                 .toList(),
                           ),
                           if (data.recent.isNotEmpty) ...[
-                            const _SectionTitle('最近观看'),
+                            _SectionTitle(tr('最近观看')),
                             for (final entry in data.recent.take(10))
                               _RecentEntryCard(
                                 entry: entry,
@@ -400,12 +401,12 @@ class _SearchResults extends StatelessWidget {
           }
           final results = snapshot.data!;
           if (results.isEmpty) {
-            return const Center(child: Text('没有找到相关影视记录'));
+            return Center(child: Text(tr('没有找到相关影视记录')));
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
             children: [
-              const _SectionTitle('模块内搜索结果'),
+              _SectionTitle(tr('模块内搜索结果')),
               for (final result in results)
                 Card(
                   elevation: 0,
@@ -472,9 +473,9 @@ class _SearchResultSubtitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final parts = <String>[
       if (result.isSeries)
-        result.subtitle ?? '系列'
+        result.subtitle ?? tr('系列')
       else ...[
-        if (result.seriesTitle != null) '系列：${result.seriesTitle}',
+        if (result.seriesTitle != null) tr('系列：{0}', [result.seriesTitle]),
         if (result.watchStatus != null) result.watchStatus!.label,
       ],
       if (result.progressText != null) result.progressText!,
@@ -635,7 +636,7 @@ class _ContinueCard extends StatelessWidget {
                   ),
                   onPressed: () => _advance(context, next),
                   child: Text(
-                    '看完第 $next 集',
+                    tr('看完第 {0} 集', [next]),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -653,8 +654,8 @@ class _ContinueCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () => _updateMovie(context),
-                  child: const Text(
-                    '记进度',
+                  child: Text(
+                    tr('记进度'),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -684,9 +685,9 @@ class _ContinueCard extends StatelessWidget {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('已完成《${entry.title}》；下一项：${following.title}'),
+            content: Text(tr('已完成《{0}》；下一项：{1}', [entry.title, following.title])),
             action: SnackBarAction(
-              label: '继续',
+              label: tr('继续'),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -732,10 +733,10 @@ class _CategoryCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isEmpty = seriesCount == 0 && entryCount == 0;
     final countLabel = isEmpty
-        ? '暂无记录'
+        ? tr('暂无记录')
         : seriesCount == 0
-        ? '共 $entryCount 项'
-        : '$seriesCount 个系列 · $entryCount 项';
+        ? tr('共 {0} 项', [entryCount])
+        : tr('{0} 个系列 · {1} 项', [seriesCount, entryCount]);
 
     return Card(
       elevation: 0,

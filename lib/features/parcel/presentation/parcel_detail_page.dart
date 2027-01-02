@@ -10,6 +10,7 @@ import 'package:lifehub/features/parcel/presentation/parcel_form_style.dart';
 import 'package:lifehub/features/parcel/presentation/parcels_page.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/relations/presentation/entity_relations_panel.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ParcelDetailPage extends ConsumerStatefulWidget {
   const ParcelDetailPage({super.key, required this.parcelId});
@@ -39,19 +40,19 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
             (snapshot.connectionState == ConnectionState.done &&
                 (parcel == null || parcel.deletedAt != null))) {
           return Scaffold(
-            appBar: AppBar(title: const Text('快递详情')),
+            appBar: AppBar(title: Text(tr('快递详情'))),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    snapshot.hasError ? '加载失败，记录可能不存在或已删除' : '记录不存在或已删除',
+                    snapshot.hasError ? tr('加载失败，记录可能不存在或已删除') : tr('记录不存在或已删除'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => setState(() => revision++),
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -98,25 +99,25 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
             title: Text(parcel.title),
             actions: [
               IconButton(
-                tooltip: '编辑',
+                tooltip: tr('编辑'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () => _action(repository, parcel, 'edit'),
               ),
               PopupMenuButton<String>(
                 onSelected: (value) => _action(repository, parcel, value),
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('编辑')),
+                  PopupMenuItem(value: 'edit', child: Text(tr('编辑'))),
                   if (canRevertToReady)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'revert_ready',
-                      child: Text('撤回为待取件'),
+                      child: Text(tr('撤回为待取件')),
                     ),
                   if (parcel.status != ParcelStatus.returned.dbValue)
-                    const PopupMenuItem(value: 'return', child: Text('标记退回')),
+                    PopupMenuItem(value: 'return', child: Text(tr('标记退回'))),
                   PopupMenuItem(
                     value: 'delete',
                     child: Text(
-                      '删除',
+                      tr('删除'),
                       style: TextStyle(color: scheme.error),
                     ),
                   ),
@@ -191,8 +192,8 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                             icon: const Icon(Icons.arrow_forward),
                             label: Text(
                               parcel.status == ParcelStatus.inTransit.dbValue
-                                  ? '到达取件点'
-                                  : '标记已取件',
+                                  ? tr('到达取件点')
+                                  : tr('标记已取件'),
                             ),
                           ),
                         ),
@@ -204,7 +205,7 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                             onPressed: () =>
                                 _action(repository, parcel, 'revert_ready'),
                             icon: const Icon(Icons.restore, size: 18),
-                            label: const Text('撤回为待取件'),
+                            label: Text(tr('撤回为待取件')),
                           ),
                         ),
                       ],
@@ -231,7 +232,7 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '取件信息',
+                          tr('取件信息'),
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -240,32 +241,32 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                         if (parcel.pickupCode?.isNotEmpty == true)
                           _CopyRow(
                             icon: Icons.qr_code_2,
-                            label: '取件码',
+                            label: tr('取件码'),
                             value: parcel.pickupCode!,
                             emphasize: true,
                           ),
                         if (parcel.trackingNumber?.isNotEmpty == true)
                           _CopyRow(
                             icon: Icons.confirmation_number_outlined,
-                            label: '快递单号',
+                            label: tr('快递单号'),
                             value: parcel.trackingNumber!,
                           ),
                         if (parcel.carrier?.isNotEmpty == true)
                           _InfoRow(
                             icon: Icons.local_shipping_outlined,
-                            label: '快递公司',
+                            label: tr('快递公司'),
                             value: parcel.carrier!,
                           ),
                         if (parcel.notes?.isNotEmpty == true)
                           _InfoRow(
                             icon: Icons.notes_outlined,
-                            label: '物品信息',
+                            label: tr('物品信息'),
                             value: parcel.notes!,
                           ),
                         if (parcel.pickupDeadline != null)
                           _InfoRow(
                             icon: Icons.event_outlined,
-                            label: '取件截止',
+                            label: tr('取件截止'),
                             value: DateFormat('yyyy-MM-dd HH:mm').format(
                               DateTime.fromMillisecondsSinceEpoch(
                                 parcel.pickupDeadline!,
@@ -275,7 +276,7 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                         if (parcel.arrivedAt != null)
                           _InfoRow(
                             icon: Icons.login_outlined,
-                            label: '到达时间',
+                            label: tr('到达时间'),
                             value: DateFormat('yyyy-MM-dd HH:mm').format(
                               DateTime.fromMillisecondsSinceEpoch(
                                 parcel.arrivedAt!,
@@ -332,12 +333,12 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('删除这条快递记录？'),
-            content: Text('确定删除「${parcel.title}」吗？删除后将不再出现在快递列表与提醒中。'),
+            title: Text(tr('删除这条快递记录？')),
+            content: Text(tr('确定删除「{0}」吗？删除后将不再出现在快递列表与提醒中。', [parcel.title])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -345,7 +346,7 @@ class _ParcelDetailPageState extends ConsumerState<ParcelDetailPage> {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -467,14 +468,14 @@ class _CopyRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: '复制$label',
+            tooltip: tr('复制{0}', [label]),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.copy_outlined, size: 16),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: value));
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(content: Text('已复制$label')));
+                ..showSnackBar(SnackBar(content: Text(tr('已复制{0}', [label]))));
             },
           ),
         ],

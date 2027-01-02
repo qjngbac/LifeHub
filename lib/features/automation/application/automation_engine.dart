@@ -8,6 +8,7 @@ import 'package:lifehub/features/finance/data/subscription_repository.dart';
 import 'package:lifehub/features/household/data/household_repository.dart';
 import 'package:lifehub/features/life_records/data/anniversary_repository.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AutomationEngine {
   AutomationEngine(this._database);
@@ -52,30 +53,30 @@ class AutomationEngine {
   /// Safely previews whether [rule] would trigger at [now] without writing data.
   Future<String> dryRunPreview(AutomationRuleEntry rule, DateTime now) async {
     if (!rule.enabled) {
-      return '当前规则已关闭，开启后才会参与自动检查。';
+      return tr('当前规则已关闭，开启后才会参与自动检查。');
     }
     switch (rule.triggerType) {
       case 'LOW_STOCK':
         final items = await _lowStockConsumables();
-        if (items.isEmpty) return '当前未命中：所有家庭消耗品库存充足。';
+        if (items.isEmpty) return tr('当前未命中：所有家庭消耗品库存充足。');
         final names = items.take(3).map((e) => e.name).join('、');
-        final suffix = items.length > 3 ? '等 ${items.length} 件' : '';
-        return '当前命中：检测到 $names$suffix 低库存，将自动加入「购物」清单。';
+        final suffix = items.length > 3 ? tr('等 {0} 件', [items.length]) : '';
+        return tr('当前命中：检测到 {0}{1} 低库存，将自动加入「购物」清单。', [names, suffix]);
       case 'SUBSCRIPTION_BEFORE':
         final trigger = _decodeMap(rule.triggerJson);
         final daysBefore = _parseNonNegativeInt(trigger['daysBefore']) ?? 3;
         final subs = await _dueSubscriptions(now, daysBefore);
         if (subs.isEmpty) {
-          return '当前未命中：未来 $daysBefore 天内没有即将续费的订阅。';
+          return tr('当前未命中：未来 {0} 天内没有即将续费的订阅。', [daysBefore]);
         }
         final names = subs.take(3).map((e) => e.name).join('、');
-        final suffix = subs.length > 3 ? '等 ${subs.length} 项' : '';
-        return '当前命中：即将续费 $names$suffix，将创建核对续费任务。';
+        final suffix = subs.length > 3 ? tr('等 {0} 项', [subs.length]) : '';
+        return tr('当前命中：即将续费 {0}{1}，将创建核对续费任务。', [names, suffix]);
       default:
         final matched = await _matches(rule, now);
         return matched
-            ? '当前命中触发条件，点击右上角「立即检查规则」即可执行（同一天最多成功一次）。'
-            : '当前时间未命中此规则的触发条件。';
+            ? tr('当前命中触发条件，点击右上角「立即检查规则」即可执行（同一天最多成功一次）。')
+            : tr('当前时间未命中此规则的触发条件。');
     }
   }
 
@@ -117,7 +118,7 @@ class AutomationEngine {
           final template =
               action['title']?.toString().trim().isNotEmpty == true
                   ? action['title']!.toString().trim()
-                  : '确认续费：{subscription}';
+                  : tr('确认续费：{subscription}');
           final taskRepo = TaskRepository(_database);
           for (final sub in subs) {
             final title = template.replaceAll('{subscription}', sub.name);

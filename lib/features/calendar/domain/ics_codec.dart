@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:lifehub/core/time/time_zone_resolver.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class CalendarExchangeItem {
   const CalendarExchangeItem({
@@ -79,7 +80,7 @@ abstract final class IcsCodec {
     String? defaultTimezoneId,
   }) {
     if (utf8.encode(source).length > maxImportBytes) {
-      throw const FormatException('ICS 文件超过 5 MB 限制。');
+      throw FormatException(tr('ICS 文件超过 5 MB 限制。'));
     }
     final raw = source.replaceAll('\r\n', '\n').split('\n');
     final lines = <String>[];
@@ -101,7 +102,7 @@ abstract final class IcsCodec {
       if (line == 'END:VEVENT') {
         if (event != null) {
           if (items.length >= maxImportItems) {
-            throw const FormatException('ICS 日程数量超过 5000 项限制。');
+            throw FormatException(tr('ICS 日程数量超过 5000 项限制。'));
           }
           try {
             items.add(_parseEvent(
@@ -122,7 +123,7 @@ abstract final class IcsCodec {
       final value = line.substring(separator + 1);
       event[key] = value;
       if (key.startsWith('RRULE')) {
-        warnings.add('重复规则需要在导入预览中手工确认。');
+        warnings.add(tr('重复规则需要在导入预览中手工确认。'));
       }
     }
     return IcsImportResult(
@@ -137,7 +138,7 @@ abstract final class IcsCodec {
   }) {
     final uid = _unescape(values['UID'] ?? '');
     final title = _unescape(values['SUMMARY'] ?? '');
-    if (title.trim().isEmpty) throw const FormatException('日历项目缺少标题。');
+    if (title.trim().isEmpty) throw FormatException(tr('日历项目缺少标题。'));
     final allDayKey = values.keys
         .where((key) => key.startsWith('DTSTART;VALUE=DATE'))
         .firstOrNull;
@@ -160,7 +161,7 @@ abstract final class IcsCodec {
         ? (allDayEndKey == null ? null : values[allDayEndKey])
         : endEntry?.value;
     if (startText == null || endText == null) {
-      throw const FormatException('日历项目缺少开始或结束时间。');
+      throw FormatException(tr('日历项目缺少开始或结束时间。'));
     }
     final startTimezoneId = allDay
         ? null
@@ -183,7 +184,7 @@ abstract final class IcsCodec {
         ? _parseDate(endText)
         : _parseDateTime(endText, timezoneId: endTimezoneId);
     if (!end.isAfter(start)) {
-      throw const FormatException('日历项目的结束时间无效。');
+      throw FormatException(tr('日历项目的结束时间无效。'));
     }
     return CalendarExchangeItem(
       uid: uid.isEmpty ? '$title-${start.millisecondsSinceEpoch}' : uid,
@@ -207,14 +208,14 @@ abstract final class IcsCodec {
 
   static DateTime _parseDate(String value) {
     if (!RegExp(r'^\d{8}$').hasMatch(value)) {
-      throw const FormatException('无效的全天日期。');
+      throw FormatException(tr('无效的全天日期。'));
     }
     final year = int.parse(value.substring(0, 4));
     final month = int.parse(value.substring(4, 6));
     final day = int.parse(value.substring(6, 8));
     final parsed = DateTime(year, month, day);
     if (parsed.year != year || parsed.month != month || parsed.day != day) {
-      throw const FormatException('无效的全天日期。');
+      throw FormatException(tr('无效的全天日期。'));
     }
     return parsed;
   }
@@ -223,7 +224,7 @@ abstract final class IcsCodec {
     final utc = value.endsWith('Z');
     final raw = utc ? value.substring(0, value.length - 1) : value;
     if (!RegExp(r'^\d{8}T\d{6}$').hasMatch(raw)) {
-      throw const FormatException('无效的日历时间。');
+      throw FormatException(tr('无效的日历时间。'));
     }
     final year = int.parse(raw.substring(0, 4));
     final month = int.parse(raw.substring(4, 6));
@@ -262,7 +263,7 @@ abstract final class IcsCodec {
         value.hour != hour ||
         value.minute != minute ||
         value.second != second) {
-      throw const FormatException('无效的日历时间。');
+      throw FormatException(tr('无效的日历时间。'));
     }
   }
 

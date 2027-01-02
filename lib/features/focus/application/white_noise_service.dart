@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class WhiteNoiseItem {
   const WhiteNoiseItem({
@@ -18,14 +19,14 @@ class WhiteNoiseService {
 
   static const MethodChannel _channel = MethodChannel('lifehub/white_noise');
 
-  static const List<WhiteNoiseItem> available = [
-    WhiteNoiseItem(id: 'rain', name: '细雨', assetPath: 'assets/audio/rain.wav'),
+  static final List<WhiteNoiseItem> available = [
+    WhiteNoiseItem(id: 'rain', name: tr('细雨'), assetPath: 'assets/audio/rain.wav'),
     WhiteNoiseItem(
-        id: 'campfire', name: '篝火', assetPath: 'assets/audio/campfire.wav'),
+        id: 'campfire', name: tr('篝火'), assetPath: 'assets/audio/campfire.wav'),
     WhiteNoiseItem(
-        id: 'waves', name: '海浪', assetPath: 'assets/audio/waves.wav'),
+        id: 'waves', name: tr('海浪'), assetPath: 'assets/audio/waves.wav'),
     WhiteNoiseItem(
-        id: 'forest', name: '森林', assetPath: 'assets/audio/forest.wav'),
+        id: 'forest', name: tr('森林'), assetPath: 'assets/audio/forest.wav'),
   ];
 
   String? currentSoundId;
@@ -52,7 +53,7 @@ class WhiteNoiseService {
     } catch (_) {
       currentSoundId = null;
       isPlaying = false;
-      lastError = '白噪音播放失败，请重试';
+      lastError = tr('白噪音播放失败，请重试');
     }
   }
 
@@ -62,7 +63,7 @@ class WhiteNoiseService {
       isPlaying = false;
       lastError = null;
     } catch (_) {
-      lastError = '白噪音暂停失败，请重试';
+      lastError = tr('白噪音暂停失败，请重试');
     }
   }
 
@@ -73,7 +74,7 @@ class WhiteNoiseService {
       isPlaying = true;
       lastError = null;
     } catch (_) {
-      lastError = '白噪音恢复失败，请重试';
+      lastError = tr('白噪音恢复失败，请重试');
     }
   }
 
@@ -82,7 +83,7 @@ class WhiteNoiseService {
       await _channel.invokeMethod('stop');
       lastError = null;
     } catch (_) {
-      lastError = '白噪音停止失败，请重试';
+      lastError = tr('白噪音停止失败，请重试');
     }
     currentSoundId = null;
     isPlaying = false;
@@ -95,7 +96,7 @@ class WhiteNoiseService {
       volume = nextVolume;
       lastError = null;
     } catch (_) {
-      lastError = '白噪音音量调整失败，请重试';
+      lastError = tr('白噪音音量调整失败，请重试');
     }
   }
 }

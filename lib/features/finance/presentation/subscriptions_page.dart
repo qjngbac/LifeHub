@@ -8,6 +8,7 @@ import 'package:lifehub/features/finance/data/account_repository.dart';
 import 'package:lifehub/features/finance/data/subscription_repository.dart';
 import 'package:lifehub/features/finance/domain/subscription_rules.dart';
 import 'package:lifehub/features/finance/presentation/subscription_detail_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class SubscriptionsPage extends ConsumerStatefulWidget {
   const SubscriptionsPage({super.key});
@@ -32,7 +33,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setDialogState) => AlertDialog(
-            title: const Text('确认订阅扣费'),
+            title: Text(tr('确认订阅扣费')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,14 +45,14 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                 DropdownButtonFormField<String?>(
                   initialValue: selectedAccountId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: '扣款账户',
+                  decoration: InputDecoration(
+                    labelText: tr('扣款账户'),
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem<String?>(
+                    DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('不关联账户'),
+                      child: Text(tr('不关联账户')),
                     ),
                     ...accounts.map(
                       (acc) => DropdownMenuItem<String?>(
@@ -69,14 +70,14 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
               TextButton(
                 onPressed: () =>
                     Navigator.pop(ctx, (confirmed: false, accountId: null)),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(
                   ctx,
                   (confirmed: true, accountId: selectedAccountId),
                 ),
-                child: const Text('确认扣费'),
+                child: Text(tr('确认扣费')),
               ),
             ],
           ),
@@ -97,11 +98,11 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
   Widget build(BuildContext context) {
     final repository = SubscriptionRepository(ref.read(databaseProvider));
     return Scaffold(
-      appBar: AppBar(title: const Text('订阅与周期费用')),
+      appBar: AppBar(title: Text(tr('订阅与周期费用'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(repository),
         icon: const Icon(Icons.add),
-        label: const Text('订阅'),
+        label: Text(tr('订阅')),
       ),
       body: FutureBuilder<List<SubscriptionEntry>>(
         key: ValueKey(revision),
@@ -123,10 +124,10 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                       size: 56,
                       color: colorScheme.outline.withValues(alpha: 0.5)),
                   const SizedBox(height: 12),
-                  const Text('还没有订阅记录'),
+                  Text(tr('还没有订阅记录')),
                   const SizedBox(height: 4),
                   Text(
-                    '点击下方按钮添加如会员、宽带、租金等周期支出',
+                    tr('点击下方按钮添加如会员、宽带、租金等周期支出'),
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: colorScheme.outline),
                   ),
@@ -185,7 +186,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                                   size: 20, color: colorScheme.primary),
                               const SizedBox(width: 8),
                               Text(
-                                '周期开销全貌',
+                                tr('周期开销全貌'),
                                 style:
                                     theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
@@ -195,7 +196,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                           ),
                           Chip(
                             visualDensity: VisualDensity.compact,
-                            label: Text('${rows.length} 项有效订阅',
+                            label: Text(tr('{0} 项有效订阅', [rows.length]),
                                 style: const TextStyle(fontSize: 12)),
                             backgroundColor: colorScheme.primaryContainer
                                 .withValues(alpha: 0.5),
@@ -208,7 +209,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                         children: [
                           Column(
                             children: [
-                              Text('年化固定开销',
+                              Text(tr('年化固定开销'),
                                   style: theme.textTheme.labelSmall),
                               const SizedBox(height: 4),
                               Text(
@@ -227,7 +228,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                               color: colorScheme.outlineVariant),
                           Column(
                             children: [
-                              Text('折合月均负担',
+                              Text(tr('折合月均负担'),
                                   style: theme.textTheme.labelSmall),
                               const SizedBox(height: 4),
                               Text(
@@ -255,11 +256,11 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                     final unit =
                         SubscriptionCycleUnitValue.fromDb(row.cycleUnit);
                     final cycleLabel = switch (unit) {
-                      SubscriptionCycleUnit.week => '周',
-                      SubscriptionCycleUnit.month => '月',
-                      SubscriptionCycleUnit.year => '年',
+                      SubscriptionCycleUnit.week => tr('周'),
+                      SubscriptionCycleUnit.month => tr('月'),
+                      SubscriptionCycleUnit.year => tr('年'),
                       SubscriptionCycleUnit.fixedDays =>
-                        '${row.fixedDays ?? 30}天',
+                        tr('{0}天', [row.fixedDays ?? 30]),
                     };
                     final int annualAmount = switch (unit) {
                       SubscriptionCycleUnit.week => row.amountMinor * 52,
@@ -294,7 +295,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                           children: [
                             const SizedBox(height: 2),
                             Text(
-                              '¥${(row.amountMinor / 100).toStringAsFixed(2)} / $cycleLabel (年化约 ¥${(annualAmount / 100).toStringAsFixed(0)})',
+                              tr('¥{0} / {1} (年化约 ¥{2})', [(row.amountMinor / 100).toStringAsFixed(2), cycleLabel, (annualAmount / 100).toStringAsFixed(0)]),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: colorScheme.onSurfaceVariant,
@@ -303,7 +304,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '下次续费: ${DateFormat('yyyy-MM-dd').format(DateKeys.fromLocalDateKey(row.nextRenewalDate))}',
+                              tr('下次续费: {0}', [DateFormat('yyyy-MM-dd').format(DateKeys.fromLocalDateKey(row.nextRenewalDate))]),
                               style: theme.textTheme.labelSmall
                                   ?.copyWith(color: colorScheme.outline),
                             ),
@@ -311,7 +312,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                         ),
                         trailing: FilledButton.tonal(
                           onPressed: () => _confirmCharge(repository, row),
-                          child: const Text('确认扣费'),
+                          child: Text(tr('确认扣费')),
                         ),
                         onTap: () => Navigator.push(
                           context,
@@ -343,34 +344,34 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('添加订阅'),
+          title: Text(tr('添加订阅')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
                   controller: name,
                   autofocus: true,
-                  decoration: const InputDecoration(labelText: '名称')),
+                  decoration: InputDecoration(labelText: tr('名称'))),
               TextField(
                   controller: amount,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: '金额（CNY）')),
+                  decoration: InputDecoration(labelText: tr('金额（CNY）'))),
               DropdownButtonFormField<SubscriptionCycleUnit>(
                 initialValue: cycle,
-                decoration: const InputDecoration(labelText: '周期'),
-                items: const [
+                decoration: InputDecoration(labelText: tr('周期')),
+                items: [
                   DropdownMenuItem(
-                      value: SubscriptionCycleUnit.week, child: Text('每周')),
+                      value: SubscriptionCycleUnit.week, child: Text(tr('每周'))),
                   DropdownMenuItem(
-                      value: SubscriptionCycleUnit.month, child: Text('每月')),
+                      value: SubscriptionCycleUnit.month, child: Text(tr('每月'))),
                   DropdownMenuItem(
-                      value: SubscriptionCycleUnit.year, child: Text('每年')),
+                      value: SubscriptionCycleUnit.year, child: Text(tr('每年'))),
                 ],
                 onChanged: (value) => cycle = value ?? cycle,
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('下次续费'),
+                title: Text(tr('下次续费')),
                 subtitle: Text(DateFormat('yyyy-MM-dd').format(date)),
                 onTap: () async {
                   final next = await showDatePicker(
@@ -387,10 +388,10 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消')),
+                child: Text(tr('取消'))),
             FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('保存')),
+                child: Text(tr('保存'))),
           ],
         ),
       ),
@@ -400,7 +401,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
       if (parsedAmount == null || parsedAmount < 0) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('请输入有效的金额')),
+            SnackBar(content: Text(tr('请输入有效的金额'))),
           );
         }
       } else {

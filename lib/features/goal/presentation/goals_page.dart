@@ -7,6 +7,7 @@ import 'package:lifehub/features/goal/data/goal_repository.dart';
 import 'package:lifehub/features/goal/presentation/goal_detail_page.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class GoalsPage extends ConsumerStatefulWidget {
   const GoalsPage({super.key});
@@ -32,10 +33,10 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('目标'),
+        title: Text(tr('目标')),
         actions: [
           IconButton(
-            tooltip: '已归档目标',
+            tooltip: tr('已归档目标'),
             icon: const Icon(Icons.inventory_2_outlined),
             onPressed: () => _showArchivedGoals(context, repository),
           ),
@@ -43,7 +44,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'goal_add',
-        tooltip: '新建目标',
+        tooltip: tr('新建目标'),
         onPressed: () => _openGoalForm(context, repository),
         child: const Icon(Icons.add),
       ),
@@ -55,10 +56,10 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
               width: double.infinity,
               child: SegmentedButton<int>(
                 showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('进行中')),
-                  ButtonSegment(value: 1, label: Text('已达成')),
-                  ButtonSegment(value: 2, label: Text('全部')),
+                segments: [
+                  ButtonSegment(value: 0, label: Text(tr('进行中'))),
+                  ButtonSegment(value: 1, label: Text(tr('已达成'))),
+                  ButtonSegment(value: 2, label: Text(tr('全部'))),
                 ],
                 selected: {_filterIndex},
                 onSelectionChanged: (val) =>
@@ -77,13 +78,13 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('目标加载失败'),
+                        Text(tr('目标加载失败')),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: () =>
                               ref.read(refreshProvider.notifier).state++,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('重试'),
+                          label: Text(tr('重试')),
                         ),
                       ],
                     ),
@@ -96,9 +97,9 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                 if (allWithProgress.isEmpty) {
                   return ActionableEmptyState(
                     icon: Icons.flag_outlined,
-                    title: '还没有目标',
-                    message: '目标用于连接长期方向、项目、任务与习惯。',
-                    actionLabel: '新建目标',
+                    title: tr('还没有目标'),
+                    message: tr('目标用于连接长期方向、项目、任务与习惯。'),
+                    actionLabel: tr('新建目标'),
                     onAction: () => _openGoalForm(context, repository),
                   );
                 }
@@ -149,8 +150,8 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                             const SizedBox(height: 10),
                             Text(
                               _filterIndex == 1
-                                  ? '还没有达成任何目标，继续加油！'
-                                  : '暂无进行中的目标',
+                                  ? tr('还没有达成任何目标，继续加油！')
+                                  : tr('暂无进行中的目标'),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: scheme.outline,
@@ -160,7 +161,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                             FilledButton.tonal(
                               onPressed: () =>
                                   setState(() => _filterIndex = 2),
-                              child: const Text('查看全部目标'),
+                              child: Text(tr('查看全部目标')),
                             ),
                           ],
                         ),
@@ -231,7 +232,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
         child: Row(
           children: [
             _buildGoalStatItem(
-              label: '进行中',
+              label: tr('进行中'),
               count: '$activeGoals',
               color: colorScheme.primary,
               icon: Icons.flag_outlined,
@@ -244,7 +245,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
               color: colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
             _buildGoalStatItem(
-              label: '已达成',
+              label: tr('已达成'),
               count: '$completedGoals',
               color: achievedColor,
               icon: Icons.emoji_events_outlined,
@@ -257,7 +258,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
               color: colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
             _buildGoalStatItem(
-              label: '平均进度',
+              label: tr('平均进度'),
               count: '$avgProgress%',
               color: progressGreen,
               icon: Icons.pie_chart_outline,
@@ -364,16 +365,16 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title: const Text('归档目标？'),
-            content: Text('将「${goal.name}」移入已归档目标，可随时在右上角恢复。'),
+            title: Text(tr('归档目标？')),
+            content: Text(tr('将「{0}」移入已归档目标，可随时在右上角恢复。', [goal.name])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('归档'),
+                child: Text(tr('归档')),
               ),
             ],
           ),
@@ -394,12 +395,12 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title: const Text('删除目标？'),
-            content: Text('确定删除「${goal.name}」吗？关联的任务与项目本体会被保留。'),
+            title: Text(tr('删除目标？')),
+            content: Text(tr('确定删除「{0}」吗？关联的任务与项目本体会被保留。', [goal.name])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -407,7 +408,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -441,7 +442,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: Text(
-                      '已归档目标 (${archived.length})',
+                      tr('已归档目标 ({0})', [archived.length]),
                       style: Theme.of(sheetContext)
                           .textTheme
                           .titleMedium
@@ -454,9 +455,9 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (archived.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(24),
-                      child: Center(child: Text('暂无已归档的目标')),
+                      child: Center(child: Text(tr('暂无已归档的目标'))),
                     )
                   else
                     Flexible(
@@ -473,7 +474,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: FilledButton.tonal(
-                              child: const Text('恢复'),
+                              child: Text(tr('恢复')),
                               onPressed: () async {
                                 await repository.restore(item.id);
                                 ref.read(refreshProvider.notifier).state++;
@@ -545,7 +546,7 @@ class _GoalFormDialogState extends State<_GoalFormDialog> {
   void _submit() {
     final trimmed = _name.text.trim();
     if (trimmed.isEmpty) {
-      setState(() => _error = '请输入目标名称');
+      setState(() => _error = tr('请输入目标名称'));
       return;
     }
     final existing = widget.current;
@@ -579,7 +580,7 @@ class _GoalFormDialogState extends State<_GoalFormDialog> {
     final isEdit = widget.current != null;
     final theme = Theme.of(context);
     return KeyboardSafeFormDialog(
-      title: Text(isEdit ? '编辑目标' : '创建目标'),
+      title: Text(isEdit ? tr('编辑目标') : tr('创建目标')),
       body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,7 +588,7 @@ class _GoalFormDialogState extends State<_GoalFormDialog> {
           TextField(
             controller: _name,
             autofocus: !isEdit,
-            decoration: const InputDecoration(labelText: '目标名称 *'),
+            decoration: InputDecoration(labelText: tr('目标名称 *')),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -595,22 +596,22 @@ class _GoalFormDialogState extends State<_GoalFormDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _description,
-            decoration: const InputDecoration(labelText: '说明（可选）'),
+            decoration: InputDecoration(labelText: tr('说明（可选）')),
             maxLines: 3,
           ),
           const SizedBox(height: 12),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.calendar_today_outlined),
-            title: const Text('目标达成日期（可选）'),
+            title: Text(tr('目标达成日期（可选）')),
             subtitle: Text(
               _targetDate == null
-                  ? '未设置'
+                  ? tr('未设置')
                   : DateFormat('yyyy-MM-dd').format(_targetDate!),
             ),
             trailing: _targetDate != null
                 ? IconButton(
-                    tooltip: '清除日期',
+                    tooltip: tr('清除日期'),
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () => setState(() => _targetDate = null),
                   )
@@ -636,23 +637,23 @@ class _GoalFormDialogState extends State<_GoalFormDialog> {
           DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: _mode,
-            decoration: const InputDecoration(labelText: '进度方式'),
-            items: const [
+            decoration: InputDecoration(labelText: tr('进度方式')),
+            items: [
               DropdownMenuItem(
                 value: GoalProgressMode.milestone,
-                child: Text('按里程碑'),
+                child: Text(tr('按里程碑')),
               ),
               DropdownMenuItem(
                 value: GoalProgressMode.task,
-                child: Text('按关联任务'),
+                child: Text(tr('按关联任务')),
               ),
               DropdownMenuItem(
                 value: GoalProgressMode.project,
-                child: Text('按关联项目'),
+                child: Text(tr('按关联项目')),
               ),
               DropdownMenuItem(
                 value: GoalProgressMode.manual,
-                child: Text('手工进度'),
+                child: Text(tr('手工进度')),
               ),
             ],
             onChanged: (value) => setState(() => _mode = value ?? _mode),
@@ -673,11 +674,11 @@ class _GoalFormDialogState extends State<_GoalFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(isEdit ? '保存' : '创建'),
+          child: Text(isEdit ? tr('保存') : tr('创建')),
         ),
       ],
     );
@@ -787,7 +788,7 @@ class _GoalCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
-                              '已达成',
+                              tr('已达成'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -822,13 +823,13 @@ class _GoalCard extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: '目标操作',
+                tooltip: tr('目标操作'),
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('编辑目标')),
-                  const PopupMenuItem(value: 'archive', child: Text('归档目标')),
+                  PopupMenuItem(value: 'edit', child: Text(tr('编辑目标'))),
+                  PopupMenuItem(value: 'archive', child: Text(tr('归档目标'))),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text('删除', style: TextStyle(color: scheme.error)),
+                    child: Text(tr('删除'), style: TextStyle(color: scheme.error)),
                   ),
                 ],
                 onSelected: (action) {
@@ -869,17 +870,17 @@ class _GoalCard extends StatelessWidget {
     final String countdownText;
     final Color countdownColor;
     if (progress >= 1.0) {
-      countdownText = '已达成';
+      countdownText = tr('已达成');
       countdownColor = achievedColor;
     } else if (diffDays < 0) {
-      countdownText = '已逾期 ${-diffDays} 天';
+      countdownText = tr('已逾期 {0} 天', [-diffDays]);
       countdownColor = scheme.error;
     } else if (diffDays == 0) {
-      countdownText = '今天截止';
+      countdownText = tr('今天截止');
       countdownColor =
           isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
     } else {
-      countdownText = '倒计时 $diffDays 天';
+      countdownText = tr('倒计时 {0} 天', [diffDays]);
       countdownColor = scheme.primary;
     }
 
@@ -890,7 +891,7 @@ class _GoalCard extends StatelessWidget {
       children: [
         Icon(Icons.flag_circle_outlined, size: 13, color: scheme.outline),
         Text(
-          '目标 ${DateFormat('yyyy-MM-dd').format(targetDate)}',
+          tr('目标 {0}', [DateFormat('yyyy-MM-dd').format(targetDate)]),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.outline,
             fontFeatures: const [FontFeature.tabularFigures()],

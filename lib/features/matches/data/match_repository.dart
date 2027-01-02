@@ -3,6 +3,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/features/matches/domain/match_models.dart';
 import 'package:lifehub/features/matches/domain/match_rules.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MatchRepository {
   MatchRepository(this._database);
@@ -49,7 +50,7 @@ class MatchRepository {
         if (existingId == null) {
           _validateForWrite(record.draft);
           if ((await findPossibleDuplicates(record.draft)).isNotEmpty) {
-            throw const FormatException('比赛已存在，请重新确认导入预览。');
+            throw FormatException(tr('比赛已存在，请重新确认导入预览。'));
           }
           result.add(await _insert(record.draft));
           continue;
@@ -295,13 +296,13 @@ class MatchRepository {
     String? scoreDetail,
   }) async {
     if ((scoreA == null) != (scoreB == null)) {
-      throw const FormatException('比分必须同时填写双方。');
+      throw FormatException(tr('比分必须同时填写双方。'));
     }
     if (scoreA != null && (scoreA < 0 || scoreB! < 0)) {
-      throw const FormatException('比分不能为负数。');
+      throw FormatException(tr('比分不能为负数。'));
     }
     if (scoreA == null && (scoreDetail == null || scoreDetail.trim().isEmpty)) {
-      throw const FormatException('请填写比分或结果说明。');
+      throw FormatException(tr('请填写比分或结果说明。'));
     }
     final existing = await _require(id);
     await (_database.update(_database.matchRecords)
@@ -364,7 +365,7 @@ class MatchRepository {
     final rows = await (_database.select(_database.matchRecords)
           ..where((row) => row.deletedAt.isNull()))
         .get();
-    final sports = <String>{'足球', '篮球', '网球', '电竞', '羽毛球', '乒乓球', '排球', '棒球'};
+    final sports = <String>{tr('足球'), tr('篮球'), tr('网球'), tr('电竞'), tr('羽毛球'), tr('乒乓球'), tr('排球'), tr('棒球')};
     final competitions = <String>{};
     final participants = <String>{};
     final compsBySport = <String, Set<String>>{};
@@ -419,7 +420,7 @@ class MatchRepository {
       if ((existingId != null && !existingIds.add(existingId)) ||
           drafts
               .any((draft) => MatchRules.areDuplicates(draft, record.draft))) {
-        throw const FormatException('同一批次包含重复比赛，无法保存。');
+        throw FormatException(tr('同一批次包含重复比赛，无法保存。'));
       }
       drafts.add(record.draft);
     }

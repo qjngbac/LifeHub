@@ -7,6 +7,7 @@ import 'package:lifehub/features/library/data/saved_item_repository.dart';
 import 'package:lifehub/features/relations/data/relation_repository.dart';
 import 'package:lifehub/features/relations/domain/related_entity.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class CourseGradeDraft {
   const CourseGradeDraft({
@@ -65,8 +66,8 @@ class AcademicAssignment {
   String? get deadlineLabel {
     final value = dueAt;
     if (value == null) return null;
-    return '${value.year}年${value.month}月${value.day}日 '
-        '${_timeLabel(value)} 截止';
+    return tr('{0}年{1}月{2}日 ', [value.year, value.month, value.day]) +
+        tr('{0} 截止', [_timeLabel(value)]);
   }
 }
 
@@ -86,7 +87,7 @@ class AcademicExam {
   String get title => entity.title;
 
   String get scheduleLabel {
-    final date = '${start.year}年${start.month}月${start.day}日';
+    final date = tr('{0}年{1}月{2}日', [start.year, start.month, start.day]);
     if (allDay) return date;
     return '$date ${_timeLabel(start)}-${_timeLabel(end)}';
   }
@@ -136,8 +137,8 @@ class GlobalAcademicAssignment {
   String? get deadlineLabel {
     final value = dueAt;
     if (value == null) return null;
-    return '${value.year}年${value.month}月${value.day}日 '
-        '${_timeLabel(value)} 截止';
+    return tr('{0}年{1}月{2}日 ', [value.year, value.month, value.day]) +
+        tr('{0} 截止', [_timeLabel(value)]);
   }
 }
 
@@ -167,7 +168,7 @@ class GlobalAcademicExam {
   final String? notes;
 
   String get scheduleLabel {
-    final date = '${start.year}年${start.month}月${start.day}日';
+    final date = tr('{0}年{1}月{2}日', [start.year, start.month, start.day]);
     if (allDay) return date;
     return '$date ${_timeLabel(start)}-${_timeLabel(end)}';
   }
@@ -553,7 +554,7 @@ class AcademicRepository {
       final course = courseMap[row.courseId];
       return GlobalAcademicGrade(
         courseId: row.courseId,
-        courseName: course?.name ?? '未知课程',
+        courseName: course?.name ?? tr('未知课程'),
         courseColor: course?.color ?? '#4F46E5',
         grade: row,
       );

@@ -7,6 +7,7 @@ import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/list/data/list_repository.dart';
 import 'package:lifehub/shared/ui/actionable_empty_state.dart';
 import 'package:lifehub/shared/ui/create_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class ListsPage extends ConsumerStatefulWidget {
   const ListsPage({super.key});
@@ -38,10 +39,10 @@ class _ListsPageState extends ConsumerState<ListsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('清单'),
+        title: Text(tr('清单')),
         actions: [
           IconButton(
-            tooltip: '已归档清单',
+            tooltip: tr('已归档清单'),
             icon: const Icon(Icons.inventory_2_outlined),
             onPressed: () => _showArchivedLists(context, repository, ref),
           ),
@@ -51,7 +52,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
         heroTag: 'list_add',
         onPressed: () => createListDialog(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('新建清单'),
+        label: Text(tr('新建清单')),
       ),
       body: Column(
         children: [
@@ -69,12 +70,12 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                   width: 0.8,
                 ),
               ),
-              hintText: '搜索清单名称',
+              hintText: tr('搜索清单名称'),
               leading: const Icon(Icons.search),
               trailing: [
                 if (_query.isNotEmpty)
                   IconButton(
-                    tooltip: '清空搜索',
+                    tooltip: tr('清空搜索'),
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       _searchController.clear();
@@ -97,13 +98,13 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('清单加载失败'),
+                        Text(tr('清单加载失败')),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: () =>
                               ref.read(refreshProvider.notifier).state++,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('重试'),
+                          label: Text(tr('重试')),
                         ),
                       ],
                     ),
@@ -116,9 +117,9 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                 if (allItems.isEmpty) {
                   return ActionableEmptyState(
                     icon: Icons.checklist_rtl_outlined,
-                    title: '还没有清单',
-                    message: '点击上方快捷模板一键生成，或新建一个自定义清单。',
-                    actionLabel: '新建清单',
+                    title: tr('还没有清单'),
+                    message: tr('点击上方快捷模板一键生成，或新建一个自定义清单。'),
+                    actionLabel: tr('新建清单'),
                     onAction: () => createListDialog(context, ref),
                   );
                 }
@@ -153,7 +154,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                             children: [
                               ChoiceChip(
                                 showCheckmark: false,
-                                label: Text('全部 ${searched.length}'),
+                                label: Text(tr('全部 {0}', [searched.length])),
                                 selected: _statusFilter == 'ALL',
                                 onSelected: (_) =>
                                     setState(() => _statusFilter = 'ALL'),
@@ -161,7 +162,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                               const SizedBox(width: 8),
                               ChoiceChip(
                                 showCheckmark: false,
-                                label: Text('进行中 $activeCount'),
+                                label: Text(tr('进行中 {0}', [activeCount])),
                                 selected: _statusFilter == 'ACTIVE',
                                 onSelected: (_) =>
                                     setState(() => _statusFilter = 'ACTIVE'),
@@ -169,7 +170,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                               const SizedBox(width: 8),
                               ChoiceChip(
                                 showCheckmark: false,
-                                label: Text('已完成 $doneCount'),
+                                label: Text(tr('已完成 {0}', [doneCount])),
                                 selected: _statusFilter == 'DONE',
                                 onSelected: (_) =>
                                     setState(() => _statusFilter = 'DONE'),
@@ -192,7 +193,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                                   ),
                                   const SizedBox(height: 10),
                                   Text(
-                                    '当前筛选下暂无清单',
+                                    tr('当前筛选下暂无清单'),
                                     style: TextStyle(color: scheme.outline),
                                   ),
                                   const SizedBox(height: 12),
@@ -204,7 +205,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                                         _statusFilter = 'ALL';
                                       });
                                     },
-                                    child: const Text('查看全部'),
+                                    child: Text(tr('查看全部')),
                                   ),
                                 ],
                               ),
@@ -301,10 +302,10 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                                                   children: [
                                                     Text(
                                                       item.total == 0
-                                                          ? '空清单'
+                                                          ? tr('空清单')
                                                           : isDone
-                                                              ? '已全部完成 (${item.total}项)'
-                                                              : '已完成 ${item.checked}/${item.total} 项',
+                                                              ? tr('已全部完成 ({0}项)', [item.total])
+                                                              : tr('已完成 {0}/{1} 项', [item.checked, item.total]),
                                                       style: TextStyle(
                                                         fontSize: 12,
                                                         fontWeight: isDone
@@ -360,20 +361,20 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                                             ),
                                           ),
                                           PopupMenuButton<String>(
-                                            tooltip: '清单操作',
+                                            tooltip: tr('清单操作'),
                                             itemBuilder: (context) => [
-                                              const PopupMenuItem(
+                                              PopupMenuItem(
                                                 value: 'rename',
-                                                child: Text('重命名'),
+                                                child: Text(tr('重命名')),
                                               ),
-                                              const PopupMenuItem(
+                                              PopupMenuItem(
                                                 value: 'archive',
-                                                child: Text('归档'),
+                                                child: Text(tr('归档')),
                                               ),
                                               PopupMenuItem(
                                                 value: 'delete',
                                                 child: Text(
-                                                  '删除',
+                                                  tr('删除'),
                                                   style: TextStyle(
                                                     color: scheme.error,
                                                   ),
@@ -417,8 +418,8 @@ class _ListsPageState extends ConsumerState<ListsPage> {
     if (action == 'rename') {
       final title = await promptText(
         context,
-        title: '重命名清单',
-        label: '清单名称',
+        title: tr('重命名清单'),
+        label: tr('清单名称'),
         initial: list.title,
       );
       if (title != null) {
@@ -432,16 +433,16 @@ class _ListsPageState extends ConsumerState<ListsPage> {
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('归档清单？'),
-              content: Text('将「${list.title}」移入已归档清单，可随时在右上角恢复。'),
+              title: Text(tr('归档清单？')),
+              content: Text(tr('将「{0}」移入已归档清单，可随时在右上角恢复。', [list.title])),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('归档'),
+                  child: Text(tr('归档')),
                 ),
               ],
             ),
@@ -458,12 +459,12 @@ class _ListsPageState extends ConsumerState<ListsPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('删除清单？'),
-            content: Text('确定删除「${list.title}」吗？清单删除后不会出现在搜索或归档中。'),
+            title: Text(tr('删除清单？')),
+            content: Text(tr('确定删除「{0}」吗？清单删除后不会出现在搜索或归档中。', [list.title])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -471,7 +472,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -506,7 +507,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: Text(
-                      '已归档清单 (${archived.length})',
+                      tr('已归档清单 ({0})', [archived.length]),
                       style: Theme.of(sheetContext)
                           .textTheme
                           .titleMedium
@@ -519,9 +520,9 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (archived.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(24),
-                      child: Center(child: Text('暂无已归档的清单')),
+                      child: Center(child: Text(tr('暂无已归档的清单'))),
                     )
                   else
                     Flexible(
@@ -538,7 +539,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: FilledButton.tonal(
-                              child: const Text('恢复'),
+                              child: Text(tr('恢复')),
                               onPressed: () async {
                                 await repository.restoreList(item.id);
                                 ref.read(refreshProvider.notifier).state++;
@@ -563,17 +564,17 @@ class _ListsPageState extends ConsumerState<ListsPage> {
     WidgetRef ref,
     ListRepository repository,
   ) {
-    const templates = [
-      (name: '购物', icon: Icons.shopping_cart_outlined),
-      (name: '逛街', icon: Icons.storefront_outlined),
-      (name: '每周采购', icon: Icons.local_grocery_store_outlined),
-      (name: '旅行', icon: Icons.flight_takeoff_outlined),
-      (name: '健身包', icon: Icons.fitness_center_outlined),
-      (name: '面试准备', icon: Icons.work_outline),
-      (name: '新生开学', icon: Icons.school_outlined),
-      (name: '看病准备', icon: Icons.local_hospital_outlined),
-      (name: '露营装备', icon: Icons.terrain_outlined),
-      (name: '搬家', icon: Icons.inventory_2_outlined),
+    final templates = [
+      (name: tr('购物'), icon: Icons.shopping_cart_outlined),
+      (name: tr('逛街'), icon: Icons.storefront_outlined),
+      (name: tr('每周采购'), icon: Icons.local_grocery_store_outlined),
+      (name: tr('旅行'), icon: Icons.flight_takeoff_outlined),
+      (name: tr('健身包'), icon: Icons.fitness_center_outlined),
+      (name: tr('面试准备'), icon: Icons.work_outline),
+      (name: tr('新生开学'), icon: Icons.school_outlined),
+      (name: tr('看病准备'), icon: Icons.local_hospital_outlined),
+      (name: tr('露营装备'), icon: Icons.terrain_outlined),
+      (name: tr('搬家'), icon: Icons.inventory_2_outlined),
     ];
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -586,7 +587,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
               Icon(Icons.auto_awesome, size: 13, color: scheme.primary),
               const SizedBox(width: 4),
               Text(
-                '快捷模板建单',
+                tr('快捷模板建单'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -615,7 +616,7 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                               ..hideCurrentSnackBar()
                               ..showSnackBar(
                                 SnackBar(
-                                  content: Text('已从「${t.name}」模板创建清单'),
+                                  content: Text(tr('已从「{0}」模板创建清单', [t.name])),
                                   duration: const Duration(milliseconds: 1600),
                                 ),
                               );
@@ -670,9 +671,9 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
   Future<void> _batchAdd(BuildContext context, ListRepository repository) async {
     final text = await promptText(
       context,
-      title: '批量添加项目',
-      label: '内容',
-      hintText: '支持多行粘贴，将自动拆分为多项',
+      title: tr('批量添加项目'),
+      label: tr('内容'),
+      hintText: tr('支持多行粘贴，将自动拆分为多项'),
       maxLines: 5,
     );
     if (text == null) return;
@@ -686,7 +687,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('已批量添加 ${lines.length} 个清单项')));
+          ..showSnackBar(SnackBar(content: Text(tr('已批量添加 {0} 个清单项', [lines.length]))));
       }
     } else if (lines.length == 1) {
       await repository.addItem(widget.list.id, lines.first);
@@ -713,17 +714,17 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                 (snapshot.data == null ||
                     snapshot.data!.list.deletedAt != null))) {
           return Scaffold(
-            appBar: AppBar(title: const Text('清单详情')),
+            appBar: AppBar(title: Text(tr('清单详情'))),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(snapshot.hasError ? '清单加载失败或已删除' : '清单不存在或已删除'),
+                  Text(snapshot.hasError ? tr('清单加载失败或已删除') : tr('清单不存在或已删除')),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => ref.read(refreshProvider.notifier).state++,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -748,28 +749,28 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
             title: Text(liveList.title),
             actions: [
               IconButton(
-                tooltip: '批量添加项目',
+                tooltip: tr('批量添加项目'),
                 icon: const Icon(Icons.playlist_add_rounded),
                 onPressed: () => _batchAdd(context, repository),
               ),
               IconButton(
-                tooltip: '全部重置为未勾选',
+                tooltip: tr('全部重置为未勾选'),
                 icon: const Icon(Icons.restart_alt),
                 onPressed: () => _confirmReset(context, repository, checkedCount),
               ),
               PopupMenuButton<String>(
-                tooltip: '更多操作',
+                tooltip: tr('更多操作'),
                 itemBuilder: (context) => [
-                  const PopupMenuItem(value: 'rename', child: Text('重命名清单')),
-                  const PopupMenuItem(
+                  PopupMenuItem(value: 'rename', child: Text(tr('重命名清单'))),
+                  PopupMenuItem(
                     value: 'clear_checked',
-                    child: Text('清除已勾选项'),
+                    child: Text(tr('清除已勾选项')),
                   ),
-                  const PopupMenuItem(value: 'archive', child: Text('归档清单')),
+                  PopupMenuItem(value: 'archive', child: Text(tr('归档清单'))),
                   const PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text('删除清单', style: TextStyle(color: scheme.error)),
+                    child: Text(tr('删除清单'), style: TextStyle(color: scheme.error)),
                   ),
                 ],
                 onSelected: (action) => _handleDetailAction(
@@ -808,7 +809,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _submitQuickAdd(repository),
                       decoration: InputDecoration(
-                        hintText: '快捷添加清单项…',
+                        hintText: tr('快捷添加清单项…'),
                         hintStyle: TextStyle(
                           fontSize: 14,
                           color: scheme.outline,
@@ -830,7 +831,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    tooltip: '添加清单项',
+                    tooltip: tr('添加清单项'),
                     icon: const Icon(Icons.add_rounded, size: 20),
                     onPressed: () => _submitQuickAdd(repository),
                   ),
@@ -865,8 +866,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                         children: [
                           Text(
                             isAllDone
-                                ? '全部完成'
-                                : '已完成 $checkedCount / ${items.length} 项',
+                                ? tr('全部完成')
+                                : tr('已完成 {0} / {1} 项', [checkedCount, items.length]),
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: isAllDone ? doneColor : scheme.primary,
                               fontWeight: FontWeight.bold,
@@ -907,9 +908,9 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                 child: items.isEmpty
                     ? ActionableEmptyState(
                         icon: Icons.playlist_add_check_rounded,
-                        title: '清单还是空的',
-                        message: '在下方输入框随手添加条目，或点击右上角批量粘贴多项。',
-                        actionLabel: '批量添加项目',
+                        title: tr('清单还是空的'),
+                        message: tr('在下方输入框随手添加条目，或点击右上角批量粘贴多项。'),
+                        actionLabel: tr('批量添加项目'),
                         onAction: () => _batchAdd(context, repository),
                       )
                     : ReorderableListView.builder(
@@ -970,25 +971,25 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   PopupMenuButton<String>(
-                                    tooltip: '条目操作',
+                                    tooltip: tr('条目操作'),
                                     icon: const Icon(
                                       Icons.more_vert_rounded,
                                       size: 20,
                                     ),
                                     itemBuilder: (_) => [
-                                      const PopupMenuItem(
+                                      PopupMenuItem(
                                         value: 'edit',
-                                        child: Text('编辑文案'),
+                                        child: Text(tr('编辑文案')),
                                       ),
                                       if (!item.checked)
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'to_task',
-                                          child: Text('转为任务'),
+                                          child: Text(tr('转为任务')),
                                         ),
                                       PopupMenuItem(
                                         value: 'delete',
                                         child: Text(
-                                          '删除该项',
+                                          tr('删除该项'),
                                           style: TextStyle(color: scheme.error),
                                         ),
                                       ),
@@ -1011,8 +1012,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                                           ScaffoldMessenger.of(context)
                                             ..hideCurrentSnackBar()
                                             ..showSnackBar(
-                                              const SnackBar(
-                                                content: Text('已转为任务'),
+                                              SnackBar(
+                                                content: Text(tr('已转为任务')),
                                               ),
                                             );
                                         }
@@ -1056,8 +1057,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
   ) async {
     final next = await promptText(
       context,
-      title: '编辑清单项',
-      label: '条目内容',
+      title: tr('编辑清单项'),
+      label: tr('条目内容'),
       initial: item.textValue,
     );
     if (next == null) return;
@@ -1073,23 +1074,23 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     if (checkedCount == 0) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('当前没有已勾选项')));
+        ..showSnackBar(SnackBar(content: Text(tr('当前没有已勾选项'))));
       return;
     }
     final confirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('重置清单？'),
-            content: const Text('将所有项目重置为未勾选状态，方便再次循环使用。'),
+            title: Text(tr('重置清单？')),
+            content: Text(tr('将所有项目重置为未勾选状态，方便再次循环使用。')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('重置'),
+                child: Text(tr('重置')),
               ),
             ],
           ),
@@ -1101,7 +1102,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('已重置所有项目为未勾选')));
+        ..showSnackBar(SnackBar(content: Text(tr('已重置所有项目为未勾选'))));
     }
   }
 
@@ -1115,8 +1116,8 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
     if (action == 'rename') {
       final title = await promptText(
         context,
-        title: '重命名清单',
-        label: '清单名称',
+        title: tr('重命名清单'),
+        label: tr('清单名称'),
         initial: liveList.title,
       );
       if (title != null) {
@@ -1129,23 +1130,23 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
       if (checkedCount == 0) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('当前没有已勾选项')));
+          ..showSnackBar(SnackBar(content: Text(tr('当前没有已勾选项'))));
         return;
       }
       final confirmed = await showDialog<bool>(
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
-              title: const Text('清空已勾选项？'),
-              content: Text('将从当前清单移除 $checkedCount 个已勾选项目。'),
+              title: Text(tr('清空已勾选项？')),
+              content: Text(tr('将从当前清单移除 {0} 个已勾选项目。', [checkedCount])),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(tr('取消')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('清空'),
+                  child: Text(tr('清空')),
                 ),
               ],
             ),
@@ -1167,12 +1168,12 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('删除清单？'),
-            content: Text('确定删除「${liveList.title}」吗？清单删除后不会出现在搜索或归档中。'),
+            title: Text(tr('删除清单？')),
+            content: Text(tr('确定删除「{0}」吗？清单删除后不会出现在搜索或归档中。', [liveList.title])),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -1180,7 +1181,7 @@ class _ListDetailPageState extends ConsumerState<ListDetailPage> {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),

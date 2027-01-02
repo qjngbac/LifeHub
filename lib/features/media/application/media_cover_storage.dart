@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 本地影视海报封面存储：从设备选图、按比例缩放压缩后保存到应用私有目录。
 abstract final class MediaCoverStorage {
@@ -38,11 +39,11 @@ abstract final class MediaCoverStorage {
   }) async {
     final source = File(sourcePath);
     if (!await source.exists()) {
-      throw ArgumentError.value(sourcePath, 'sourcePath', '所选图片不存在。');
+      throw ArgumentError.value(sourcePath, 'sourcePath', tr('所选图片不存在。'));
     }
     final byteLength = await source.length();
     if (byteLength > maxSourceBytes) {
-      throw ArgumentError.value(sourcePath, 'sourcePath', '图片过大（超过 20 MB）。');
+      throw ArgumentError.value(sourcePath, 'sourcePath', tr('图片过大（超过 20 MB）。'));
     }
 
     final bytes = await source.readAsBytes();

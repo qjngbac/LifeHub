@@ -10,6 +10,7 @@ import 'package:lifehub/features/media/domain/media_models.dart';
 import 'package:lifehub/features/media/presentation/media_editors.dart';
 import 'package:lifehub/features/media/presentation/media_entry_page.dart';
 import 'package:lifehub/features/media/presentation/media_ui_helpers.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MediaSeriesPage extends ConsumerStatefulWidget {
   const MediaSeriesPage({required this.seriesId, super.key});
@@ -41,13 +42,13 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 0,
-            title: MediaMarqueeText(data?.series.title ?? '影视系列'),
+            title: MediaMarqueeText(data?.series.title ?? tr('影视系列')),
             actions: data == null
                 ? null
                 : [
                     if (data.entries.length > 1)
                       IconButton(
-                        tooltip: reordering ? '完成调整' : '调整顺序',
+                        tooltip: reordering ? tr('完成调整') : tr('调整顺序'),
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
                           minWidth: 38,
@@ -60,8 +61,8 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                     IconButton(
                       tooltip:
                           data.series.category == MediaCategory.movie.dbValue
-                          ? '批量添加影片'
-                          : '批量添加作品',
+                          ? tr('批量添加影片')
+                          : tr('批量添加作品'),
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(
                         minWidth: 38,
@@ -71,7 +72,7 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                       onPressed: () => _batchAddSeasons(data.series),
                     ),
                     IconButton(
-                      tooltip: '修改系列',
+                      tooltip: tr('修改系列'),
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(
                         minWidth: 38,
@@ -85,11 +86,11 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                       onSelected: (value) {
                         if (value == 'delete') _delete(data.series);
                       },
-                      itemBuilder: (_) => const [
+                      itemBuilder: (_) => [
                         PopupMenuItem(
                           value: 'delete',
                           child: Text(
-                            '删除系列',
+                            tr('删除系列'),
                             style: TextStyle(color: Colors.red),
                           ),
                         ),
@@ -102,12 +103,12 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
               : FloatingActionButton.extended(
                   onPressed: () => _addEntry(data.series),
                   icon: const Icon(Icons.add),
-                  label: const Text('添加作品'),
+                  label: Text(tr('添加作品')),
                 ),
           body: snapshot.connectionState != ConnectionState.done
               ? const Center(child: CircularProgressIndicator())
               : data == null
-              ? const Center(child: Text('系列不存在或已删除'))
+              ? Center(child: Text(tr('系列不存在或已删除')))
               : data.entries.isEmpty
               ? ListView(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
@@ -124,12 +125,12 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text('系列里还没有作品'),
+                            Text(tr('系列里还没有作品')),
                             const SizedBox(height: 12),
                             FilledButton.icon(
                               onPressed: () => _addEntry(data.series),
                               icon: const Icon(Icons.add),
-                              label: const Text('添加第一项'),
+                              label: Text(tr('添加第一项')),
                             ),
                           ],
                         ),
@@ -148,11 +149,11 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                           : () => _stepEpisode(data.summary.current!),
                     ),
                     if (reordering)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: Text('拖动右侧手柄调整观看顺序'),
+                          child: Text(tr('拖动右侧手柄调整观看顺序')),
                         ),
                       ),
                     Expanded(
@@ -281,8 +282,8 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                                             ),
                                             onPressed: () =>
                                                 _stepEpisode(entry),
-                                            child: const Text(
-                                              '+1 集',
+                                            child: Text(
+                                              tr('+1 集'),
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.bold,
@@ -307,8 +308,8 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
                                             ),
                                             onPressed: () =>
                                                 _updateMovie(entry),
-                                            child: const Text(
-                                              '记进度',
+                                            child: Text(
+                                              tr('记进度'),
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.bold,
@@ -383,13 +384,13 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
           SnackBar(
             content: Text(
               following != null
-                  ? '已完成《${entry.title}》；下一项：${following.title}'
-                  : '《${entry.title}》已全部完结！🎉',
+                  ? tr('已完成《{0}》；下一项：{1}', [entry.title, following.title])
+                  : tr('《{0}》已全部完结！🎉', [entry.title]),
             ),
             action: following == null
                 ? null
                 : SnackBarAction(
-                    label: '继续',
+                    label: tr('继续'),
                     onPressed: () => _openEntry(following),
                   ),
           ),
@@ -430,7 +431,7 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
     _bumpRefresh();
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('已添加 ${created.length} 项')));
+    ).showSnackBar(SnackBar(content: Text(tr('已添加 {0} 项', [created.length]))));
   }
 
   Future<void> _reorder(
@@ -456,31 +457,31 @@ class _MediaSeriesPageState extends ConsumerState<MediaSeriesPage> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('删除系列《${series.title}》？'),
+          title: Text(tr('删除系列《{0}》？', [series.title])),
           content: RadioGroup<bool>(
             groupValue: deleteEntries,
             onChanged: (value) =>
                 setDialogState(() => deleteEntries = value ?? false),
-            child: const Column(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 RadioListTile<bool>(
                   value: false,
-                  title: Text('仅删除系列'),
-                  subtitle: Text('作品保留并转为独立作品（推荐）'),
+                  title: Text(tr('仅删除系列')),
+                  subtitle: Text(tr('作品保留并转为独立作品（推荐）')),
                 ),
-                RadioListTile<bool>(value: true, title: Text('删除系列及全部作品')),
+                RadioListTile<bool>(value: true, title: Text(tr('删除系列及全部作品'))),
               ],
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('确认删除'),
+              child: Text(tr('确认删除')),
             ),
           ],
         ),
@@ -528,14 +529,14 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
     final summary = widget.summary;
     final category = MediaCategory.fromDb(series.category);
     final counts = <String>[
-      if (summary.seasonCount > 0) '${summary.seasonCount} 季',
-      if (summary.movieCount > 0) '${summary.movieCount} 部影片',
-      if (summary.specialCount > 0) '${summary.specialCount} 项番外',
+      if (summary.seasonCount > 0) tr('{0} 季', [summary.seasonCount]),
+      if (summary.movieCount > 0) tr('{0} 部影片', [summary.movieCount]),
+      if (summary.specialCount > 0) tr('{0} 项番外', [summary.specialCount]),
     ].join(' · ');
-    final titleText = counts.isEmpty ? '共 ${summary.totalEntries} 部作品' : counts;
+    final titleText = counts.isEmpty ? tr('共 {0} 部作品', [summary.totalEntries]) : counts;
     final progressText = summary.hasEpisodeProgress
-        ? '已看 ${summary.completedEpisodes}/${summary.totalEpisodes} 集'
-        : '${summary.completedEntries}/${summary.totalEntries} 部完成';
+        ? tr('已看 {0}/{1} 集', [summary.completedEpisodes, summary.totalEpisodes])
+        : tr('{0}/{1} 部完成', [summary.completedEntries, summary.totalEntries]);
     final progress = summary.hasEpisodeProgress
         ? summary.totalEpisodes <= 0
               ? 0.0
@@ -640,7 +641,7 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
                               children: [
                                 if (series.releaseYear != null)
                                   Text(
-                                    '${series.releaseYear}年',
+                                    tr('{0}年', [series.releaseYear]),
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelMedium
@@ -661,7 +662,7 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
                                       ),
                                       const SizedBox(width: 2),
                                       Text(
-                                        '评分：${series.rating} / 10',
+                                        tr('评分：{0} / 10', [series.rating]),
                                         style: Theme.of(context)
                                             .textTheme
                                             .labelMedium
@@ -678,7 +679,7 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
-                                '${summary.unknownEpisodeTotals} 项未填总集数',
+                                tr('{0} 项未填总集数', [summary.unknownEpisodeTotals]),
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       color: Theme.of(
@@ -703,7 +704,7 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
                   if (hasNote) ...[
                     if (hasDescription) const SizedBox(height: 4),
                     Text(
-                      '备注：${series.note!}',
+                      tr('备注：{0}', [series.note!]),
                       maxLines: needsCollapse && !_metaExpanded ? 2 : null,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -721,7 +722,7 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
                         ),
                         onPressed: () =>
                             setState(() => _metaExpanded = !_metaExpanded),
-                        child: Text(_metaExpanded ? '收起简介' : '展开全部'),
+                        child: Text(_metaExpanded ? tr('收起简介') : tr('展开全部')),
                       ),
                     ),
                 ],
@@ -743,7 +744,7 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
                     summary.seasonCount + summary.specialCount > 0) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '影片 ${summary.completedMovies}/${summary.movieCount} 已看',
+                    tr('影片 {0}/{1} 已看', [summary.completedMovies, summary.movieCount]),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -763,7 +764,7 @@ class _SeriesSummaryCardState extends State<_SeriesSummaryCard> {
                       if (currentNext != null && widget.onQuickStep != null)
                         OutlinedButton(
                           onPressed: widget.onQuickStep,
-                          child: Text('看完第 $currentNext 集'),
+                          child: Text(tr('看完第 {0} 集', [currentNext])),
                         ),
                     ],
                   ),
@@ -781,16 +782,16 @@ String _continueLabel(MediaEntry entry) {
   final badge = mediaEntryTypeBadgeLabel(entry);
   if (!MediaEntryType.fromDb(entry.entryType).usesEpisodeProgress) {
     return entry.watchStatus == MediaWatchStatus.completed.dbValue
-        ? '查看$badge'
-        : '继续$badge';
+        ? tr('查看{0}', [badge])
+        : tr('继续{0}', [badge]);
   }
   final next = MediaProgressRules.nextEpisode(
     completed: entry.completedEpisodes,
     total: entry.totalEpisodes,
   );
-  if (entry.completedEpisodes <= 0) return '开始$badge';
-  if (next != null) return '继续$badge · 第 $next 集';
-  return '查看$badge';
+  if (entry.completedEpisodes <= 0) return tr('开始{0}', [badge]);
+  if (next != null) return tr('继续{0} · 第 {1} 集', [badge, next]);
+  return tr('查看{0}', [badge]);
 }
 
 class _SeriesData {

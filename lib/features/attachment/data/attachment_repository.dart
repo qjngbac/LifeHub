@@ -5,6 +5,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/attachment/data/attachment_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AttachmentStorageSummary {
   const AttachmentStorageSummary(this.fileCount, this.totalBytes);
@@ -207,7 +208,7 @@ class AttachmentRepository {
 
   static String _safeName(String value) {
     final safe = value.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    if (safe.isEmpty) return '附件';
+    if (safe.isEmpty) return tr('附件');
     return safe.length > 500 ? safe.substring(0, 500) : safe;
   }
 

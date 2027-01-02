@@ -10,26 +10,27 @@ import 'package:lifehub/core/security/app_lock.dart';
 import 'package:lifehub/features/library/data/saved_item_repository.dart';
 import 'package:lifehub/features/library/domain/markdown_editing.dart';
 import 'package:lifehub/features/settings/presentation/app_lock_page.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 // 编辑内核（样式解析 / 切换 / 安全删除）统一由纯 Dart 模块承载，
 // 这里保持再导出，便于既有引用方与测试直接 import 本文件。
 export 'package:lifehub/features/library/domain/markdown_editing.dart';
 
 const List<({String name, String hex, Color color})> noteColors = [
-  (name: '默认白', hex: '#FFFFFF', color: Colors.white),
-  (name: '温润鹅黄', hex: '#FFF9C4', color: Color(0xFFFFF9C4)),
-  (name: '清新薄荷', hex: '#E8F5E9', color: Color(0xFFE8F5E9)),
-  (name: '天空淡蓝', hex: '#E1F5FE', color: Color(0xFFE1F5FE)),
-  (name: '浅樱柔粉', hex: '#FCE4EC', color: Color(0xFFFCE4EC)),
-  (name: '薰衣草紫', hex: '#F3E5F5', color: Color(0xFFF3E5F5)),
-  (name: '暖杏柔橙', hex: '#FFF3E0', color: Color(0xFFFFF3E0)),
+  (name: tr('默认白'), hex: '#FFFFFF', color: Colors.white),
+  (name: tr('温润鹅黄'), hex: '#FFF9C4', color: Color(0xFFFFF9C4)),
+  (name: tr('清新薄荷'), hex: '#E8F5E9', color: Color(0xFFE8F5E9)),
+  (name: tr('天空淡蓝'), hex: '#E1F5FE', color: Color(0xFFE1F5FE)),
+  (name: tr('浅樱柔粉'), hex: '#FCE4EC', color: Color(0xFFFCE4EC)),
+  (name: tr('薰衣草紫'), hex: '#F3E5F5', color: Color(0xFFF3E5F5)),
+  (name: tr('暖杏柔橙'), hex: '#FFF3E0', color: Color(0xFFFFF3E0)),
 ];
 
 const List<({String name, double size})> noteFontSizes = [
-  (name: '紧凑 (小)', size: 15.0),
-  (name: '标准 (默认)', size: 17.0),
-  (name: '稍大 (舒服)', size: 19.5),
-  (name: '大号 (清晰)', size: 22.5),
+  (name: tr('紧凑 (小)'), size: 15.0),
+  (name: tr('标准 (默认)'), size: 17.0),
+  (name: tr('稍大 (舒服)'), size: 19.5),
+  (name: tr('大号 (清晰)'), size: 22.5),
 ];
 
 Color? parseHexColor(String? hex) {
@@ -721,10 +722,10 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
   int get _wordCount => markdownCharacterCount(_contentController.text);
 
   String get _fontSizeLabel {
-    if (_fontSize <= 15.5) return '小';
-    if (_fontSize <= 18.0) return '标准';
-    if (_fontSize <= 20.5) return '稍大';
-    return '大号';
+    if (_fontSize <= 15.5) return tr('小');
+    if (_fontSize <= 18.0) return tr('标准');
+    if (_fontSize <= 20.5) return tr('稍大');
+    return tr('大号');
   }
 
   Color _pageBackground(BuildContext context) {
@@ -755,7 +756,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
       if (mounted) {
         _showCapsuleToast(
           icon: Icons.error_outline,
-          message: '便签保存失败，请重试',
+          message: tr('便签保存失败，请重试'),
           width: 210,
         );
       }
@@ -799,9 +800,9 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
           ? (cleanFirstLine.length > 50
               ? '${cleanFirstLine.substring(0, 50)}...'
               : cleanFirstLine)
-          : '无标题便签';
+          : tr('无标题便签');
     } else if (finalTitle.isEmpty) {
-      finalTitle = '无标题便签';
+      finalTitle = tr('无标题便签');
     }
 
     final draft = SavedItemDraft(
@@ -850,7 +851,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
     if (!selection.isValid) {
       _showCapsuleToast(
         icon: Icons.text_fields_rounded,
-        message: '请先选择需要设置格式的文字',
+        message: tr('请先选择需要设置格式的文字'),
         width: 230,
       );
       return;
@@ -870,7 +871,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
       if (targetStart >= targetEnd) {
         _showCapsuleToast(
           icon: Icons.text_fields_rounded,
-          message: '请先选择需要设置格式的文字',
+          message: tr('请先选择需要设置格式的文字'),
           width: 230,
         );
         return;
@@ -892,7 +893,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
           // 光标在纯空白处或空行，绝不产生裸露 **** 或 ** 垃圾符号
           _showCapsuleToast(
             icon: Icons.text_fields_rounded,
-            message: '请先选择需要设置格式的文字',
+            message: tr('请先选择需要设置格式的文字'),
             width: 230,
           );
           return;
@@ -1007,7 +1008,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '正文字体大小',
+                tr('正文字体大小'),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1073,7 +1074,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
       _tagLoad = _loadTags(_noteId!);
       _showCapsuleToast(
         icon: Icons.error_outline,
-        message: '标签暂时无法加载，请重试',
+        message: tr('标签暂时无法加载，请重试'),
         width: 220,
       );
       return;
@@ -1110,7 +1111,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
     final route = DialogRoute<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('添加便签标签'),
+        title: Text(tr('添加便签标签')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1121,12 +1122,12 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                 autofocus: true,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (value) => submitTag(ctx, value),
-                decoration: const InputDecoration(hintText: '标签名（如：工作、灵感、待办）'),
+                decoration: InputDecoration(hintText: tr('标签名（如：工作、灵感、待办）')),
               ),
               if (suggestions.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
-                  '常用标签（点选即可添加）',
+                  tr('常用标签（点选即可添加）'),
                   style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
                     color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                   ),
@@ -1151,11 +1152,11 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => submitTag(ctx, controller.text),
-            child: const Text('添加'),
+            child: Text(tr('添加')),
           ),
         ],
       ),
@@ -1178,7 +1179,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
       Clipboard.setData(ClipboardData(text: full));
       _showCapsuleToast(
         icon: Icons.copy_rounded,
-        message: '已复制便签全文',
+        message: tr('已复制便签全文'),
         width: 170,
       );
     }
@@ -1201,13 +1202,13 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
           backgroundColor: Colors.transparent,
           elevation: 0,
           leading: IconButton(
-            tooltip: '返回并保存',
+            tooltip: tr('返回并保存'),
             icon: const Icon(Icons.arrow_back),
             onPressed: _saveAndClose,
           ),
           actions: [
             IconButton(
-              tooltip: _isPinned ? '取消置顶' : '置顶便签',
+              tooltip: _isPinned ? tr('取消置顶') : tr('置顶便签'),
               icon: Icon(
                 _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                 color: _isPinned ? theme.colorScheme.primary : null,
@@ -1220,13 +1221,13 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                 if (!await _saveNote() || !mounted) return;
                 _showCapsuleToast(
                   icon: _isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                  message: _isPinned ? '已置顶该便签' : '已取消置顶',
+                  message: _isPinned ? tr('已置顶该便签') : tr('已取消置顶'),
                   width: 170,
                 );
               },
             ),
             PopupMenuButton<String>(
-              tooltip: '选择便签纸色',
+              tooltip: tr('选择便签纸色'),
               icon: Container(
                 width: 22,
                 height: 22,
@@ -1262,7 +1263,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '便签纸色',
+                        tr('便签纸色'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -1327,18 +1328,18 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                 if (!await _saveNote() || !mounted) return;
                 _showCapsuleToast(
                   icon: Icons.check_circle_outline_rounded,
-                  message: '已保存',
+                  message: tr('已保存'),
                   width: 130,
                 );
               },
-              child: const Text(
-                '完成',
+              child: Text(
+                tr('完成'),
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert),
-              tooltip: '更多操作',
+              tooltip: tr('更多操作'),
               onSelected: (value) async {
                 if (value == 'fontSize') {
                   _showFontSizeDialog();
@@ -1351,17 +1352,17 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                     final agreed = await showDialog<bool>(
                       context: context,
                       builder: (dialogContext) => AlertDialog(
-                        title: const Text('先设置二级密码'),
-                        content: const Text(
-                            '标记为私密的内容需要用二级密码保护，现在去设置吗？'),
+                        title: Text(tr('先设置二级密码')),
+                        content: Text(
+                            tr('标记为私密的内容需要用二级密码保护，现在去设置吗？')),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(dialogContext, false),
-                            child: const Text('暂不'),
+                            child: Text(tr('暂不')),
                           ),
                           FilledButton(
                             onPressed: () => Navigator.pop(dialogContext, true),
-                            child: const Text('去设置'),
+                            child: Text(tr('去设置')),
                           ),
                         ],
                       ),
@@ -1376,7 +1377,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                     if (!ref.read(appLockProvider).configured) {
                       _showCapsuleToast(
                         icon: Icons.lock_open_rounded,
-                        message: '未设置二级密码，内容未受保护',
+                        message: tr('未设置二级密码，内容未受保护'),
                         width: 230,
                       );
                       return;
@@ -1389,7 +1390,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                   if (!await _saveNote() || !mounted) return;
                   _showCapsuleToast(
                     icon: _sensitive ? Icons.lock_rounded : Icons.lock_open_rounded,
-                    message: _sensitive ? '已开启私密保护' : '已关闭私密保护',
+                    message: _sensitive ? tr('已开启私密保护') : tr('已关闭私密保护'),
                     width: 180,
                   );
                 } else if (value == 'archive') {
@@ -1411,23 +1412,23 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'fontSize',
                   child: Row(
                     children: [
                       Icon(Icons.format_size, size: 20),
                       SizedBox(width: 8),
-                      Text('字号设置'),
+                      Text(tr('字号设置')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'copy',
                   child: Row(
                     children: [
                       Icon(Icons.copy_outlined, size: 20),
                       SizedBox(width: 8),
-                      Text('复制全文'),
+                      Text(tr('复制全文')),
                     ],
                   ),
                 ),
@@ -1441,28 +1442,28 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                         color: _sensitive ? theme.colorScheme.primary : null,
                       ),
                       const SizedBox(width: 8),
-                      Text(_sensitive ? '取消私密' : '设为私密'),
+                      Text(_sensitive ? tr('取消私密') : tr('设为私密')),
                     ],
                   ),
                 ),
                 if (_noteId != null) ...[
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'archive',
                     child: Row(
                       children: [
                         Icon(Icons.archive_outlined, size: 20),
                         SizedBox(width: 8),
-                        Text('归档'),
+                        Text(tr('归档')),
                       ],
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
                     child: Row(
                       children: [
                         Icon(Icons.delete_outline, size: 20, color: Colors.red),
                         SizedBox(width: 8),
-                        Text('删除', style: TextStyle(color: Colors.red)),
+                        Text(tr('删除'), style: TextStyle(color: Colors.red)),
                       ],
                     ),
                   ),
@@ -1487,8 +1488,8 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
-                    decoration: const InputDecoration(
-                      hintText: '标题（选填）',
+                    decoration: InputDecoration(
+                      hintText: tr('标题（选填）'),
                       filled: false,
                       fillColor: Colors.transparent,
                       border: InputBorder.none,
@@ -1503,14 +1504,14 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                   Row(
                     children: [
                       Text(
-                        DateFormat('yyyy年M月d日 HH:mm').format(_updatedAt),
+                        DateFormat(tr('yyyy年M月d日 HH:mm')).format(_updatedAt),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.outline.withValues(alpha: 0.8),
                           fontSize: 11.5,
                         ),
                       ),
                       Text(
-                        ' · $_wordCount 字',
+                        tr(' · {0} 字', [_wordCount]),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.outline.withValues(alpha: 0.8),
                           fontSize: 11.5,
@@ -1520,7 +1521,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                         const SizedBox(width: 8),
                         Icon(Icons.lock, size: 13, color: theme.colorScheme.primary),
                         Text(
-                          ' 私密',
+                          tr(' 私密'),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.primary,
                             fontSize: 11.5,
@@ -1585,7 +1586,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                                           editableTextState.hideToolbar();
                                           _showCapsuleToast(
                                             icon: Icons.copy_rounded,
-                                            message: '已复制',
+                                            message: tr('已复制'),
                                             width: 130,
                                           );
                                         },
@@ -1602,7 +1603,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
                                 color: theme.textTheme.bodyLarge?.color,
                               ),
                               decoration: InputDecoration(
-                                hintText: '开始写点什么吧...',
+                                hintText: tr('开始写点什么吧...'),
                                 hintStyle: TextStyle(
                                   color: theme.colorScheme.outlineVariant,
                                   fontSize: _fontSize,
@@ -1706,7 +1707,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
               // 1. 撤销 (Undo)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '撤销',
+                tooltip: tr('撤销'),
                 icon: Icon(
                   Icons.undo_rounded,
                   size: 20,
@@ -1719,7 +1720,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
               // 2. 重做 (Redo)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '重做',
+                tooltip: tr('重做'),
                 icon: Icon(
                   Icons.redo_rounded,
                   size: 20,
@@ -1760,7 +1761,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
               // 4. 加粗 B
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '加粗',
+                tooltip: tr('加粗'),
                 icon: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
@@ -1782,7 +1783,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
               // 5. 斜体 I
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '斜体',
+                tooltip: tr('斜体'),
                 icon: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
@@ -1804,7 +1805,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
               // 6. 删除线 S
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '删除线',
+                tooltip: tr('删除线'),
                 icon: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
@@ -1826,28 +1827,28 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
               // 7. 大字标题 H
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '大字标题',
+                tooltip: tr('大字标题'),
                 icon: const Icon(Icons.title, size: 21),
                 onPressed: () => _insertLinePrefix('# '),
               ),
               // 8. 待办清单 ☑（三态循环：普通 → 待办 → 已完成 → 普通）
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '待办清单',
+                tooltip: tr('待办清单'),
                 icon: const Icon(Icons.check_box_outlined, size: 20),
                 onPressed: _toggleTodoPrefix,
               ),
               // 9. 项目符号 •
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '项目符号',
+                tooltip: tr('项目符号'),
                 icon: const Icon(Icons.format_list_bulleted, size: 20),
                 onPressed: () => _insertLinePrefix('• '),
               ),
               // 10. 标签 🏷
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '添加标签',
+                tooltip: tr('添加标签'),
                 icon: const Icon(Icons.label_outline, size: 20),
                 onPressed: _addTagDialog,
               ),

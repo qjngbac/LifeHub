@@ -6,6 +6,7 @@ import 'package:lifehub/core/notifications/notification_actions.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/features/course/data/academic_repository.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class AcademicCoursePage extends ConsumerStatefulWidget {
   const AcademicCoursePage({super.key, required this.courseId});
@@ -36,17 +37,17 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Scaffold(
-            appBar: AppBar(title: const Text('课程学业')),
+            appBar: AppBar(title: Text(tr('课程学业'))),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('课程不存在或加载失败'),
+                  Text(tr('课程不存在或加载失败')),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => setState(() => revision++),
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试'),
+                    label: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -68,18 +69,18 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
               _summary(context, overview),
               _section(
                 context,
-                title: '作业',
+                title: tr('作业'),
                 icon: Icons.assignment_outlined,
                 count: overview.openAssignments.length,
-                empty: '没有作业',
+                empty: tr('没有作业'),
                 details: overview.openAssignments.map(
                   (item) => _SectionDetail(
                     item.title,
                     subtitle: [
                       if (item.submissionMethod != null)
-                        '提交：${item.submissionMethod}',
+                        tr('提交：{0}', [item.submissionMethod]),
                       if (item.deadlineLabel != null) item.deadlineLabel!,
-                      if (item.submitted) '已提交',
+                      if (item.submitted) tr('已提交'),
                     ].join(' · '),
                     submitted: item.submitted,
                     onSubmit: item.submitted
@@ -102,10 +103,10 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
               ),
               _section(
                 context,
-                title: '考试',
+                title: tr('考试'),
                 icon: Icons.event_note_outlined,
                 count: overview.futureExams.length,
-                empty: '没有未来考试',
+                empty: tr('没有未来考试'),
                 details: overview.futureExams.map(
                   (item) => _SectionDetail(
                     item.title,
@@ -120,10 +121,10 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
               ),
               _section(
                 context,
-                title: '资料',
+                title: tr('资料'),
                 icon: Icons.bookmarks_outlined,
                 count: overview.materials.length,
-                empty: '没有课程资料',
+                empty: tr('没有课程资料'),
                 details: overview.materials.map(
                   (item) => _SectionDetail(
                     item.title,
@@ -136,10 +137,10 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
               ),
               _section(
                 context,
-                title: '成绩',
+                title: tr('成绩'),
                 icon: Icons.grade_outlined,
                 count: overview.grades.length,
-                empty: '没有成绩记录',
+                empty: tr('没有成绩记录'),
                 details: overview.grades.map(
                   (item) => _SectionDetail(
                     '${item.title} ${item.score}/${item.maximum}',
@@ -174,16 +175,16 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('概览', style: Theme.of(context).textTheme.titleLarge),
+            Text(tr('概览'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
-                Chip(label: Text('${value.pendingAssignmentCount} 个待提交作业')),
-                Chip(label: Text('${value.futureExams.length} 场未来考试')),
-                Chip(label: Text('${value.materials.length} 份资料')),
-                Chip(label: Text('${value.grades.length} 条成绩')),
+                Chip(label: Text(tr('{0} 个待提交作业', [value.pendingAssignmentCount]))),
+                Chip(label: Text(tr('{0} 场未来考试', [value.futureExams.length]))),
+                Chip(label: Text(tr('{0} 份资料', [value.materials.length]))),
+                Chip(label: Text(tr('{0} 条成绩', [value.grades.length]))),
               ],
             ),
           ],
@@ -217,9 +218,9 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
           ListTile(
             leading: Icon(icon),
             title: Text(title),
-            subtitle: Text(count == 0 ? empty : '$count 条记录'),
+            subtitle: Text(count == 0 ? empty : tr('{0} 条记录', [count])),
             trailing: IconButton(
-              tooltip: '添加$title',
+              tooltip: tr('添加{0}', [title]),
               icon: const Icon(Icons.add),
               onPressed: onAdd,
             ),
@@ -239,7 +240,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
                       children: [
                         if (detail.onSubmit != null || detail.submitted)
                           Tooltip(
-                            message: detail.submitted ? '已提交' : '标记为已提交',
+                            message: detail.submitted ? tr('已提交') : tr('标记为已提交'),
                             child: Checkbox(
                               value: detail.submitted,
                               onChanged: detail.onSubmit == null
@@ -249,7 +250,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
                           ),
                         if (detail.onDelete != null)
                           IconButton(
-                            tooltip: '删除',
+                            tooltip: tr('删除'),
                             icon: const Icon(Icons.remove_circle_outline),
                             onPressed: detail.onDelete,
                           ),
@@ -264,7 +265,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
   Future<String?> _textDialog(
     String title,
     String label, {
-    String confirmLabel = '保存',
+    String? confirmLabel,
   }) async {
     final value = await showDialog<String>(
       context: context,
@@ -272,7 +273,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
       builder: (context) => _TextInputDialog(
         title: title,
         label: label,
-        confirmLabel: confirmLabel,
+        confirmLabel: confirmLabel ?? tr('保存'),
       ),
     );
     return value?.isEmpty == true ? null : value;
@@ -309,7 +310,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
   }
 
   Future<void> _addExam(AcademicRepository repository) async {
-    final title = await _textDialog('添加考试', '考试名称');
+    final title = await _textDialog(tr('添加考试'), tr('考试名称'));
     if (title == null) return;
     if (!mounted) return;
     final date = await showDatePicker(
@@ -356,21 +357,21 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
               endTime != null &&
               at(endTime!).isAfter(at(startTime!));
           return AlertDialog(
-            title: const Text('考试时间（可选）'),
+            title: Text(tr('考试时间（可选）')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.schedule_outlined),
-                  title: const Text('开始时间'),
-                  subtitle: Text(startTime?.format(context) ?? '未设置'),
+                  title: Text(tr('开始时间')),
+                  subtitle: Text(startTime?.format(context) ?? tr('未设置')),
                   onTap: () async {
                     final value = await showTimePicker(
                       context: context,
                       initialTime:
                           startTime ?? const TimeOfDay(hour: 9, minute: 0),
-                      helpText: '选择开始时间',
+                      helpText: tr('选择开始时间'),
                     );
                     if (value != null) setDialogState(() => startTime = value);
                   },
@@ -378,14 +379,14 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.schedule),
-                  title: const Text('结束时间'),
-                  subtitle: Text(endTime?.format(context) ?? '未设置'),
+                  title: Text(tr('结束时间')),
+                  subtitle: Text(endTime?.format(context) ?? tr('未设置')),
                   onTap: () async {
                     final value = await showTimePicker(
                       context: context,
                       initialTime:
                           endTime ?? const TimeOfDay(hour: 11, minute: 0),
-                      helpText: '选择结束时间',
+                      helpText: tr('选择结束时间'),
                     );
                     if (value != null) setDialogState(() => endTime = value);
                   },
@@ -394,7 +395,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      '开始和结束时间需要同时设置',
+                      tr('开始和结束时间需要同时设置'),
                       style: TextStyle(color: scheme.error),
                     ),
                   )
@@ -402,7 +403,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      '结束时间必须晚于开始时间',
+                      tr('结束时间必须晚于开始时间'),
                       style: TextStyle(color: scheme.error),
                     ),
                   ),
@@ -411,7 +412,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(
@@ -422,7 +423,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
                     allDay: true,
                   ),
                 ),
-                child: const Text('不设置时间'),
+                child: Text(tr('不设置时间')),
               ),
               FilledButton(
                 onPressed: valid
@@ -435,7 +436,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
                           ),
                         )
                     : null,
-                child: const Text('保存'),
+                child: Text(tr('保存')),
               ),
             ],
           );
@@ -445,7 +446,7 @@ class _AcademicCoursePageState extends ConsumerState<AcademicCoursePage> {
   }
 
   Future<void> _addMaterial(AcademicRepository repository) async {
-    final title = await _textDialog('添加课程资料', '资料标题');
+    final title = await _textDialog(tr('添加课程资料'), tr('资料标题'));
     if (title == null) return;
     await repository.createMaterial(courseId: widget.courseId, title: title);
     ref.read(refreshProvider.notifier).state++;
@@ -491,18 +492,18 @@ class _AddCourseGradeDialogState extends State<_AddCourseGradeDialog> {
     final parsedScore = double.tryParse(_score.text.trim());
     final parsedMax = double.tryParse(_maximum.text.trim());
     if (parsedScore == null || parsedMax == null || parsedMax <= 0) {
-      setState(() => _error = '请输入有效的得分与满分');
+      setState(() => _error = tr('请输入有效的得分与满分'));
       return;
     }
     if (parsedScore < 0 || parsedScore > parsedMax) {
-      setState(() => _error = '得分必须在 0 和满分之间');
+      setState(() => _error = tr('得分必须在 0 和满分之间'));
       return;
     }
     Navigator.pop(
       context,
       CourseGradeDraft(
         courseId: widget.courseId,
-        title: _title.text.trim().isEmpty ? '成绩记录' : _title.text.trim(),
+        title: _title.text.trim().isEmpty ? tr('成绩记录') : _title.text.trim(),
         score: parsedScore,
         maximum: parsedMax,
       ),
@@ -512,20 +513,20 @@ class _AddCourseGradeDialogState extends State<_AddCourseGradeDialog> {
   @override
   Widget build(BuildContext context) {
     return KeyboardSafeFormDialog(
-      title: const Text('添加成绩'),
+      title: Text(tr('添加成绩')),
       body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
             controller: _title,
-            decoration: const InputDecoration(labelText: '项目名称'),
+            decoration: InputDecoration(labelText: tr('项目名称')),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _score,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: '得分'),
+            decoration: InputDecoration(labelText: tr('得分')),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -534,7 +535,7 @@ class _AddCourseGradeDialogState extends State<_AddCourseGradeDialog> {
           TextField(
             controller: _maximum,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: '满分'),
+            decoration: InputDecoration(labelText: tr('满分')),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
@@ -552,11 +553,11 @@ class _AddCourseGradeDialogState extends State<_AddCourseGradeDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );
@@ -612,38 +613,38 @@ class _AssignmentDialogState extends State<_AssignmentDialog> {
 
   @override
   Widget build(BuildContext context) => KeyboardSafeFormDialog(
-        title: const Text('添加作业'),
+        title: Text(tr('添加作业')),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: title,
               autofocus: true,
-              decoration: const InputDecoration(labelText: '作业名称'),
+              decoration: InputDecoration(labelText: tr('作业名称')),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: submissionMethod,
-              decoration: const InputDecoration(
-                labelText: '提交方式（可选）',
+              decoration: InputDecoration(
+                labelText: tr('提交方式（可选）'),
               ),
             ),
             const SizedBox(height: 8),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.event_outlined),
-              title: const Text('截止时间（可选）'),
+              title: Text(tr('截止时间（可选）')),
               subtitle: Text(
                 dueAt == null
-                    ? '未设置'
-                    : '${dueAt!.year}年${dueAt!.month}月${dueAt!.day}日 '
+                    ? tr('未设置')
+                    : tr('{0}年{1}月{2}日 ', [dueAt!.year, dueAt!.month, dueAt!.day]) +
                         '${dueAt!.hour.toString().padLeft(2, '0')}:'
                         '${dueAt!.minute.toString().padLeft(2, '0')}',
               ),
               trailing: dueAt == null
                   ? const Icon(Icons.chevron_right)
                   : IconButton(
-                      tooltip: '清除截止时间',
+                      tooltip: tr('清除截止时间'),
                       onPressed: () => setState(() => dueAt = null),
                       icon: const Icon(Icons.close),
                     ),
@@ -654,11 +655,11 @@ class _AssignmentDialogState extends State<_AssignmentDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: title.text.trim().isEmpty ? null : _submit,
-            child: const Text('保存'),
+            child: Text(tr('保存')),
           ),
         ],
       );
@@ -678,7 +679,7 @@ class _AssignmentDialogState extends State<_AssignmentDialog> {
       initialTime: dueAt == null
           ? const TimeOfDay(hour: 23, minute: 59)
           : TimeOfDay.fromDateTime(dueAt!),
-      helpText: '选择截止时间',
+      helpText: tr('选择截止时间'),
     );
     if (time == null || !mounted) return;
     setState(() {
@@ -749,7 +750,7 @@ class _TextInputDialogState extends State<_TextInputDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: _submit,

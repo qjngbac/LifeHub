@@ -13,6 +13,7 @@ import 'package:lifehub/features/project/presentation/project_form.dart';
 import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:lifehub/features/task/presentation/task_form_dialog.dart';
 import 'package:lifehub/shared/ui/keyboard_safe_form_dialog.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<String?> promptText(
   BuildContext context, {
@@ -75,7 +76,7 @@ class _PromptTextDialogState extends State<_PromptTextDialog> {
   void _submit() {
     final trimmed = _controller.text.trim();
     if (trimmed.isEmpty) {
-      setState(() => _errorText = '请输入${widget.label}');
+      setState(() => _errorText = tr('请输入{0}', [widget.label]));
       return;
     }
     Navigator.pop(context, trimmed);
@@ -103,11 +104,11 @@ class _PromptTextDialogState extends State<_PromptTextDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );
@@ -129,7 +130,7 @@ Future<void> createTaskDialog(
   await TaskRepository(ref.read(databaseProvider)).create(draft);
   ref.read(refreshProvider.notifier).state++;
   await refreshReminders(ref);
-  if (context.mounted) _success(context, '任务已创建');
+  if (context.mounted) _success(context, tr('任务已创建'));
 }
 
 Future<void> editTaskDialog(
@@ -150,7 +151,7 @@ Future<void> createProjectDialog(BuildContext context, WidgetRef ref) async {
   if (draft == null || !context.mounted) return;
   await ProjectRepository(ref.read(databaseProvider)).create(draft);
   ref.read(refreshProvider.notifier).state++;
-  if (context.mounted) _success(context, '项目已创建');
+  if (context.mounted) _success(context, tr('项目已创建'));
 }
 
 Future<void> createListDialog(
@@ -158,23 +159,23 @@ Future<void> createListDialog(
   WidgetRef ref, {
   String? projectId,
 }) async {
-  final name = await promptText(context, title: '新建清单', label: '清单名称');
+  final name = await promptText(context, title: tr('新建清单'), label: tr('清单名称'));
   if (name == null || !context.mounted) return;
   await ListRepository(
     ref.read(databaseProvider),
   ).createList(name, projectId: projectId);
   ref.read(refreshProvider.notifier).state++;
-  if (context.mounted) _success(context, '清单已创建');
+  if (context.mounted) _success(context, tr('清单已创建'));
 }
 
 Future<void> createHabitDialog(BuildContext context, WidgetRef ref) async {
-  final name = await promptText(context, title: '新建习惯', label: '习惯名称');
+  final name = await promptText(context, title: tr('新建习惯'), label: tr('习惯名称'));
   if (name == null || !context.mounted) return;
   await HabitRepository(
     ref.read(databaseProvider),
   ).create(HabitDraft(name: name));
   ref.read(refreshProvider.notifier).state++;
-  if (context.mounted) _success(context, '习惯已创建');
+  if (context.mounted) _success(context, tr('习惯已创建'));
 }
 
 Future<void> createEventDialog(
@@ -192,7 +193,7 @@ Future<void> createEventDialog(
   await EventRepository(ref.read(databaseProvider)).create(draft);
   ref.read(refreshProvider.notifier).state++;
   await refreshReminders(ref);
-  if (context.mounted) _success(context, '日程已创建');
+  if (context.mounted) _success(context, tr('日程已创建'));
 }
 
 void _success(BuildContext context, String text) {
@@ -214,10 +215,10 @@ Future<void> showQuickCreateSheet(BuildContext context, WidgetRef ref) async {
           children: [
             Row(
               children: [
-                Text('快速创建', style: Theme.of(context).textTheme.titleLarge),
+                Text(tr('快速创建'), style: Theme.of(context).textTheme.titleLarge),
                 const Spacer(),
                 IconButton(
-                  tooltip: '取消',
+                  tooltip: tr('取消'),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -239,36 +240,36 @@ Future<void> showQuickCreateSheet(BuildContext context, WidgetRef ref) async {
                     crossAxisSpacing: 8,
                     mainAxisExtent: tileHeight,
                   ),
-                  children: const [
+                  children: [
                     _CreateChoice(
                       value: 'task',
                       icon: Icons.check_circle_outline,
-                      label: '任务',
+                      label: tr('任务'),
                     ),
                     _CreateChoice(
                       value: 'event',
                       icon: Icons.event_outlined,
-                      label: '日程',
+                      label: tr('日程'),
                     ),
                     _CreateChoice(
                       value: 'project',
                       icon: Icons.folder_outlined,
-                      label: '项目',
+                      label: tr('项目'),
                     ),
                     _CreateChoice(
                       value: 'list',
                       icon: Icons.checklist,
-                      label: '清单',
+                      label: tr('清单'),
                     ),
                     _CreateChoice(
                       value: 'habit',
                       icon: Icons.repeat,
-                      label: '习惯',
+                      label: tr('习惯'),
                     ),
                     _CreateChoice(
                       value: 'saved',
                       icon: Icons.bookmark_add_outlined,
-                      label: '收藏',
+                      label: tr('收藏'),
                     ),
                   ],
                 );
@@ -299,8 +300,8 @@ Future<void> showQuickCreateSheet(BuildContext context, WidgetRef ref) async {
     case 'saved':
       final value = await promptText(
         context,
-        title: '快速收藏',
-        label: '笔记或链接',
+        title: tr('快速收藏'),
+        label: tr('笔记或链接'),
       );
       if (value == null) break;
       final parsedUri = Uri.tryParse(value);
@@ -316,7 +317,7 @@ Future<void> showQuickCreateSheet(BuildContext context, WidgetRef ref) async {
         ),
       );
       ref.read(refreshProvider.notifier).state++;
-      if (context.mounted) _success(context, '已保存到资料库');
+      if (context.mounted) _success(context, tr('已保存到资料库'));
       break;
   }
 }

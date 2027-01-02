@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lifehub/features/data_hub/application/data_hub_preferences.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({
@@ -21,27 +22,27 @@ class _OnboardingPageState extends State<OnboardingPage> {
   var finishing = false;
   String? _selectedPresetId;
 
-  static const pages = <_OnboardingItem>[
+  static final pages = <_OnboardingItem>[
     _OnboardingItem(
       icon: Icons.today_outlined,
-      title: '先从今天开始',
-      body: '首页集中显示今天的任务、日程和习惯。完成任务请点勾选框，点击卡片可以继续编辑。',
+      title: tr('先从今天开始'),
+      body: tr('首页集中显示今天的任务、日程和习惯。完成任务请点勾选框，点击卡片可以继续编辑。'),
     ),
     _OnboardingItem(
       icon: Icons.calendar_month_outlined,
-      title: '安排日程和课程',
-      body: '日程适合按时间发生的事情；课程表独立展示，不会把每节课重复塞进日程列表。',
+      title: tr('安排日程和课程'),
+      body: tr('日程适合按时间发生的事情；课程表独立展示，不会把每节课重复塞进日程列表。'),
     ),
     _OnboardingItem(
       icon: Icons.storage_outlined,
-      title: '按需要整理数据页',
-      body: '数据页模块可以固定、排序或隐藏。隐藏只影响入口，不会删除任何本地数据。',
+      title: tr('按需要整理数据页'),
+      body: tr('数据页模块可以固定、排序或隐藏。隐藏只影响入口，不会删除任何本地数据。'),
       showPresetPicker: true,
     ),
     _OnboardingItem(
       icon: Icons.shield_outlined,
-      title: '提醒与备份都在本地',
-      body: '通知、桌面组件和备份需要分别开启。建议先导出一次加密备份，并妥善保存密码。',
+      title: tr('提醒与备份都在本地'),
+      body: tr('通知、桌面组件和备份需要分别开启。建议先导出一次加密备份，并妥善保存密码。'),
     ),
   ];
 
@@ -72,7 +73,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: finishing ? null : () => finish(applyPreset: false),
-                child: const Text('跳过引导'),
+                child: Text(tr('跳过引导')),
               ),
             ),
             Expanded(
@@ -124,7 +125,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               );
                             }
                           },
-                    child: Text(page == pages.length - 1 ? '开始使用' : '下一步'),
+                    child: Text(page == pages.length - 1 ? tr('开始使用') : tr('下一步')),
                   ),
                 ),
               ]),
@@ -172,7 +173,7 @@ class _OnboardingCard extends StatelessWidget {
             if (item.showPresetPicker) ...[
               const SizedBox(height: 24),
               Text(
-                '可选：先挑一套数据页布局（之后随时可改）',
+                tr('可选：先挑一套数据页布局（之后随时可改）'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,

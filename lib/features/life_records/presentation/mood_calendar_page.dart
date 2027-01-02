@@ -9,6 +9,7 @@ import 'package:lifehub/features/life_records/data/mood_repository.dart';
 import 'package:lifehub/features/life_records/domain/mood_catalog.dart';
 import 'package:lifehub/features/life_records/presentation/life_month_calendar.dart';
 import 'package:lifehub/features/life_records/presentation/life_record_dialogs.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MoodCalendarPage extends ConsumerStatefulWidget {
   const MoodCalendarPage({super.key});
@@ -38,10 +39,10 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('心情日历'),
+        title: Text(tr('心情日历')),
         actions: [
           IconButton(
-            tooltip: '回到今天',
+            tooltip: tr('回到今天'),
             icon: const Icon(Icons.today_outlined),
             onPressed: () {
               final today = DateTime.now();
@@ -56,7 +57,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _chooseAdd(database),
         icon: const Icon(Icons.add),
-        label: const Text('记录'),
+        label: Text(tr('记录')),
       ),
       body: FutureBuilder<_MoodCalendarData>(
         key: ValueKey('${month.year}-${month.month}-$revision'),
@@ -75,11 +76,11 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                       color: colorScheme.error,
                     ),
                     const SizedBox(height: 10),
-                    Text('加载失败：${snapshot.error}', textAlign: TextAlign.center),
+                    Text(tr('加载失败：{0}', [snapshot.error]), textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     FilledButton.tonal(
                       onPressed: _refresh,
-                      child: const Text('重试'),
+                      child: Text(tr('重试')),
                     ),
                   ],
                 ),
@@ -196,7 +197,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                     ),
                     onPressed: () => _editEvent(database, null),
                     icon: const Icon(Icons.add_task_outlined, size: 16),
-                    label: const Text('记事件', style: TextStyle(fontSize: 12)),
+                    label: Text(tr('记事件'), style: TextStyle(fontSize: 12)),
                   ),
                 ],
               ),
@@ -220,7 +221,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                   mood,
                 ),
               if (events.isNotEmpty) ...[
-                const _SectionTitle(title: '当天事件'),
+                _SectionTitle(title: tr('当天事件')),
                 ...events.map((value) {
                   final eventAccent = isDark
                       ? const Color(0xFF93C5FD)
@@ -266,11 +267,11 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                         onSelected: (action) =>
                             _eventAction(database, value, action),
                         itemBuilder: (_) => [
-                          const PopupMenuItem(value: 'edit', child: Text('修改')),
+                          PopupMenuItem(value: 'edit', child: Text(tr('修改'))),
                           PopupMenuItem(
                             value: 'delete',
                             child: Text(
-                              '删除',
+                              tr('删除'),
                               style: TextStyle(color: colorScheme.error),
                             ),
                           ),
@@ -282,7 +283,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                 }),
               ],
               if (anniversaries.isNotEmpty) ...[
-                const _SectionTitle(title: '纪念日'),
+                _SectionTitle(title: tr('纪念日')),
                 ...anniversaries.map((value) {
                   final anniAccent = isDark
                       ? const Color(0xFFFBBF24)
@@ -323,7 +324,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                         value.title,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: Text(value.repeatYearly ? '每年重复' : '仅此一次'),
+                      subtitle: Text(value.repeatYearly ? tr('每年重复') : tr('仅此一次')),
                     ),
                   );
                 }),
@@ -418,7 +419,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '${MoodCatalog.emoji(entry.key)} ${MoodCatalog.label(entry.key)} ${entry.value}天',
+                        tr('{0} {1} {2}天', [MoodCatalog.emoji(entry.key), MoodCatalog.label(entry.key), entry.value]),
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -443,34 +444,34 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
     AppDatabase database,
     bool isToday,
   ) {
-    const quickOptions = <MoodOption>[
+    final quickOptions = <MoodOption>[
       MoodOption(
         code: MoodCatalog.happy,
-        label: '开心',
+        label: tr('开心'),
         emoji: '😊',
         color: Color(0xFFFFD166),
       ),
       MoodOption(
         code: MoodCatalog.calm,
-        label: '平静',
+        label: tr('平静'),
         emoji: '😌',
         color: Color(0xFFA8DADC),
       ),
       MoodOption(
         code: MoodCatalog.tired,
-        label: '疲惫',
+        label: tr('疲惫'),
         emoji: '😫',
         color: Color(0xFFB8C0D9),
       ),
       MoodOption(
         code: MoodCatalog.low,
-        label: '低落',
+        label: tr('低落'),
         emoji: '😔',
         color: Color(0xFFB8B8D1),
       ),
       MoodOption(
         code: MoodCatalog.irritated,
-        label: '烦躁',
+        label: tr('烦躁'),
         emoji: '😣',
         color: Color(0xFFF4A6A6),
       ),
@@ -496,7 +497,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
               children: [
                 Expanded(
                   child: Text(
-                    isToday ? '今日心情极速速记' : '当天心情极速速记',
+                    isToday ? tr('今日心情极速速记') : tr('当天心情极速速记'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -508,7 +509,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   onPressed: () => _recordMood(database, null),
-                  child: const Text('详细记录', style: TextStyle(fontSize: 12)),
+                  child: Text(tr('详细记录'), style: TextStyle(fontSize: 12)),
                 ),
               ],
             ),
@@ -535,7 +536,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                '已记录为 ${quickOptions[i].emoji} ${quickOptions[i].label}，点击可修改',
+                                tr('已记录为 {0} {1}，点击可修改', [quickOptions[i].emoji, quickOptions[i].label]),
                               ),
                               duration: const Duration(seconds: 2),
                             ),
@@ -543,7 +544,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                         } catch (e) {
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('记录失败：$e')),
+                            SnackBar(content: Text(tr('记录失败：{0}', [e]))),
                           );
                         }
                       },
@@ -639,7 +640,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${MoodCatalog.label(mood.moodCode)} · 强度 ${mood.intensity}/5',
+                      tr('{0} · 强度 {1}/5', [MoodCatalog.label(mood.moodCode), mood.intensity]),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -676,18 +677,18 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                 ),
               ),
               IconButton(
-                tooltip: '编辑心情',
+                tooltip: tr('编辑心情'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.edit_outlined, size: 18, color: colorScheme.primary),
                 onPressed: () => _recordMood(database, mood),
               ),
               IconButton(
-                tooltip: '删除心情',
+                tooltip: tr('删除心情'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.delete_outline, size: 18, color: colorScheme.error),
                 onPressed: () async {
                   final confirmed = await _confirmDelete(
-                    '删除${selectedDate.month}月${selectedDate.day}日的心情记录？',
+                    tr('删除{0}月{1}日的心情记录？', [selectedDate.month, selectedDate.day]),
                   );
                   if (!confirmed) return;
                   await MoodRepository(database).delete(mood.id);
@@ -704,20 +705,20 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
   String _selectedDayTitle(DateTime date, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
-    const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final weekDays = [tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六'), tr('周日')];
     final suffix = date == today
-        ? ' · 今天'
-        : (date == yesterday ? ' · 昨天' : ' · ${weekDays[date.weekday - 1]}');
-    return '${date.month}月${date.day}日$suffix';
+        ? tr(' · 今天')
+        : (date == yesterday ? tr(' · 昨天') : ' · ${weekDays[date.weekday - 1]}');
+    return tr('{0}月{1}日{2}', [date.month, date.day, suffix]);
   }
 
   String _monthSummaryText(
     List<MoodLogEntry> monthMoods,
     List<MapEntry<String, int>> sortedEntries,
   ) {
-    if (monthMoods.isEmpty) return '本月还没有记录心情，点选日期或下方表情即可开始';
+    if (monthMoods.isEmpty) return tr('本月还没有记录心情，点选日期或下方表情即可开始');
     final top = sortedEntries.first;
-    return '本月已记录 ${monthMoods.length} 天 · 最常感受：${MoodCatalog.emoji(top.key)} ${MoodCatalog.label(top.key)} (${top.value}次)';
+    return tr('本月已记录 {0} 天 · 最常感受：{1} {2} ({3}次)', [monthMoods.length, MoodCatalog.emoji(top.key), MoodCatalog.label(top.key), top.value]);
   }
 
   Future<_MoodCalendarData> _load(AppDatabase database) async {
@@ -749,22 +750,22 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text('记录 ${selectedDate.month}月${selectedDate.day}日'),
+        title: Text(tr('记录 {0}月{1}日', [selectedDate.month, selectedDate.day])),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
               leading: const CircleAvatar(child: Text('😊')),
-              title: const Text('心情'),
-              subtitle: const Text('每天记录一个主要心情'),
+              title: Text(tr('心情')),
+              subtitle: Text(tr('每天记录一个主要心情')),
               onTap: () => Navigator.pop(context, 'mood'),
             ),
             ListTile(
               leading: const CircleAvatar(
                 child: Icon(Icons.auto_stories_outlined),
               ),
-              title: const Text('当天事件'),
-              subtitle: const Text('记录已经发生的生活片段'),
+              title: Text(tr('当天事件')),
+              subtitle: Text(tr('记录已经发生的生活片段')),
               onTap: () => Navigator.pop(context, 'event'),
             ),
           ],
@@ -772,7 +773,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
         ],
       ),
@@ -824,7 +825,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
     String action,
   ) async {
     if (action == 'edit') return _editEvent(database, value);
-    final confirmed = await _confirmDelete('删除“${value.title}”？');
+    final confirmed = await _confirmDelete(tr('删除“{0}”？', [value.title]));
     if (!confirmed) return;
     await LifeEventRepository(database).delete(value.id);
     _refresh();
@@ -841,7 +842,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(tr('取消')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -849,7 +850,7 @@ class _MoodCalendarPageState extends ConsumerState<MoodCalendarPage> {
                   foregroundColor: onErrorColor,
                 ),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: Text(tr('删除')),
               ),
             ],
           ),
@@ -929,7 +930,7 @@ class _MonthHeader extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: '上个月',
+            tooltip: tr('上个月'),
             visualDensity: VisualDensity.compact,
             onPressed: previous,
             icon: const Icon(Icons.chevron_left),
@@ -948,7 +949,7 @@ class _MonthHeader extends StatelessWidget {
                     ),
                     onPressed: choose,
                     child: Text(
-                      '${month.year}年${month.month}月',
+                      tr('{0}年{1}月', [month.year, month.month]),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -960,7 +961,7 @@ class _MonthHeader extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                      label: const Text('回本月', style: TextStyle(fontSize: 11)),
+                      label: Text(tr('回本月'), style: TextStyle(fontSize: 11)),
                       onPressed: onReturnCurrentMonth,
                     ),
                   ],
@@ -969,7 +970,7 @@ class _MonthHeader extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: '下个月',
+            tooltip: tr('下个月'),
             visualDensity: VisualDensity.compact,
             onPressed: next,
             icon: const Icon(Icons.chevron_right),
@@ -1005,7 +1006,7 @@ String _eventSubtitle(LifeEventEntry value) {
     );
   }
   if (value.note?.trim().isNotEmpty == true) parts.add(value.note!.trim());
-  return parts.isEmpty ? '当天记录' : parts.join(' · ');
+  return parts.isEmpty ? tr('当天记录') : parts.join(' · ');
 }
 
 bool _occursOn(AnniversaryEntry value, DateTime date) =>

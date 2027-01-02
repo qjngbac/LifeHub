@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/media/application/media_cover_storage.dart';
 import 'package:lifehub/features/media/domain/media_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class MediaSeriesDraft {
   const MediaSeriesDraft({
@@ -351,7 +352,7 @@ class MediaRepository {
 
   Future<List<MediaEntry>> createEntries(List<MediaEntryDraft> drafts) async {
     if (drafts.isEmpty) {
-      throw ArgumentError('至少添加一个作品。');
+      throw ArgumentError(tr('至少添加一个作品。'));
     }
     for (final draft in drafts) {
       await _validateEntry(draft);
@@ -633,16 +634,16 @@ class MediaRepository {
         final group = entriesBySeries[item.id] ?? const <MediaEntry>[];
         final summary = MediaSeriesSummary.fromEntries(group);
         final progressText = group.isEmpty
-            ? '暂无作品'
+            ? tr('暂无作品')
             : summary.hasEpisodeProgress
-            ? '已看 ${summary.completedEpisodes}/${summary.totalEpisodes} 集'
-            : '${summary.completedEntries}/${summary.totalEntries} 部完成';
+            ? tr('已看 {0}/{1} 集', [summary.completedEpisodes, summary.totalEpisodes])
+            : tr('{0}/{1} 部完成', [summary.completedEntries, summary.totalEntries]);
         return MediaLocalSearchResult(
           id: item.id,
           title: item.title,
           isSeries: true,
           category: MediaCategory.fromDb(item.category),
-          subtitle: '系列 · 共 ${group.length} 项',
+          subtitle: tr('系列 · 共 {0} 项', [group.length]),
           progressText: progressText,
           coverPath: item.coverPath,
           rating: item.rating,
@@ -670,15 +671,15 @@ class MediaRepository {
   static String _searchEntryProgress(MediaEntry entry) {
     if (MediaEntryType.fromDb(entry.entryType).usesEpisodeProgress) {
       return entry.totalEpisodes == null
-          ? '已看 ${entry.completedEpisodes} 集'
-          : '${entry.completedEpisodes}/${entry.totalEpisodes} 集';
+          ? tr('已看 {0} 集', [entry.completedEpisodes])
+          : tr('{0}/{1} 集', [entry.completedEpisodes, entry.totalEpisodes]);
     }
     final posMinutes = entry.playbackPositionSeconds ~/ 60;
     final durMinutes = entry.durationSeconds == null
         ? null
         : entry.durationSeconds! ~/ 60;
-    if (durMinutes == null) return '已看 $posMinutes 分钟';
-    return '$posMinutes / $durMinutes 分钟';
+    if (durMinutes == null) return tr('已看 {0} 分钟', [posMinutes]);
+    return tr('{0} / {1} 分钟', [posMinutes, durMinutes]);
   }
 
   Future<MediaEntry> stepEpisodeProgress(
@@ -815,7 +816,7 @@ class MediaRepository {
     final existing = await listEntries(seriesId: seriesId);
     if (existing.map((entry) => entry.id).toSet().length != orderedIds.length ||
         !existing.every((entry) => orderedIds.contains(entry.id))) {
-      throw ArgumentError('排序列表必须包含系列中的全部作品且不得重复。');
+      throw ArgumentError(tr('排序列表必须包含系列中的全部作品且不得重复。'));
     }
     await _database.transaction(() async {
       for (var index = 0; index < orderedIds.length; index++) {
@@ -969,7 +970,7 @@ class MediaRepository {
 
   Future<MediaEntry> _requireEntry(String id) async {
     final entry = await getEntry(id);
-    if (entry == null) throw StateError('影视作品不存在或已删除。');
+    if (entry == null) throw StateError(tr('影视作品不存在或已删除。'));
     return entry;
   }
 
@@ -994,31 +995,31 @@ class MediaRepository {
     if (draft.category == MediaCategory.movie &&
         draft.entryType != MediaEntryType.movie &&
         draft.entryType != MediaEntryType.documentary) {
-      throw ArgumentError.value(draft.entryType, 'entryType', '电影分类只支持电影或纪录片。');
+      throw ArgumentError.value(draft.entryType, 'entryType', tr('电影分类只支持电影或纪录片。'));
     }
     _validateRating(draft.rating);
     if (draft.entryType == MediaEntryType.season &&
         draft.seasonNumber != null &&
         draft.seasonNumber! < 1) {
-      throw RangeError('季序号必须大于等于 1。');
+      throw RangeError(tr('季序号必须大于等于 1。'));
     }
     if (draft.totalEpisodes != null && draft.totalEpisodes! < 0 ||
         draft.completedEpisodes < 0 ||
         draft.totalEpisodes != null &&
             draft.completedEpisodes > draft.totalEpisodes!) {
-      throw RangeError('影视集数进度无效');
+      throw RangeError(tr('影视集数进度无效'));
     }
     if (draft.durationSeconds != null && draft.durationSeconds! < 0 ||
         draft.playbackPositionSeconds < 0 ||
         draft.durationSeconds != null &&
             draft.playbackPositionSeconds > draft.durationSeconds!) {
-      throw RangeError('影视播放位置无效');
+      throw RangeError(tr('影视播放位置无效'));
     }
     if (draft.seriesId != null) {
       final series = await getSeries(draft.seriesId!);
       if (series == null) throw ArgumentError.value(draft.seriesId, 'seriesId');
       if (series.category != draft.category.dbValue) {
-        throw ArgumentError('作品分类必须与系列分类一致。');
+        throw ArgumentError(tr('作品分类必须与系列分类一致。'));
       }
     }
   }

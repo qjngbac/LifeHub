@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lifehub/features/first_aid/data/first_aid_repository.dart';
 import 'package:lifehub/features/first_aid/domain/first_aid_models.dart';
+import 'package:lifehub/l10n/app_localizations.dart';
 
 class FirstAidPage extends StatefulWidget {
   const FirstAidPage({super.key});
@@ -35,7 +36,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('急救知识')),
+      appBar: AppBar(title: Text(tr('急救知识'))),
       body: Column(
         children: [
           Padding(
@@ -52,12 +53,12 @@ class _FirstAidPageState extends State<FirstAidPage> {
                   width: 0.8,
                 ),
               ),
-              hintText: '搜索症状、环境或处理方法',
+              hintText: tr('搜索症状、环境或处理方法'),
               leading: const Icon(Icons.search),
               trailing: [
                 if (query.isNotEmpty)
                   IconButton(
-                    tooltip: '清空搜索',
+                    tooltip: tr('清空搜索'),
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       _searchController.clear();
@@ -73,7 +74,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
               future: _knowledgeFuture,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(child: Text('知识库加载失败'));
+                  return Center(child: Text(tr('知识库加载失败')));
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -115,25 +116,25 @@ class _FirstAidPageState extends State<FirstAidPage> {
 
     if (!filtering) {
       final goldenEntries = [
-        (id: 'q2', label: '心肺复苏 CPR', sub: '胸外按压与AED', icon: Icons.favorite),
+        (id: 'q2', label: tr('心肺复苏 CPR'), sub: tr('胸外按压与AED'), icon: Icons.favorite),
         (
           id: 'q6',
-          label: '气道梗阻',
-          sub: '海姆立克急救法',
+          label: tr('气道梗阻'),
+          sub: tr('海姆立克急救法'),
           icon: Icons.airline_seat_recline_extra_outlined
         ),
-        (id: 'q3', label: '严重大出血', sub: '直接持续压迫止血', icon: Icons.water_drop_outlined),
+        (id: 'q3', label: tr('严重大出血'), sub: tr('直接持续压迫止血'), icon: Icons.water_drop_outlined),
         (
           id: 'q10',
-          label: '烧伤烫伤',
-          sub: '流动冷水冲洗降温',
+          label: tr('烧伤烫伤'),
+          sub: tr('流动冷水冲洗降温'),
           icon: Icons.local_fire_department_outlined
         ),
-        (id: 'q11', label: '突发抽搐', sub: '防撞伤保护头部', icon: Icons.bolt_outlined),
+        (id: 'q11', label: tr('突发抽搐'), sub: tr('防撞伤保护头部'), icon: Icons.bolt_outlined),
         (
           id: 'q14',
-          label: '疑似中风',
-          sub: 'FAST原则识别呼救',
+          label: tr('疑似中风'),
+          sub: tr('FAST原则识别呼救'),
           icon: Icons.medical_information_outlined
         ),
       ];
@@ -201,13 +202,13 @@ class _FirstAidPageState extends State<FirstAidPage> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                '黄金急救直达',
+                                tr('黄金急救直达'),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               Text(
-                                '生死急救快速指南',
+                                tr('生死急救快速指南'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                   fontSize: 11,
@@ -382,7 +383,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
-                                    '$count 条',
+                                    tr('{0} 条', [count]),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -413,7 +414,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
                               const SizedBox(height: 2),
                               Text(
                                 scene.subEnvironments.isEmpty
-                                    ? '基础急救操作与处置'
+                                    ? tr('基础急救操作与处置')
                                     : scene.subEnvironments,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -450,7 +451,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                '没有找到相关急救内容，换个词或清除筛选试试',
+                tr('没有找到相关急救内容，换个词或清除筛选试试'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -460,7 +461,7 @@ class _FirstAidPageState extends State<FirstAidPage> {
               FilledButton.tonalIcon(
                 onPressed: _clearFilters,
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('清空搜索与筛选'),
+                label: Text(tr('清空搜索与筛选')),
               ),
             ],
           ),
@@ -521,14 +522,14 @@ class _RiskFilterBar extends StatelessWidget {
           children: [
             ChoiceChip(
               showCheckmark: false,
-              label: Text('全部 $total'),
+              label: Text(tr('全部 {0}', [total])),
               selected: selected == null,
               onSelected: (_) => onSelected(null),
             ),
-            for (final entry in const [
-              (FirstAidRisk.emergency, '紧急'),
-              (FirstAidRisk.high, '高风险'),
-              (FirstAidRisk.routine, '常规'),
+            for (final entry in [
+              (FirstAidRisk.emergency, tr('紧急')),
+              (FirstAidRisk.high, tr('高风险')),
+              (FirstAidRisk.routine, tr('常规')),
             ]) ...[
               const SizedBox(width: 8),
               ChoiceChip(
@@ -658,7 +659,7 @@ class _FirstAidScenePageState extends State<FirstAidScenePage> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '适用环境：${widget.scene.subEnvironments}',
+                  tr('适用环境：{0}', [widget.scene.subEnvironments]),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.outline,
                         height: 1.5,
@@ -676,7 +677,7 @@ class _FirstAidScenePageState extends State<FirstAidScenePage> {
             child: visibleItems.isEmpty
                 ? Center(
                     child: Text(
-                      '当前等级下暂无条目',
+                      tr('当前等级下暂无条目'),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.outline,
                       ),
@@ -774,7 +775,7 @@ class FirstAidItemTile extends StatelessWidget {
                       children: [
                         _RiskTag(risk: risk),
                         if (sceneName.isNotEmpty) _MiniTag(text: sceneName),
-                        _MiniTag(text: '编号 ${item.number}'),
+                        _MiniTag(text: tr('编号 {0}', [item.number])),
                       ],
                     ),
                   ],
@@ -926,7 +927,7 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
     final prohibitions = splitSemicolons(item.prohibitions);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('处置要点')),
+      appBar: AppBar(title: Text(tr('处置要点'))),
       body: FutureBuilder<FirstAidKnowledge>(
         future: _knowledge,
         builder: (context, snapshot) {
@@ -970,7 +971,7 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
                           _RiskTag(risk: item.risk),
                           if (resolvedSceneName.isNotEmpty)
                             _MiniTag(text: resolvedSceneName),
-                          _MiniTag(text: '编号 ${item.number}'),
+                          _MiniTag(text: tr('编号 {0}', [item.number])),
                         ],
                       ),
                     ],
@@ -980,11 +981,11 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
               const SizedBox(height: 12),
               // 操作步骤提前：紧急场景下"先做什么"比"为什么"重要
               _DetailSection(
-                title: '操作步骤',
+                title: tr('操作步骤'),
                 icon: Icons.playlist_add_check,
                 accent: theme.colorScheme.primary,
                 child: steps.isEmpty
-                    ? const Text('暂无')
+                    ? Text(tr('暂无'))
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1031,17 +1032,17 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
                       ),
               ),
               _DetailSection(
-                title: '答案',
+                title: tr('答案'),
                 icon: Icons.lightbulb_outline,
                 child: Text(item.answer, style: const TextStyle(height: 1.6)),
               ),
               _DetailSection(
-                title: '少工具方案',
+                title: tr('少工具方案'),
                 icon: Icons.handyman_outlined,
                 child: Text(item.fallback, style: const TextStyle(height: 1.6)),
               ),
               _DetailSection(
-                title: '禁忌',
+                title: tr('禁忌'),
                 icon: Icons.block,
                 accent: theme.colorScheme.error,
                 background: theme.colorScheme.errorContainer.withValues(
@@ -1109,7 +1110,7 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '内容审核于 $reviewedAt',
+                              tr('内容审核于 {0}', [reviewedAt]),
                               style: theme.textTheme.labelLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1120,7 +1121,7 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
                       if (sources.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Text(
-                          '参考来源：${sources.map((source) => source.title).join('、')}',
+                          tr('参考来源：{0}', [sources.map((source) => source.title).join('、')]),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             height: 1.5,
@@ -1129,7 +1130,7 @@ class _FirstAidItemPageState extends State<FirstAidItemPage> {
                       ],
                       const SizedBox(height: 8),
                       Text(
-                        '现场不安全时先撤离；危及生命时立即联系当地急救或救援。',
+                        tr('现场不安全时先撤离；危及生命时立即联系当地急救或救援。'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.outline,
                           height: 1.5,
