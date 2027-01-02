@@ -10,7 +10,6 @@ import 'package:lifehub/core/notifications/notification_action_handler.dart';
 import 'package:lifehub/core/notifications/notification_payload.dart';
 import 'package:lifehub/core/notifications/reminder_operation_queue.dart';
 import 'package:lifehub/core/notifications/v1_9_reminder_rules.dart';
-import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:lifehub/core/time/date_keys.dart';
 import 'package:lifehub/core/time/time_zone_resolver.dart';
 import 'package:lifehub/features/course/data/course_repository.dart';
@@ -25,6 +24,7 @@ import 'package:lifehub/features/task/data/task_repository.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 @pragma('vm:entry-point')
@@ -32,6 +32,8 @@ void notificationTapBackground(NotificationResponse response) async {
   WidgetsFlutterBinding.ensureInitialized();
   final actionId = response.actionId;
   if (actionId == null || actionId.isEmpty) return;
+  final prefs = await SharedPreferences.getInstance();
+  AppSettings.syncLocaleFromPreferences(prefs);
   final database = AppDatabase();
   try {
     await NotificationService.instance._handleResponse(database, response);

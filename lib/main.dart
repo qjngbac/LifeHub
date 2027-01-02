@@ -12,6 +12,7 @@ import 'package:lifehub/core/platform/widget_snapshot_service.dart';
 import 'package:lifehub/features/automation/application/automation_engine.dart';
 import 'package:lifehub/features/attachment/data/attachment_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
 Future<void> main() async {
@@ -38,6 +39,8 @@ Future<void> main() async {
       ),
     );
   };
+  await initializeDateFormatting('zh_CN');
+  await initializeDateFormatting('pt_BR');
   final preferences = await SharedPreferences.getInstance();
   try {
     await BackgroundBackupScheduler.initialize();

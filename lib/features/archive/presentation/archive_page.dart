@@ -347,7 +347,7 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
                       ),
                     )
                   else
-                    _typeIcon(item.typeLabel, context),
+                    _typeIcon(item.type, context),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -802,54 +802,54 @@ class _ArchivePageState extends ConsumerState<ArchivePage> {
     }
   }
 
-  Widget _typeIcon(String typeLabel, BuildContext context) {
+  Widget _typeIcon(String type, BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final (IconData icon, Color color) = switch (typeLabel) {
-      '任务' => (
+    final (IconData icon, Color color) = switch (type) {
+      'TASK' => (
           Icons.check_circle_outline_rounded,
           isDark ? const Color(0xFF818CF8) : const Color(0xFF3F51B5),
         ),
-      '目标' => (
+      'GOAL' => (
           Icons.flag_outlined,
           isDark ? const Color(0xFFF472B6) : const Color(0xFFE91E63),
         ),
-      '项目' => (
+      'PROJECT' => (
           Icons.folder_outlined,
           isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C),
         ),
-      '资料' || '便签' => (
+      'SAVED_ITEM' => (
           Icons.description_outlined,
           isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0D9488),
         ),
-      '日程' || '日历' => (
+      'EVENT' => (
           Icons.event_outlined,
           isDark ? const Color(0xFFC084FC) : const Color(0xFF9333EA),
         ),
-      '清单' || '随身清单' => (
+      'LIST' => (
           Icons.checklist_outlined,
           isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
         ),
-      '习惯' => (
+      'HABIT' => (
           Icons.repeat_rounded,
           isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
         ),
-      '课程' || '课程时间' => (
+      'COURSE' || 'COURSE_SCHEDULE' => (
           Icons.school_outlined,
           isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
         ),
-      '关系档案' => (
+      'RELATIONSHIP' => (
           Icons.favorite_outline,
           isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
         ),
-      '纪念日' => (
+      'ANNIVERSARY' => (
           Icons.cake_outlined,
           isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
         ),
-      '地点' => (
+      'LOCATION' => (
           Icons.place_outlined,
           isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
         ),
-      '旅行' => (
+      'TRIP' => (
           Icons.luggage_outlined,
           isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E),
         ),

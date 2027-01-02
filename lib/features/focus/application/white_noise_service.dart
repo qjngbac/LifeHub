@@ -19,7 +19,7 @@ class WhiteNoiseService {
 
   static const MethodChannel _channel = MethodChannel('lifehub/white_noise');
 
-  static final List<WhiteNoiseItem> available = [
+  static List<WhiteNoiseItem> get available => [
     WhiteNoiseItem(id: 'rain', name: tr('细雨'), assetPath: 'assets/audio/rain.wav'),
     WhiteNoiseItem(
         id: 'campfire', name: tr('篝火'), assetPath: 'assets/audio/campfire.wav'),

@@ -22,7 +22,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   var finishing = false;
   String? _selectedPresetId;
 
-  static final pages = <_OnboardingItem>[
+  static List<_OnboardingItem> get pages => <_OnboardingItem>[
     _OnboardingItem(
       icon: Icons.today_outlined,
       title: tr('先从今天开始'),

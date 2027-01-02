@@ -5,7 +5,7 @@ import 'package:lifehub/l10n/app_localizations.dart';
 
 /// 分组中文名：数据里的 group 只有英文标识，直接铺在界面上没人看得懂。
 const List<String> _groupOrder = ['joke', 'story', 'atmosphere'];
-final Map<String, String> _groupLabel = {
+Map<String, String> get _groupLabel => {
   'joke': tr('笑话与段子'),
   'story': tr('故事会'),
   'atmosphere': tr('睡前 · 治愈 · 悬疑'),
@@ -15,7 +15,7 @@ const Map<String, String> _groupEmoji = {
   'story': '📚',
   'atmosphere': '🌙',
 };
-final Map<String, String> _groupHint = {
+Map<String, String> get _groupHint => {
   'joke': tr('一句话就能笑'),
   'story': tr('2 分钟读完一篇'),
   'atmosphere': tr('睡前、治愈与悬疑短篇'),

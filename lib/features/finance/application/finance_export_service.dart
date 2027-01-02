@@ -28,7 +28,7 @@ class FinanceExportService {
           )
         : await financeRepo.list();
     final accounts = await accountRepo.listAccounts();
-    final accountMap = {for (final a in accounts) a.id: a.name};
+    final accountMap = {for (final a in accounts) a.id: tr(a.name)};
 
     final rows = <List<dynamic>>[];
 

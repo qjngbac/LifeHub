@@ -52,15 +52,15 @@ class FinanceQuickTemplate {
     this.expenseNature,
   });
 
-  static final List<FinanceQuickTemplate> defaults = [
+  static List<FinanceQuickTemplate> get defaults => [
     FinanceQuickTemplate(
       id: 'tpl_breakfast',
       label: tr('早餐'),
       direction: 'EXPENSE',
       category: 'FOOD',
-      subCategory: tr('早餐'),
+      subCategory: '早餐',
       amountMinor: 1000,
-      note: tr('早餐'),
+      note: '早餐',
       expenseNature: 'NEED',
     ),
     FinanceQuickTemplate(
@@ -68,9 +68,9 @@ class FinanceQuickTemplate {
       label: tr('午餐'),
       direction: 'EXPENSE',
       category: 'FOOD',
-      subCategory: tr('正餐'),
+      subCategory: '正餐',
       amountMinor: 2500,
-      note: tr('午餐'),
+      note: '午餐',
       expenseNature: 'NEED',
     ),
     FinanceQuickTemplate(
@@ -78,9 +78,9 @@ class FinanceQuickTemplate {
       label: tr('通勤'),
       direction: 'EXPENSE',
       category: 'TRANSPORT',
-      subCategory: tr('公交地铁'),
+      subCategory: '公交地铁',
       amountMinor: 600,
-      note: tr('地铁公交'),
+      note: '地铁公交',
       expenseNature: 'NEED',
     ),
     FinanceQuickTemplate(
@@ -88,9 +88,9 @@ class FinanceQuickTemplate {
       label: tr('咖啡饮品'),
       direction: 'EXPENSE',
       category: 'FOOD',
-      subCategory: tr('茶饮咖啡'),
+      subCategory: '茶饮咖啡',
       amountMinor: 1800,
-      note: tr('咖啡饮品'),
+      note: '咖啡饮品',
       expenseNature: 'WANT',
     ),
   ];

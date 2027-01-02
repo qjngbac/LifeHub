@@ -153,6 +153,12 @@ Antes de enviar um problema, leia o [guia de contribuição](.github/CONTRIBUTIN
 
 Primeiros socorros, medicamentos, clima e conhecimento para o dia a dia servem apenas para organização de informações e referência em emergências; não substituem o julgamento profissional de médicos, farmacêuticos, socorristas ou autoridades locais. Em uma emergência, entre em contato prioritariamente com os serviços locais de emergência e resgate.
 
+> **Nota sobre idiomas**: A interface do aplicativo está disponível em chinês simplificado (`zh-CN`) e português do Brasil (`pt-BR`). Os guias offline embutidos (primeiros socorros, medicamentos, guia de compras e histórias) permanecem por enquanto em chinês original; contribuições da comunidade são bem-vindas.
+
+## Agradecimentos
+
+- Obrigado a [@suricatosanonimos](https://github.com/suricatosanonimos) pela tradução da interface e documentação em português do Brasil (pt-BR).
+
 ## Licença
 
 O LifeHub é publicado sob a [MIT License](LICENSE), com uma [referência da licença em chinês](docs/许可证中文参考.md). As dependências de terceiros continuam sob suas respectivas licenças.

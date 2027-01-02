@@ -46,7 +46,7 @@ class DataHubPreset {
   final Set<String> hidden;
   final Set<String>? keepOnlyVisible;
 
-  static final presets = <DataHubPreset>[
+  static List<DataHubPreset> get presets => <DataHubPreset>[
     DataHubPreset(
       id: 'all',
       title: tr('全量模式'),

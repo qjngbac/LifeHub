@@ -24,7 +24,13 @@ class SafetyPitfallsView extends StatefulWidget {
 }
 
 class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
-  String _selectedCategory = tr('全部');
+  static const _kAll = '全部';
+  static const _kDrug = '🚨 药物相互作用';
+  static const _kRumor = '🛡️ 科学辟谣清单';
+  static const _kCheckup = '📋 体检筛查表';
+  static const _kExercise = '🏃 运动处方';
+  static const _kPitfall = '⚠️ 通用误区';
+  String _selectedCategory = _kAll;
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +38,12 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
     final colorScheme = theme.colorScheme;
 
     final categories = [
-      tr('全部'),
-      tr('🚨 药物相互作用 ({0})', [widget.drugInteractions.length]),
-      tr('🛡️ 科学辟谣清单 ({0})', [widget.rumors.length]),
-      tr('📋 体检筛查表 ({0})', [widget.checkups.length]),
-      tr('🏃 运动处方 ({0})', [widget.exerciseTopics.length]),
-      tr('⚠️ 通用误区 ({0})', [widget.commonPitfalls.length]),
+      (key: _kAll, label: tr('全部')),
+      (key: _kDrug, label: tr('🚨 药物相互作用 ({0})', [widget.drugInteractions.length])),
+      (key: _kRumor, label: tr('🛡️ 科学辟谣清单 ({0})', [widget.rumors.length])),
+      (key: _kCheckup, label: tr('📋 体检筛查表 ({0})', [widget.checkups.length])),
+      (key: _kExercise, label: tr('🏃 运动处方 ({0})', [widget.exerciseTopics.length])),
+      (key: _kPitfall, label: tr('⚠️ 通用误区 ({0})', [widget.commonPitfalls.length])),
     ];
 
     return Column(
@@ -57,10 +63,10 @@ class _SafetyPitfallsViewState extends State<SafetyPitfallsView> {
               itemBuilder: (context, i) {
                 final cat = categories[i];
                 return FilterChip(
-                  label: Text(cat),
-                  selected: _selectedCategory == cat,
+                  label: Text(cat.label),
+                  selected: _selectedCategory == cat.key,
                   onSelected: (selected) {
-                    if (selected) setState(() => _selectedCategory = cat);
+                    if (selected) setState(() => _selectedCategory = cat.key);
                   },
                 );
               },

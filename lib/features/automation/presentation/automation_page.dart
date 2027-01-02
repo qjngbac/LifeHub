@@ -103,7 +103,7 @@ class AutomationPage extends ConsumerWidget {
               return Card(
                 child: ListTile(
                   onTap: () => _preview(context, ref, repository, rule),
-                  title: Text(rule.name),
+                  title: Text(tr(rule.name)),
                   subtitle: Text(
                     '${_triggerLabel(rule.triggerType, rule.triggerJson)} → ${_actionLabel(rule.actionType, rule.actionJson)}',
                   ),
@@ -292,11 +292,11 @@ class AutomationPage extends ConsumerWidget {
         false;
     if (!confirmed) return;
     await repository.create(AutomationRuleDraft(
-      name: tr('订阅续费前提醒'),
+      name: '订阅续费前提醒',
       triggerType: 'SUBSCRIPTION_BEFORE',
       triggerJson: jsonEncode({'daysBefore': days}),
       actionType: 'CREATE_TASK',
-      actionJson: jsonEncode({'title': tr('确认续费：{subscription}')}),
+      actionJson: jsonEncode({'title': '确认续费：{subscription}'}),
     ));
     ref.read(refreshProvider.notifier).state++;
   }
@@ -405,12 +405,12 @@ class AutomationPage extends ConsumerWidget {
         false;
     if (confirmed) {
       await repository.create(AutomationRuleDraft(
-        name: tr('纪念日前准备'),
+        name: '纪念日前准备',
         triggerType: 'ANNIVERSARY_BEFORE',
         triggerJson:
             jsonEncode({'anniversaryId': selected, 'daysBefore': days}),
         actionType: 'CREATE_TASK',
-        actionJson: jsonEncode({'title': tr('准备{anniversary}')}),
+        actionJson: jsonEncode({'title': '准备{anniversary}'}),
       ));
       ref.read(refreshProvider.notifier).state++;
     }
@@ -503,7 +503,7 @@ class AutomationPage extends ConsumerWidget {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(rule.name),
+          title: Text(tr(rule.name)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

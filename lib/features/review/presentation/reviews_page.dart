@@ -399,21 +399,27 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
               ),
               if (latest.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      tr('最近复盘记录'),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        tr('最近复盘记录'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: () => _showHistory(context, repository),
-                      child: Text(tr('全部历史')),
-                    ),
-                  ],
+                      TextButton(
+                        onPressed: () => _showHistory(context, repository),
+                        child: Text(tr('全部历史')),
+                      ),
+                    ],
+                  ),
                 ),
                 for (final item in latest)
                   Card(

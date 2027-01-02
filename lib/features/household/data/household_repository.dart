@@ -197,7 +197,7 @@ class HouseholdRepository {
           ..limit(1))
         .get();
     final list = activeShoppingLists.isEmpty
-        ? await lists.createList(tr('购物'))
+        ? await lists.createList('购物')
         : activeShoppingLists.single;
     final existing = await (_database.select(_database.listItems)
           ..where((row) =>

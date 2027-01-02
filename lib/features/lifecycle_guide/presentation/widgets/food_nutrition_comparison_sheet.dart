@@ -45,7 +45,7 @@ class FoodNutritionProfile {
 
   Color get giColor => giColorFor(Brightness.light);
 
-  static final List<FoodNutritionProfile> defaults = [
+  static List<FoodNutritionProfile> get defaults => [
     FoodNutritionProfile(
       name: tr('苹果'),
       category: tr('水果'),
@@ -814,7 +814,7 @@ class _NutritionRadarPainter extends CustomPainter {
   final Color textColor;
   final Color outlineColor;
 
-  static final List<String> axisLabels = [
+  static List<String> get axisLabels => [
     tr('低热量优势'),
     tr('膳食纤维'),
     tr('维生素C'),

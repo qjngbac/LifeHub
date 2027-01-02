@@ -265,7 +265,7 @@ class _BillImportPreviewPageState
                             items: _accounts
                                 .map((a) => DropdownMenuItem(
                                       value: a.id,
-                                      child: Text(a.name,
+                                      child: Text(tr(a.name),
                                           style: const TextStyle(fontSize: 12)),
                                     ))
                                 .toList(),
@@ -427,7 +427,7 @@ class _BillImportPreviewPageState
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          '${FinanceCategoryCatalog.label(item.category)}${item.subCategory != null ? ' · ${item.subCategory}' : ''}',
+                          '${FinanceCategoryCatalog.label(item.category)}${item.subCategory != null ? ' · ${tr(item.subCategory!)}' : ''}',
                           style: TextStyle(
                             fontSize: 11,
                             color: colorScheme.secondary,
@@ -444,7 +444,7 @@ class _BillImportPreviewPageState
                           items: _accounts
                               .map((a) => DropdownMenuItem(
                                     value: a.id,
-                                    child: Text(a.name,
+                                    child: Text(tr(a.name),
                                         style: const TextStyle(fontSize: 11)),
                                   ))
                               .toList(),

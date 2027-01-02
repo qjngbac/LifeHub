@@ -12,7 +12,7 @@ import 'package:lifehub/features/search/data/search_repository.dart';
 import 'package:lifehub/features/search/presentation/entity_detail_page.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
 
-const kRelationFilterTypes = <(String, String)>[
+List<(String, String)> get kRelationFilterTypes => <(String, String)>[
   (tr('全部'), 'ALL'),
   (tr('任务'), 'TASK'),
   (tr('目标'), 'GOAL'),

@@ -458,14 +458,14 @@ class RelationRepository {
       for (final row
           in await _database
               .customSelect(
-                tr('SELECT t.id, COALESCE(p.name, \'旅行\') AS title FROM trip_profiles t ') +
+                "SELECT t.id, COALESCE(p.name, '旅行') AS title FROM trip_profiles t "
                 "LEFT JOIN projects p ON p.id = t.project_id WHERE t.deleted_at IS NULL "
-                + tr('AND COALESCE(p.name, \'旅行\') LIKE ? ESCAPE \'\\\' LIMIT 30'),
+                "AND COALESCE(p.name, '旅行') LIKE ? ESCAPE '\\' LIMIT 30",
                 variables: [Variable.withString(pattern)],
                 readsFrom: {_database.tripProfiles, _database.projects},
               )
               .get()) {
-        add('TRIP', row.read<String>('id'), row.read<String>('title'));
+        add('TRIP', row.read<String>('id'), tr(row.read<String>('title')));
       }
     }
     if (shouldInclude('HOUSEHOLD')) {
@@ -489,16 +489,16 @@ class RelationRepository {
       for (final row
           in await _database
               .customSelect(
-                tr('SELECT id, COALESCE(note, CASE WHEN direction = \'INCOME\' THEN \'收入\' ELSE \'支出\' END) AS title ') +
+                "SELECT id, COALESCE(note, CASE WHEN direction = 'INCOME' THEN '收入' ELSE '支出' END) AS title "
                 "FROM finance_entries WHERE deleted_at IS NULL "
                 "$sensitiveClause"
-                + tr('AND COALESCE(note, CASE WHEN direction = \'INCOME\' THEN \'收入\' ELSE \'支出\' END) ') +
+                "AND COALESCE(note, CASE WHEN direction = 'INCOME' THEN '收入' ELSE '支出' END) "
                 "LIKE ? ESCAPE '\\' LIMIT 30",
                 variables: [Variable.withString(pattern)],
                 readsFrom: {_database.financeEntries},
               )
               .get()) {
-        add('FINANCE', row.read<String>('id'), row.read<String>('title'));
+        add('FINANCE', row.read<String>('id'), tr(row.read<String>('title')));
       }
     }
     if (includeSensitive && shouldInclude('CREDENTIAL')) {

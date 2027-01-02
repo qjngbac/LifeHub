@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifehub/core/providers.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum LifeMode { student, work, daily, outdoor }
 
@@ -86,6 +87,15 @@ class AppSettings {
   static const hapticFeedbackKey = 'haptic_feedback';
   static const localeKey = 'app_locale';
 
+  static Locale syncLocaleFromPreferences(SharedPreferences? preferences) {
+    final saved = preferences?.getString(localeKey);
+    final locale = saved == 'pt_BR'
+        ? const Locale('pt', 'BR')
+        : const Locale('zh', 'CN');
+    AppLocalizations.currentLocale = locale;
+    return locale;
+  }
+
   const AppSettings({
     this.themeMode = ThemeMode.system,
     this.accent = ThemeAccent.lavender,
@@ -156,6 +166,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         .whereType<LifeMode>()
         .toSet();
     final savedLocale = preferences?.getString(AppSettings.localeKey);
+    final initialLocale = savedLocale == 'pt_BR'
+        ? const Locale('pt', 'BR')
+        : const Locale('zh', 'CN');
+    AppLocalizations.currentLocale = initialLocale;
     return AppSettings(
       themeMode: theme ?? ThemeMode.system,
       accent: accent ?? ThemeAccent.lavender,
@@ -165,13 +179,12 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
           preferences?.getBool(AppSettings.hapticFeedbackKey) ?? true,
       modes: modes == null || modes.isEmpty ? {LifeMode.daily} : modes,
       privacyMode: preferences?.getBool(AppSettings.privacyModeKey) ?? false,
-      locale: savedLocale == 'pt_BR'
-          ? const Locale('pt', 'BR')
-          : const Locale('zh', 'CN'),
+      locale: initialLocale,
     );
   }
 
   Future<void> setLocale(Locale locale) async {
+    AppLocalizations.currentLocale = locale;
     state = state.copyWith(locale: locale);
     await ref.read(sharedPreferencesProvider)?.setString(
         AppSettings.localeKey, '${locale.languageCode}_${locale.countryCode}');

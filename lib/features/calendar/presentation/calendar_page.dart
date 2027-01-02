@@ -189,7 +189,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
                             child: Text(
-                              DateFormat(tr('M月d日 E'), 'zh_CN').format(item.start),
+                              DateFormat(tr('M月d日 E'), AppLocalizations.dateLocale).format(item.start),
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),

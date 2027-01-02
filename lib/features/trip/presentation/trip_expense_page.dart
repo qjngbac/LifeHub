@@ -352,7 +352,7 @@ class _TripExpenseDialogState extends State<_TripExpenseDialog> {
   late String _currency;
   String? _error;
 
-  static final _currencies = {
+  static Map<String, String> get _currencies => {
     'CNY': tr('人民币（CNY）'),
     'USD': tr('美元（USD）'),
     'EUR': tr('欧元（EUR）'),

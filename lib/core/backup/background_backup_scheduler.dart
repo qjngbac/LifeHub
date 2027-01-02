@@ -4,6 +4,7 @@ import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/core/notifications/notification_service.dart';
 import 'package:lifehub/core/platform/widget_snapshot_service.dart';
 import 'package:lifehub/features/automation/application/automation_engine.dart';
+import 'package:lifehub/core/settings/app_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -81,6 +82,8 @@ void lifeHubBackgroundDispatcher() {
     WidgetsFlutterBinding.ensureInitialized();
     AppDatabase? database;
     try {
+      final sharedPrefs = await SharedPreferences.getInstance();
+      AppSettings.syncLocaleFromPreferences(sharedPrefs);
       database = AppDatabase();
       final now = DateTime.now();
       switch (taskName) {

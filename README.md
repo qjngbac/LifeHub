@@ -155,6 +155,10 @@ lifehub/
 
 急救、药品、天气和生活知识仅用于信息整理与应急参考，不能替代医生、药师、急救人员或当地主管部门的专业判断。发生紧急情况时，应优先联系当地急救和救援机构。
 
+## 致谢
+
+- 感谢 [@suricatosanonimos](https://github.com/suricatosanonimos) 贡献巴西葡萄牙语（pt-BR）界面翻译与葡语文档。
+
 ## 许可证
 
 LifeHub 使用 [MIT License](LICENSE) 发布，另有[许可证中文参考](docs/许可证中文参考.md)。第三方依赖继续遵循各自许可证。

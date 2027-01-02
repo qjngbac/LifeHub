@@ -36,7 +36,7 @@ class _AnniversaryFormPageState extends State<AnniversaryFormPage> {
   late int _lunarDay;
   late bool _isLeapMonth;
 
-  static final _categoryOptions = [
+  static List<(String, String, IconData)> get _categoryOptions => [
     ('LIFE', tr('生活'), Icons.event_note_outlined),
     ('RELATIONSHIP', tr('恋爱/纪念'), Icons.favorite_rounded),
     ('BIRTHDAY', tr('生日'), Icons.cake_outlined),

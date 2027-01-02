@@ -694,7 +694,7 @@ class _EmergencyNotice extends StatefulWidget {
 }
 
 class _EmergencyNoticeState extends State<_EmergencyNotice> {
-  static final _text =
+  static String get _text =>
       tr('仅用于保存你自己提供的紧急信息，不提供诊断、剂量或治疗建议。紧急情况请联系当地急救服务。');
 
   bool _expanded = false;

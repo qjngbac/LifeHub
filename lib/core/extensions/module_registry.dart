@@ -52,7 +52,7 @@ class CoreModuleDescriptor implements ModuleDescriptor {
   final bool enabledByDefault;
 }
 
-final coreModules = <ModuleDescriptor>[
+List<ModuleDescriptor> get coreModules => <ModuleDescriptor>[
   CoreModuleDescriptor('tasks', tr('任务')),
   CoreModuleDescriptor('events', tr('日程')),
   CoreModuleDescriptor('projects', tr('项目')),

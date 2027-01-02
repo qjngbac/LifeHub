@@ -486,7 +486,7 @@ class _WeatherHeroCard extends StatelessWidget {
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
-                                tr('{0} · {1}晨瞻', [DateFormat(tr('M月d日 EEEE'), 'zh_CN').format(date), dateTitle]),
+                                tr('{0} · {1}晨瞻', [DateFormat(tr('M月d日 EEEE'), AppLocalizations.dateLocale).format(date), dateTitle]),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: isDark
                                       ? Colors.indigo.shade200

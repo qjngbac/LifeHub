@@ -64,7 +64,7 @@ class FamilyMemberProfile {
         iconKey: json['iconKey'] as String?,
       );
 
-  static final defaultProfiles = <FamilyMemberProfile>[
+  static List<FamilyMemberProfile> get defaultProfiles => <FamilyMemberProfile>[
     FamilyMemberProfile(
       id: 'default_self',
       name: tr('本人'),

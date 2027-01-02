@@ -16,7 +16,7 @@ import 'package:lifehub/l10n/app_localizations.dart';
 // 这里保持再导出，便于既有引用方与测试直接 import 本文件。
 export 'package:lifehub/features/library/domain/markdown_editing.dart';
 
-const List<({String name, String hex, Color color})> noteColors = [
+List<({String name, String hex, Color color})> get noteColors => [
   (name: tr('默认白'), hex: '#FFFFFF', color: Colors.white),
   (name: tr('温润鹅黄'), hex: '#FFF9C4', color: Color(0xFFFFF9C4)),
   (name: tr('清新薄荷'), hex: '#E8F5E9', color: Color(0xFFE8F5E9)),
@@ -26,7 +26,7 @@ const List<({String name, String hex, Color color})> noteColors = [
   (name: tr('暖杏柔橙'), hex: '#FFF3E0', color: Color(0xFFFFF3E0)),
 ];
 
-const List<({String name, double size})> noteFontSizes = [
+List<({String name, double size})> get noteFontSizes => [
   (name: tr('紧凑 (小)'), size: 15.0),
   (name: tr('标准 (默认)'), size: 17.0),
   (name: tr('稍大 (舒服)'), size: 19.5),
@@ -460,7 +460,7 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
           .replaceFirst(RegExp(r'^(#+\s*|[-*•]\s*|\[[\sxX]\]\s*)'), '')
           .trim();
 
-      if (title.isNotEmpty && title != cleanFirstLine && title != '无标题便签') {
+      if (title.isNotEmpty && title != cleanFirstLine && title != '无标题便签' && title != tr('无标题便签')) {
         _titleController = TextEditingController(text: title);
       } else {
         _titleController = TextEditingController();
@@ -800,9 +800,9 @@ class _NoteEditPageState extends ConsumerState<NoteEditPage>
           ? (cleanFirstLine.length > 50
               ? '${cleanFirstLine.substring(0, 50)}...'
               : cleanFirstLine)
-          : tr('无标题便签');
+          : '无标题便签';
     } else if (finalTitle.isEmpty) {
-      finalTitle = tr('无标题便签');
+      finalTitle = '无标题便签';
     }
 
     final draft = SavedItemDraft(

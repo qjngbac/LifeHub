@@ -170,8 +170,9 @@ class _DataHubPageState extends State<DataHubPage> {
                       // Two columns remain useful on phones, but accessibility text
                       // wraps module subtitles aggressively. Grow rows instead of
                       // clipping labels or silently switching the user's layout.
-                      final cardHeight =
-                          (168 + ((textScale - 1) * 116)).toDouble();
+                      final cardHeight = AppLocalizations.isPtBr
+                          ? (186 + ((textScale - 1) * 124)).toDouble()
+                          : (168 + ((textScale - 1) * 116)).toDouble();
                       return GridView.builder(
                         padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -467,7 +468,7 @@ class _HubCard extends StatelessWidget {
               const Spacer(),
               Text(
                 module.title,
-                maxLines: 1,
+                maxLines: AppLocalizations.isPtBr ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium,
               ),
@@ -499,7 +500,7 @@ class _HubModule {
   final Widget page;
 }
 
-final _modules = <_HubModule>[
+List<_HubModule> get _modules => <_HubModule>[
   _HubModule('evening', Icons.nightlight_outlined, Color(0xFFE5D9FF), tr('晚间规划'),
       tr('集中查看明日任务、日程、课程、天气与准备项'), EveningPlanPage()),
   _HubModule('relations', Icons.hub_outlined, Color(0xFFD8EAF8), tr('关联中心'),

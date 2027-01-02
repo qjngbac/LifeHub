@@ -1,4 +1,4 @@
-﻿import 'package:drift/drift.dart';
+import 'package:drift/drift.dart';
 import 'package:lifehub/core/database/app_database.dart';
 import 'package:lifehub/features/finance/domain/finance_models.dart';
 import 'package:lifehub/l10n/app_localizations.dart';
@@ -155,48 +155,48 @@ class AccountRepository {
     final accounts = await listAccounts();
     if (accounts.isNotEmpty) return;
 
-    final defaultAccounts = [
+    const defaultAccounts = [
       AccountDraft(
-        name: tr('微信钱包'),
+        name: '微信钱包',
         accountType: FinanceAccountType.wallet,
         balanceMinor: 0,
         color: '#07C160',
-        notes: tr('微信零钱 / 零钱通'),
+        notes: '微信零钱 / 零钱通',
       ),
       AccountDraft(
-        name: tr('支付宝'),
+        name: '支付宝',
         accountType: FinanceAccountType.wallet,
         balanceMinor: 0,
         color: '#1677FF',
-        notes: tr('支付宝余额 / 余额宝'),
+        notes: '支付宝余额 / 余额宝',
       ),
       AccountDraft(
-        name: tr('主要银行卡'),
+        name: '主要银行卡',
         accountType: FinanceAccountType.debit,
         balanceMinor: 0,
         color: '#096DD9',
-        notes: tr('日常工资与储蓄卡'),
+        notes: '日常工资与储蓄卡',
       ),
       AccountDraft(
-        name: tr('信用卡 / 花呗'),
+        name: '信用卡 / 花呗',
         accountType: FinanceAccountType.credit,
         balanceMinor: 0,
         color: '#FA8C16',
-        notes: tr('信用消费与账单分期'),
+        notes: '信用消费与账单分期',
       ),
       AccountDraft(
-        name: tr('平台钱包 (快手等)'),
+        name: '平台钱包 (快手等)',
         accountType: FinanceAccountType.platform,
         balanceMinor: 0,
         color: '#FF4D4F',
-        notes: tr('快手、抖音、电商收益与提现中转'),
+        notes: '快手、抖音、电商收益与提现中转',
       ),
       AccountDraft(
-        name: tr('现金钱包'),
+        name: '现金钱包',
         accountType: FinanceAccountType.cash,
         balanceMinor: 0,
         color: '#FAAD14',
-        notes: tr('钱包与备用现金'),
+        notes: '钱包与备用现金',
       ),
     ];
 

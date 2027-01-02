@@ -564,17 +564,17 @@ class _ListsPageState extends ConsumerState<ListsPage> {
     WidgetRef ref,
     ListRepository repository,
   ) {
-    final templates = [
-      (name: tr('购物'), icon: Icons.shopping_cart_outlined),
-      (name: tr('逛街'), icon: Icons.storefront_outlined),
-      (name: tr('每周采购'), icon: Icons.local_grocery_store_outlined),
-      (name: tr('旅行'), icon: Icons.flight_takeoff_outlined),
-      (name: tr('健身包'), icon: Icons.fitness_center_outlined),
-      (name: tr('面试准备'), icon: Icons.work_outline),
-      (name: tr('新生开学'), icon: Icons.school_outlined),
-      (name: tr('看病准备'), icon: Icons.local_hospital_outlined),
-      (name: tr('露营装备'), icon: Icons.terrain_outlined),
-      (name: tr('搬家'), icon: Icons.inventory_2_outlined),
+    const templates = [
+      (key: '购物', icon: Icons.shopping_cart_outlined),
+      (key: '逛街', icon: Icons.storefront_outlined),
+      (key: '每周采购', icon: Icons.local_grocery_store_outlined),
+      (key: '旅行', icon: Icons.flight_takeoff_outlined),
+      (key: '健身包', icon: Icons.fitness_center_outlined),
+      (key: '面试准备', icon: Icons.work_outline),
+      (key: '新生开学', icon: Icons.school_outlined),
+      (key: '看病准备', icon: Icons.local_hospital_outlined),
+      (key: '露营装备', icon: Icons.terrain_outlined),
+      (key: '搬家', icon: Icons.inventory_2_outlined),
     ];
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -606,17 +606,17 @@ class _ListsPageState extends ConsumerState<ListsPage> {
                       padding: const EdgeInsets.only(right: 6),
                       child: ActionChip(
                         avatar: Icon(t.icon, size: 14),
-                        label: Text(t.name),
+                        label: Text(tr(t.key)),
                         visualDensity: VisualDensity.compact,
                         onPressed: () async {
-                          await repository.createFromTemplate(t.name);
+                          await repository.createFromTemplate(t.key);
                           ref.read(refreshProvider.notifier).state++;
                           if (context.mounted) {
                             ScaffoldMessenger.of(context)
                               ..hideCurrentSnackBar()
                               ..showSnackBar(
                                 SnackBar(
-                                  content: Text(tr('已从「{0}」模板创建清单', [t.name])),
+                                  content: Text(tr('已从「{0}」模板创建清单', [tr(t.key)])),
                                   duration: const Duration(milliseconds: 1600),
                                 ),
                               );

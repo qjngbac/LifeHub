@@ -411,7 +411,7 @@ class TripDetailPage extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              DateFormat(tr('M月d日 EEEE'), 'zh_CN').format(day),
+              DateFormat(tr('M月d日 EEEE'), AppLocalizations.dateLocale).format(day),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),

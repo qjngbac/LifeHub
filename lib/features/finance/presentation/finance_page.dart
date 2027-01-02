@@ -540,23 +540,29 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       // Needs vs Wants split bar
                       if (summary.expenseMinor > 0) ...[
                         const Divider(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              tr('消费性质分层'),
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colorScheme.outline,
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                tr('消费性质分层'),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.outline,
+                                ),
                               ),
-                            ),
-                            Text(
-                              tr('刚需 {0}% · 弹性 {1}%', [(summary.needRatio * 100).toStringAsFixed(0), (summary.wantRatio * 100).toStringAsFixed(0)]),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
+                              Text(
+                                tr('刚需 {0}% · 弹性 {1}%', [(summary.needRatio * 100).toStringAsFixed(0), (summary.wantRatio * 100).toStringAsFixed(0)]),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 6),
                         ClipRRect(
@@ -824,7 +830,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       '0xFF${acc.color.replaceFirst('#', '').padRight(6, '0')}')),
                 ),
                 label: Text(
-                  '${acc.name} ¥${(acc.balanceMinor / 100).toStringAsFixed(2)}',
+                  '${tr(acc.name)} ¥${(acc.balanceMinor / 100).toStringAsFixed(2)}',
                   style: const TextStyle(
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
@@ -1060,28 +1066,28 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
     if (item.direction == FinanceDirection.transfer && !isMisclassifiedReward) {
       if (sourceAccount != null && targetAccount != null) {
-        return '${sourceAccount.name} ➔ ${targetAccount.name}';
+        return '${tr(sourceAccount.name)} ➔ ${tr(targetAccount.name)}';
       }
       if (sourceAccount != null) {
         final rawNote = item.note ?? '';
         final cleanNote = _cleanTitleText(rawNote);
         if (cleanNote.contains('银行') || cleanNote.contains('储蓄卡')) {
-          return '${sourceAccount.name} ➔ $cleanNote';
+          return '${tr(sourceAccount.name)} ➔ $cleanNote';
         }
         if (cleanNote.isNotEmpty && cleanNote != '/') {
           return cleanNote;
         }
         return item.subCategory?.isNotEmpty == true
-            ? '${item.subCategory!} · ${sourceAccount.name}'
-            : tr('{0} 转账', [sourceAccount.name]);
+            ? '${tr(item.subCategory!)} · ${tr(sourceAccount.name)}'
+            : tr('{0} 转账', [tr(sourceAccount.name)]);
       }
-      return item.subCategory ?? tr('内部转账');
+      return item.subCategory != null ? tr(item.subCategory!) : tr('内部转账');
     }
 
     var text = _cleanTitleText(item.note ?? '');
     if (text.isEmpty) {
       return item.subCategory?.isNotEmpty == true
-          ? item.subCategory!
+          ? tr(item.subCategory!)
           : catDef.name;
     }
     return text;
@@ -1124,7 +1130,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
 
     final displaySubCategory = isMisclassifiedReward
         ? tr('活动奖励')
-        : (item.subCategory?.isNotEmpty == true ? item.subCategory! : null);
+        : (item.subCategory?.isNotEmpty == true ? tr(item.subCategory!) : null);
 
     final occurredDateTime = DateTime.fromMillisecondsSinceEpoch(
       item.occurredAt,
@@ -1302,7 +1308,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                             ),
                           ),
                           Text(
-                            sourceAccount.name,
+                            tr(sourceAccount.name),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.outline,
                             ),
@@ -1427,19 +1433,29 @@ class _FinancePageState extends ConsumerState<FinancePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Title and Actions
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Text(
-                  _selectedAccountId != null
-                      ? tr('「{0}」流水', [accountMap[_selectedAccountId]?.name ?? tr('该账户')])
-                      : tr('账单流水明细'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _selectedAccountId != null
+                          ? tr('「{0}」流水', [accountMap[_selectedAccountId] != null ? tr(accountMap[_selectedAccountId]!.name) : tr('该账户')])
+                          : tr('账单流水明细'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
-                ),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1506,6 +1522,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
               ],
             ),
           ],
+        ),
         ),
 
         // Search Bar (expandable)
@@ -1806,24 +1823,30 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        tr('按分类筛选流水'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          tr('按分类筛选流水'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      if (_selectedCategoryFilter != null)
-                        TextButton(
-                          onPressed: () {
-                            setState(() => _selectedCategoryFilter = null);
-                            Navigator.pop(sheetContext);
-                          },
-                          child: Text(tr('清除分类筛选')),
-                        ),
-                    ],
+                        if (_selectedCategoryFilter != null)
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _selectedCategoryFilter = null);
+                              Navigator.pop(sheetContext);
+                            },
+                            child: Text(tr('清除分类筛选')),
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Expanded(
@@ -1902,22 +1925,25 @@ class _FinancePageState extends ConsumerState<FinancePage> {
         ),
         child: Column(
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? color : null,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      color: isSelected ? color : null,
+                    ),
                   ),
-                ),
-                if (isSelected) ...[
-                  const SizedBox(width: 3),
-                  Icon(Icons.check_circle, size: 12, color: color),
+                  if (isSelected) ...[
+                    const SizedBox(width: 3),
+                    Icon(Icons.check_circle, size: 12, color: color),
+                  ],
                 ],
-              ],
+              ),
             ),
             const SizedBox(height: 3),
             FittedBox(
@@ -2018,15 +2044,15 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                       const SizedBox(height: 12),
 
                       if (isTransfer) ...[
-                        Text(tr('转出账户: {0}', [sourceAcc?.name ?? tr('未指定')])),
+                        Text(tr('转出账户: {0}', [sourceAcc != null ? tr(sourceAcc.name) : tr('未指定')])),
                         const SizedBox(height: 4),
-                        Text(tr('转入账户: {0}', [targetAcc?.name ?? tr('未指定')])),
+                        Text(tr('转入账户: {0}', [targetAcc != null ? tr(targetAcc.name) : tr('未指定')])),
                         const SizedBox(height: 4),
                       ] else ...[
-                        Text(tr('支付/收款账户: {0}', [sourceAcc?.name ?? tr('微信钱包')])),
+                        Text(tr('支付/收款账户: {0}', [sourceAcc != null ? tr(sourceAcc.name) : tr('微信钱包')])),
                         const SizedBox(height: 4),
                         if (isMisclassifiedReward || value.subCategory?.isNotEmpty == true)
-                          Text(tr('二级子分类: {0}', [isMisclassifiedReward ? tr('活动奖励') : value.subCategory])),
+                          Text(tr('二级子分类: {0}', [isMisclassifiedReward ? tr('活动奖励') : tr(value.subCategory!)])),
                         if (!isIncome) ...[
                           const SizedBox(height: 4),
                           Text(tr('消费性质: {0}', [value.expenseNature == ExpenseNature.want ? tr('弹性改善可选') : tr('刚需生活必需')])),
@@ -2438,7 +2464,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                           decoration: InputDecoration(labelText: tr('转出账户')),
                           items: accounts
                               .map((a) => DropdownMenuItem(
-                                  value: a.id, child: Text(a.name)))
+                                  value: a.id, child: Text(tr(a.name))))
                               .toList(),
                           onChanged: (val) =>
                               setDialogState(() => accountId = val),
@@ -2458,7 +2484,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                           decoration: InputDecoration(labelText: tr('转入账户')),
                           items: accounts
                               .map((a) => DropdownMenuItem(
-                                  value: a.id, child: Text(a.name)))
+                                  value: a.id, child: Text(tr(a.name))))
                               .toList(),
                           onChanged: (val) =>
                               setDialogState(() => targetAccountId = val),
@@ -2477,7 +2503,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                     ),
                     items: accounts
                         .map((a) => DropdownMenuItem(
-                            value: a.id, child: Text(a.name)))
+                            value: a.id, child: Text(tr(a.name))))
                         .toList(),
                     onChanged: (val) => setDialogState(() => accountId = val),
                   ),
@@ -2530,7 +2556,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         children: subcategories.map((sub) {
                           final isSelected = subCategory == sub;
                           return buildModalItem(
-                            label: sub,
+                            label: tr(sub),
                             width: itemWidth,
                             isSelected: isSelected,
                             onTap: () => setDialogState(() => subCategory = sub),
@@ -2593,7 +2619,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
                         children: FinanceCategoryCatalog.commonSceneTags.map((tag) {
                           final isSelected = selectedTags.contains(tag);
                           return buildModalItem(
-                            label: '#$tag',
+                            label: '#${tr(tag)}',
                             width: itemWidth,
                             fontSize: 11,
                             isSelected: isSelected,
@@ -3138,7 +3164,7 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final updated = await showDialog<bool>(
       context: context,
       builder: (ctx) => KeyboardSafeFormDialog(
-        title: Text(tr('校准「{0}」余额', [account.name])),
+        title: Text(tr('校准「{0}」余额', [tr(account.name)])),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

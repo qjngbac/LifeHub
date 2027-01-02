@@ -72,7 +72,7 @@ class _LifecycleGuidePageState extends ConsumerState<LifecycleGuidePage>
     }
   }
 
-  static final _hotKeywords = [
+  static List<String> get _hotKeywords => [
     tr('西柚'),
     tr('甲醛'),
     tr('A类'),

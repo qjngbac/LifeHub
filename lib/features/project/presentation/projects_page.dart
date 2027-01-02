@@ -996,7 +996,7 @@ class ProjectDetailPage extends ConsumerWidget {
                     isUtc: true,
                   ).toLocal();
                   final timeLabel = event.allDay
-                      ? DateFormat(tr('yyyy-MM-dd · 全天')).format(start)
+                      ? '${DateFormat('yyyy-MM-dd').format(start)} · ${tr('全天')}'
                       : DateFormat('yyyy-MM-dd HH:mm').format(start);
                   return ListTile(
                     leading: const Icon(Icons.event_note_rounded),

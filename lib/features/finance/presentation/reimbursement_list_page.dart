@@ -147,7 +147,7 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
                   _ReimbursementCard(
                     entry: item,
                     accountName: item.accountId != null
-                        ? accountMap[item.accountId]?.name ?? tr('未知账户')
+                        ? (accountMap[item.accountId] != null ? tr(accountMap[item.accountId]!.name) : tr('未知账户'))
                         : tr('默认账户'),
                     onResolve: () => _resolveReimbursement(
                         financeRepo, accounts, item),
@@ -189,7 +189,7 @@ class _ReimbursementListPageState extends ConsumerState<ReimbursementListPage> {
                 items: accounts
                     .map((a) => DropdownMenuItem(
                           value: a.id,
-                          child: Text(a.name),
+                          child: Text(tr(a.name)),
                         ))
                     .toList(),
                 onChanged: (val) => setDialogState(() => targetAccId = val),
@@ -297,7 +297,7 @@ class _ReimbursementCard extends StatelessWidget {
                       color: colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(entry.subCategory!,
+                    child: Text(tr(entry.subCategory!),
                         style: theme.textTheme.labelSmall),
                   ),
                 ],

@@ -351,6 +351,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           : cleanFirstLine;
       final isAutoTitle = rawTitle.isEmpty ||
           rawTitle == '无标题便签' ||
+          rawTitle == tr('无标题便签') ||
           rawTitle == cleanFirstLine ||
           rawTitle == firstLine ||
           (cleanFirstLine.length > 50 && rawTitle == autoTitle);
@@ -594,6 +595,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   final isAutoTitle =
                       rawTitle.isEmpty ||
                       rawTitle == '无标题便签' ||
+                      rawTitle == tr('无标题便签') ||
                       rawTitle == firstLine ||
                       (firstLine.length > 50 && rawTitle == autoTitle);
                   final cleanTitle = isAutoTitle

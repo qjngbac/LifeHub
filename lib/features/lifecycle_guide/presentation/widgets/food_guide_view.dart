@@ -26,15 +26,18 @@ class FoodGuideView extends StatefulWidget {
 }
 
 class _FoodGuideViewState extends State<FoodGuideView> {
-  String _selectedCategory = tr('全部');
+  static const _kAll = '全部';
+  static const _kFruits = '水果图鉴';
+  static const _kVegetables = '蔬菜图鉴';
+  String _selectedCategory = _kAll;
 
   @override
   Widget build(BuildContext context) {
     final categories = [
-      tr('全部'),
-      tr('水果图鉴 ({0})', [widget.fruits.length]),
-      tr('蔬菜图鉴 ({0})', [widget.vegetables.length]),
-      for (final t in widget.topics) t.category,
+      (key: _kAll, label: tr('全部')),
+      (key: _kFruits, label: tr('水果图鉴 ({0})', [widget.fruits.length])),
+      (key: _kVegetables, label: tr('蔬菜图鉴 ({0})', [widget.vegetables.length])),
+      for (final t in widget.topics) (key: t.category, label: tr(t.category)),
     ];
 
     return Column(
@@ -53,10 +56,10 @@ class _FoodGuideViewState extends State<FoodGuideView> {
               itemBuilder: (context, i) {
                 final cat = categories[i];
                 return FilterChip(
-                  label: Text(cat),
-                  selected: _selectedCategory == cat,
+                  label: Text(cat.label),
+                  selected: _selectedCategory == cat.key,
                   onSelected: (selected) {
-                    if (selected) setState(() => _selectedCategory = cat);
+                    if (selected) setState(() => _selectedCategory = cat.key);
                   },
                 );
               },

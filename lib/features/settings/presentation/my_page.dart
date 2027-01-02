@@ -251,7 +251,7 @@ class MyPage extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: 20),
-          Center(child: Text(tr('LifeHub V1.10.40 · Android · 本地优先'))),
+          Center(child: Text(tr('LifeHub V1.10.43 · Android · 本地优先'))),
         ],
       ),
     );
@@ -286,6 +286,19 @@ class MyPage extends ConsumerWidget {
     );
     if (locale != null) {
       await ref.read(appSettingsProvider.notifier).setLocale(locale);
+      final database = ref.read(databaseProvider);
+      try {
+        await WidgetSnapshotService(database).refresh(preferences: ref.read(sharedPreferencesProvider));
+      } on Object {
+        // Best-effort refresh; widget snapshot will sync on next lifecycle update.
+      }
+      try {
+        await ReminderOperationQueue.run(
+          () => NotificationService.instance.rebuildFuture(database),
+        );
+      } on Object {
+        // Best-effort rebuild; scheduled notifications will rebuild on next sync.
+      }
     }
   }
 

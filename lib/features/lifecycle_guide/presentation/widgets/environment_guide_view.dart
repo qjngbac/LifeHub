@@ -18,19 +18,19 @@ class EnvironmentGuideView extends StatefulWidget {
 }
 
 class _EnvironmentGuideViewState extends State<EnvironmentGuideView> {
-  String _selectedCategory = tr('全部');
+  String _selectedCategory = '全部';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final categories = [
-      tr('全部'),
-      tr('居家环境'),
-      tr('日化清洁安全'),
-      tr('衣物鞋袜'),
-      tr('物品更换周期'),
+    const categories = [
+      '全部',
+      '居家环境',
+      '日化清洁安全',
+      '衣物鞋袜',
+      '物品更换周期',
     ];
 
     return Column(
@@ -50,7 +50,7 @@ class _EnvironmentGuideViewState extends State<EnvironmentGuideView> {
               itemBuilder: (context, i) {
                 final cat = categories[i];
                 return FilterChip(
-                  label: Text(cat),
+                  label: Text(tr(cat)),
                   selected: _selectedCategory == cat,
                   onSelected: (selected) {
                     if (selected) setState(() => _selectedCategory = cat);

@@ -1028,7 +1028,7 @@ class _RelationshipSpacePageState extends ConsumerState<RelationshipSpacePage> {
   }
 
   Future<bool> _confirm(String title, String action) async {
-    final isDelete = action == '删除';
+    final isDelete = action == '删除' || action == tr('删除');
     final errorColor = Theme.of(context).colorScheme.error;
     final onErrorColor = Theme.of(context).colorScheme.onError;
     return await showDialog<bool>(

@@ -774,7 +774,7 @@ class _NoticeCard extends StatefulWidget {
 }
 
 class _NoticeCardState extends State<_NoticeCard> {
-  static final _text =
+  static String get _text =>
       tr('这里使用 Android 系统本地通知：App 不停留在此页时也可提醒，重启 App 后会恢复未来计划。') +
       tr('它不是系统闹钟，能否响铃取决于通知、精确提醒和电池权限。') +
       tr('模块不诊断、不推荐药物，也不生成剂量。');

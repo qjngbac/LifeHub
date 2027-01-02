@@ -20,7 +20,7 @@ Future<MatchDraft?> showMatchDraftDialog(
 }) async {
   assert(current == null || initial == null);
   final sport = TextEditingController(
-    text: current?.sportType ?? initial?.sportType ?? lastSport ?? tr('足球'),
+    text: current?.sportType ?? initial?.sportType ?? lastSport ?? '足球',
   );
   final competition = TextEditingController(
     text: current?.competition ?? initial?.competition,

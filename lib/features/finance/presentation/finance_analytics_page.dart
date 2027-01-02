@@ -524,22 +524,28 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  tr('刚需支出 vs 弹性消费'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    tr('刚需支出 vs 弹性消费'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                Text(
-                  tr('消费质量透视'),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.outline,
+                  Text(
+                    tr('消费质量透视'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.outline,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             // Progress Bar
@@ -562,30 +568,38 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(width: 8, height: 8, color: Colors.teal),
-                    const SizedBox(width: 4),
-                    Text(
-                      tr('刚需必需: ¥{0} ({1}%)', [(summary.needMinor / 100).toStringAsFixed(0), needPercent.toStringAsFixed(0)]),
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Container(width: 8, height: 8, color: Colors.amber),
-                    const SizedBox(width: 4),
-                    Text(
-                      tr('弹性改善: ¥{0} ({1}%)', [(summary.wantMinor / 100).toStringAsFixed(0), wantPercent.toStringAsFixed(0)]),
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(width: 8, height: 8, color: Colors.teal),
+                      const SizedBox(width: 4),
+                      Text(
+                        tr('刚需必需: ¥{0} ({1}%)', [(summary.needMinor / 100).toStringAsFixed(0), needPercent.toStringAsFixed(0)]),
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(width: 8, height: 8, color: Colors.amber),
+                      const SizedBox(width: 4),
+                      Text(
+                        tr('弹性改善: ¥{0} ({1}%)', [(summary.wantMinor / 100).toStringAsFixed(0), wantPercent.toStringAsFixed(0)]),
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             Container(
@@ -637,31 +651,38 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.location_on_outlined,
-                        size: 18, color: colorScheme.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      tr('异地与专题场景消费'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.location_on_outlined,
+                          size: 18, color: colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        tr('异地与专题场景消费'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                Text(
-                  tr('异地总额: ¥{0}', [(outOfTownMinor / 100).toStringAsFixed(2)]),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.primary,
-                    fontSize: 13,
+                    ],
                   ),
-                ),
-              ],
+                  Text(
+                    tr('异地总额: ¥{0}', [(outOfTownMinor / 100).toStringAsFixed(2)]),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -685,7 +706,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                   return Chip(
                     visualDensity: VisualDensity.compact,
                     label: Text(
-                      '#${entry.key} ¥${(entry.value / 100).toStringAsFixed(1)}',
+                      '#${tr(entry.key)} ¥${(entry.value / 100).toStringAsFixed(1)}',
                       style: const TextStyle(fontSize: 12),
                     ),
                     backgroundColor:
@@ -746,9 +767,16 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(entry.key,
+                              Expanded(
+                                child: Text(
+                                  tr(entry.key),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.bold, fontSize: 13)),
+                                      fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               Text(
                                 '¥${(entry.value / 100).toStringAsFixed(2)} (${percent.toStringAsFixed(1)}%)',
                                 style: const TextStyle(fontSize: 13),
@@ -835,7 +863,7 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(entry.key,
+                            child: Text(tr(entry.key),
                                 style: const TextStyle(fontSize: 13)),
                           ),
                           Text(
@@ -896,29 +924,36 @@ class _FinanceAnalyticsPageState extends ConsumerState<FinanceAnalyticsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.compare_arrows_rounded,
-                        size: 20, color: colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Text(
-                      tr('月度环比分析'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.compare_arrows_rounded,
+                          size: 20, color: colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        tr('月度环比分析'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                Text(
-                  tr('对比 {0}', [prevMonthStr]),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.outline,
+                    ],
                   ),
-                ),
-              ],
+                  Text(
+                    tr('对比 {0}', [prevMonthStr]),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.outline,
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             Row(

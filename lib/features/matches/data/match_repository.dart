@@ -365,7 +365,7 @@ class MatchRepository {
     final rows = await (_database.select(_database.matchRecords)
           ..where((row) => row.deletedAt.isNull()))
         .get();
-    final sports = <String>{tr('足球'), tr('篮球'), tr('网球'), tr('电竞'), tr('羽毛球'), tr('乒乓球'), tr('排球'), tr('棒球')};
+    final sports = <String>{'足球', '篮球', '网球', '电竞', '羽毛球', '乒乓球', '排球', '棒球'};
     final competitions = <String>{};
     final participants = <String>{};
     final compsBySport = <String, Set<String>>{};

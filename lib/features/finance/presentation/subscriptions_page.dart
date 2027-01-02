@@ -57,7 +57,7 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                     ...accounts.map(
                       (acc) => DropdownMenuItem<String?>(
                         value: acc.id,
-                        child: Text(acc.name),
+                        child: Text(tr(acc.name)),
                       ),
                     ),
                   ],
@@ -177,31 +177,38 @@ class _SubscriptionsPageState extends ConsumerState<SubscriptionsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.all_inclusive_rounded,
-                                  size: 20, color: colorScheme.primary),
-                              const SizedBox(width: 8),
-                              Text(
-                                tr('周期开销全貌'),
-                                style:
-                                    theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.all_inclusive_rounded,
+                                    size: 20, color: colorScheme.primary),
+                                const SizedBox(width: 8),
+                                Text(
+                                  tr('周期开销全貌'),
+                                  style:
+                                      theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(tr('{0} 项有效订阅', [rows.length]),
-                                style: const TextStyle(fontSize: 12)),
-                            backgroundColor: colorScheme.primaryContainer
-                                .withValues(alpha: 0.5),
-                          ),
-                        ],
+                              ],
+                            ),
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(tr('{0} 项有效订阅', [rows.length]),
+                                  style: const TextStyle(fontSize: 12)),
+                              backgroundColor: colorScheme.primaryContainer
+                                  .withValues(alpha: 0.5),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 14),
                       Row(

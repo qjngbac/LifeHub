@@ -840,7 +840,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
     var priority = priorityFilter;
     var dueRange = dueRangeFilter;
 
-    const catOptions = <(String?, String, IconData?)>[
+    final catOptions = <(String?, String, IconData?)>[
       (null, tr('全部分类'), null),
       (TaskCategory.study, tr('学习'), Icons.school_outlined),
       (TaskCategory.work, tr('工作'), Icons.work_outline),
@@ -848,7 +848,7 @@ class _TasksPageState extends ConsumerState<TasksPage> {
       (TaskCategory.outdoor, tr('户外'), Icons.landscape_outlined),
     ];
 
-    const priorityOptions = <(int?, String)>[
+    final priorityOptions = <(int?, String)>[
       (null, tr('全部')),
       (1, tr('P1 紧急')),
       (2, tr('P2 重要')),

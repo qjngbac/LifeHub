@@ -111,7 +111,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
               children: [
                 Text(tr('今天')),
                 Text(
-                  DateFormat(tr('M月d日 E'), 'zh_CN').format(now),
+                  DateFormat(tr('M月d日 E'), AppLocalizations.dateLocale).format(now),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],

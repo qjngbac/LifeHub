@@ -68,31 +68,37 @@ class _AccountsManagementPageState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            tr('总净资产估算'),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colorScheme.outline,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              tr('{0} 个账户', [summary.accounts.length]),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              tr('总净资产估算'),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colorScheme.outline,
                               ),
                             ),
-                          ),
-                        ],
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surface,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                tr('{0} 个账户', [summary.accounts.length]),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -159,22 +165,28 @@ class _AccountsManagementPageState
               ),
 
               const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    tr('各渠道账户列表'),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      tr('各渠道账户列表'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  Text(
-                    tr('点击卡片可校准余额或编辑'),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.outline,
+                    Text(
+                      tr('点击卡片可校准余额或编辑'),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.outline,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
 
@@ -188,7 +200,7 @@ class _AccountsManagementPageState
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: Text(tr('删除账户「{0}」？', [acc.name])),
+                        title: Text(tr('删除账户「{0}」？', [tr(acc.name)])),
                         content: Text(
                             tr('删除账户不会删除历史流水，但后续记账将无法再选该账户。确认删除？')),
                         actions: [
@@ -226,7 +238,7 @@ class _AccountsManagementPageState
     final updated = await showDialog<bool>(
       context: context,
       builder: (ctx) => KeyboardSafeFormDialog(
-        title: Text(tr('校准「{0}」余额', [account.name])),
+        title: Text(tr('校准「{0}」余额', [tr(account.name)])),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,7 +514,7 @@ class _AccountCard extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                account.name,
+                tr(account.name),
                 style: const TextStyle(fontWeight: FontWeight.bold),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -524,7 +536,7 @@ class _AccountCard extends StatelessWidget {
           ],
         ),
         subtitle: Text(
-          '${FinanceAccountType.label(account.accountType)}${account.notes?.isNotEmpty == true ? ' · ${account.notes!}' : ''}',
+          '${FinanceAccountType.label(account.accountType)}${account.notes?.isNotEmpty == true ? ' · ${tr(account.notes!)}' : ''}',
           style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.outline),
         ),
         trailing: Row(

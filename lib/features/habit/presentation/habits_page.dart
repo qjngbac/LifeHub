@@ -21,7 +21,7 @@ class HabitsPage extends ConsumerStatefulWidget {
 class _HabitsPageState extends ConsumerState<HabitsPage> {
   String _selectedPeriod = 'ALL'; // 'ALL', 'MORNING', 'AFTERNOON', 'EVENING'
 
-  static final _weekdayLabels = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
+  static List<String> get _weekdayLabels => [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')];
 
   String _classifyPeriod(HabitEntry habit) {
     if (habit.reminderPolicy != null && habit.reminderPolicy!.contains(':')) {
@@ -1135,7 +1135,7 @@ class _HabitFormDialogState extends State<_HabitFormDialog> {
   final Set<int> _selectedWeekdays = {1, 3, 5};
   String? _error;
 
-  static final _weekdayNames = [
+  static List<(int, String)> get _weekdayNames => [
     (1, tr('一')),
     (2, tr('二')),
     (3, tr('三')),
@@ -1151,7 +1151,7 @@ class _HabitFormDialogState extends State<_HabitFormDialog> {
     final current = widget.current;
     _name = TextEditingController(text: current?.name ?? '');
     _target = TextEditingController(text: '${current?.targetCount ?? 1}');
-    _unit = TextEditingController(text: current?.unit ?? tr('次'));
+    _unit = TextEditingController(text: current?.unit ?? '次');
     _reminder = TextEditingController(text: current?.reminderPolicy ?? '');
 
     final rule = current?.scheduleRule ?? 'DAILY';

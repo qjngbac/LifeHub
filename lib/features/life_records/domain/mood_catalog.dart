@@ -27,7 +27,7 @@ abstract final class MoodCatalog {
   static const angry = 'ANGRY';
   static const sad = 'SAD';
 
-  static final values = <MoodOption>[
+  static List<MoodOption> get values => <MoodOption>[
     MoodOption(
       code: happy,
       label: tr('开心'),
